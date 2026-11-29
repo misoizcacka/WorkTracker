@@ -16,6 +16,7 @@ iOS Swift can't be compiled on the dev Windows machine, so iOS changes are unver
 | B2 | Google Play background-location declaration and video | 👤 | Play Console > App content > Location permissions. Needs a short video of the feature. |
 | B3 | Privacy labels (App Store) and Data safety form (Play) | 👤 | Must match what the app collects (location, name, email, device ID). |
 | B4 | In-app account deletion | ⬜ | Required by both stores. Overlaps with G4. |
+| B5 | iOS 27 scene-lifecycle workaround (`plugins/with-ios-scene-delegate.js`) | 🟡 | Added so the app launches on the iOS 27 simulator (Xcode 27 aborts apps without UIScene). It changes native startup and also ships in production builds. **Before App Store submission:** test the production/TestFlight build on a real iPhone (launch, `/join` deep link, cold start, background location). If anything breaks, remove the plugin line in `app.config.js`. Remove it for good once Expo ships scene support (later SDK 57 patch or SDK 58, upstream expo/expo#46664). |
 
 ---
 

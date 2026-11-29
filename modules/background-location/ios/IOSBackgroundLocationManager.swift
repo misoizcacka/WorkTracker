@@ -38,6 +38,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   private var exitPendingTimeoutWork: DispatchWorkItem?  // EXIT_PENDING time limit
   private let exitPendingTimeout: TimeInterval = 10 * 60  // give up verifying after 10 min
   private var shouldTreatNextLocationAsReconcile = false
+  private var geofenceRetryScheduled = false
+  private static let geofenceRetryDelay: TimeInterval = 60  // seconds between geofence re-registration retries
   private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
   private var notificationId = "koord.work.session"
 
@@ -1004,6 +1006,19 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
 
   func locationManager(_ manager: CLLocationManager, monitoringDidFailFor region: CLRegion?, withError error: Error) {
     NSLog("IOSBackgroundLocationManager: monitoring failed for \(region?.identifier ?? "unknown"): \(error.localizedDescription)")
-    resumeFromStoredState()
+    LocationFileLogger.shared.warning("Geofence", "Monitoring failed for \(region?.identifier ?? "unknown"): \(error.localizedDescription)")
+
+    // Re-registering geofences fails again whenever region monitoring is unavailable (location services
+    // off, permission reduced, simulator). Calling resumeFromStoredState() straight from this callback
+    // therefore looped forever on the main thread: UI froze and iOS killed the app (watchdog 0x8BADF00D).
+    // Retry at most once per minute, and only one retry may be pending at a time.
+    guard !geofenceRetryScheduled else { return }
+    geofenceRetryScheduled = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + IOSBackgroundLocationManager.geofenceRetryDelay) { [weak self] in
+      guard let self = self else { return }
+      self.geofenceRetryScheduled = false
+      guard IOSBackgroundLocationManager.isRunning else { return }
+      self.registerGeofences(assignments: self.stateStore.geofenceAssignments)
+    }
   }
 }

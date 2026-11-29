@@ -74,6 +74,8 @@ module.exports = () => {
       ['react-native-maps', { androidGoogleMapsApiKey: googleMapsKey || 'AIzaSyDE81zzchDXalQuGapH-E8tBBjnN9fT304' }],
       './plugins/with-background-location.js',
       './plugins/with-optional-hardware-features.js',
+      // TODO(before App Store release): iOS 27 simulator workaround, see plugins/with-ios-scene-delegate.js and LAUNCH_TRACKER.md B5
+      './plugins/with-ios-scene-delegate.js',
     ],
     extra: {
       router: {},
