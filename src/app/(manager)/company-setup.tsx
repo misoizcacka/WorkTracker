@@ -1,5 +1,6 @@
 import React, { useState, useContext, useEffect } from 'react';
-import { View, TextInput, StyleSheet, ActivityIndicator, ScrollView, Platform, Dimensions } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, ScrollView, Platform, Dimensions } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { useRouter } from 'expo-router';
 import Toast from 'react-native-toast-message';
 import { Button } from '../../components/Button';
@@ -8,7 +9,7 @@ import { theme } from '../../theme';
 import AnimatedScreen from '../../components/AnimatedScreen';
 import { useSession } from '../../context/AuthContext';
 import { supabase } from '../../utils/supabase';
-import { Dropdown } from 'react-native-element-dropdown';
+import { Dropdown } from '../../components/Dropdown';
 import { countries } from '../../utils/countries';
 import { Text } from '../../components/Themed';
 import { useTranslation } from 'react-i18next';
@@ -200,7 +201,7 @@ export default function CompanySetup() {
                 />
               </View>
               
-              <Button
+              <Button size="lg"
                 onPress={handleSaveCompanyDetails}
                 disabled={loading}
                 style={styles.ctaButton}

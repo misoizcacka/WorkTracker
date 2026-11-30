@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { View, Text, TextInput, StyleSheet, ActivityIndicator, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, ScrollView, Platform } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { InvitesContext } from '~/context/InvitesContext';
 import { theme } from '../../theme';
@@ -71,7 +72,7 @@ export default function WorkerSignup() {
             />
           )}
 
-          <Button
+          <Button size="lg"
             onPress={handleSignup}
             style={styles.primaryButton}
             textStyle={styles.primaryButtonText}

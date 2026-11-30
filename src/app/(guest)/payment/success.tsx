@@ -147,7 +147,7 @@ export default function PaymentSuccess() {
                   {t('payment.redirecting', 'Redirecting in 2 seconds...')}
               </Text>
             )}
-            <Button
+            <Button size="lg"
               title={needsLogin 
                 ? t('payment.loginToContinue', 'Log In to Continue')
                 : isUpdate ? t('payment.backToAccount') : t('payment.continueToSetup')
@@ -170,7 +170,7 @@ export default function PaymentSuccess() {
             <View style={styles.errorContainer}>
                 <Text style={styles.errorText} fontType='regular'>{error}</Text>
             </View>
-            <Button
+            <Button size="lg"
               title={t('payment.tryAgain', 'Try Again')}
               onPress={() => router.replace(isUpdate ? '/(manager)/account' : '/subscription/setup')}
               style={styles.ctaButton}

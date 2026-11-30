@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, Platform, Dimensions, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform, Dimensions, Alert, ActivityIndicator } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Button } from '../../components/Button';
 import { theme } from '../../theme';
@@ -183,7 +184,7 @@ export default function CompanyDetails() {
             placeholderTextColor="#999"
           />
 
-          <Button
+          <Button size="lg"
             onPress={handleSubmit}
             disabled={isSubmitting}
             style={styles.primaryButton}
@@ -192,7 +193,7 @@ export default function CompanyDetails() {
             {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Save Details</Text>}
           </Button>
 
-          <Button
+          <Button size="lg"
             onPress={handleSkip}
             style={styles.secondaryButton}
             textStyle={styles.secondaryButtonText}

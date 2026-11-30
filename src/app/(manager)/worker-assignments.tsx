@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useContext, useRef, useEffect, useMemo } from 'react';
-import { View, StyleSheet, Platform, TouchableOpacity, Image, TextInput, FlatList, ScrollView, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Platform, TouchableOpacity, Image, FlatList, ScrollView, ActivityIndicator } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from '~/components/Themed';
 import moment from 'moment';
 import { DragDropContext, DropResult, Droppable } from '@hello-pangea/dnd';

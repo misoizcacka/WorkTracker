@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { View, TextInput, StyleSheet, ActivityIndicator, ScrollView, Platform, Dimensions, Image, Pressable, TouchableOpacity, Linking, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, ScrollView, Platform, Dimensions, Image, Pressable, TouchableOpacity, Linking, useWindowDimensions } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Feather } from '@expo/vector-icons';
 import { useRouter, Link } from 'expo-router';
 import { Button } from '../../components/Button';
@@ -169,7 +170,7 @@ export default function Login() {
                 placeholderTextColor={theme.colors.disabledText}
               />
 
-              <Button
+              <Button size="lg"
                 onPress={handleContinueWithCode}
                 disabled={isSubmitting}
                 loading={isSubmitting}
@@ -259,7 +260,7 @@ export default function Login() {
               </View>
             )}
 
-            <Button
+            <Button size="lg"
               onPress={handleLogin}
               disabled={isSubmitting}
               loading={isSubmitting}
@@ -281,7 +282,7 @@ export default function Login() {
             </Text>
 
             {Platform.OS !== 'web' && (
-              <Button
+              <Button size="lg"
                 title="Join With Invite"
                 onPress={() => router.push('/join')}
                 style={styles.joinButton}
@@ -295,7 +296,7 @@ export default function Login() {
               <View style={styles.separatorLine} />
             </View>
 
-            <Button
+            <Button size="lg"
               title={t('login.signUpButton')}
               onPress={handleSignUp}
               style={styles.signUpButton}

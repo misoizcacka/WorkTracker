@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { TextInput } from '../Input';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { InvitesContext } from '~/context/InvitesContext';
@@ -182,7 +183,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
             </View>
             <Text style={styles.errorTitle} fontType="bold">Invite Unavailable</Text>
             <Text style={styles.errorText} fontType="regular">{loadError || 'This invite is no longer available.'}</Text>
-            <Button onPress={() => router.push(Platform.OS === 'web' ? '/' : '/join')} type="secondary" style={styles.secondaryButton} textStyle={styles.secondaryButtonText}>
+            <Button size="lg" onPress={() => router.push(Platform.OS === 'web' ? '/' : '/join')} type="secondary" style={styles.secondaryButton} textStyle={styles.secondaryButtonText}>
               {Platform.OS === 'web' ? 'Return Home' : 'Use Invite Code'}
             </Button>
           </Card>
@@ -302,7 +303,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
             <View style={styles.privacyNotice}>
               <Ionicons name="location-outline" size={16} color={theme.colors.primary} style={{ marginTop: 2 }} />
               <Text style={styles.privacyNoticeText} fontType="regular">
-                GPS location is collected in the background during active work sessions and is visible to your employer.
+                {invite.company_name || 'Your employer'} can see your GPS location, which the app records in the background while you are checked in to a work session.
               </Text>
             </View>
 
@@ -318,7 +319,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
               .
             </Text>
 
-            <Button
+            <Button size="lg"
               onPress={handleJoin}
               disabled={isSubmitting || (invite.role === 'manager' && (password.length < 6 || password !== confirmPassword))}
               style={styles.joinButton}

@@ -222,7 +222,7 @@ export default function VerifyEmail() {
             )}
 
             {/* Primary CTA */}
-            <Button
+            <Button size="lg"
               title={isChecking
                 ? t('verifyEmail.checking', 'Checking...')
                 : t('verifyEmail.checkButton', 'I verified my email')}

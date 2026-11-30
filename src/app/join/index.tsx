@@ -1,5 +1,6 @@
 ﻿import React, { useContext, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -87,7 +88,7 @@ export default function JoinIndexScreen() {
 
             {error ? <Text style={styles.errorText} fontType="regular">{error}</Text> : null}
 
-            <Button
+            <Button size="lg"
               onPress={handleContinueWithCode}
               disabled={isSubmitting}
               style={styles.button}

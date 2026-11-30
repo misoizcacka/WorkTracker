@@ -1,9 +1,11 @@
 // frontend/src/components/CustomDropdown.tsx
 import React, { useState, useRef, useEffect } from 'react';
-import { View, TouchableOpacity, StyleSheet, Animated, ScrollView, TextInput, Platform } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Animated, ScrollView, Platform } from 'react-native';
+import { TextInput } from './Input';
 import { Text } from '../components/Themed';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme';
+import { useControlScale } from './controlScale';
 
 interface DropdownOption {
   label: string;
@@ -32,6 +34,7 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
   valueField = 'value',
   style,
 }) => {
+  const scale = useControlScale();
   const [isVisible, setIsVisible] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const dropdownAnim = useRef(new Animated.Value(0)).current;
@@ -70,6 +73,15 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
       )
     : data;
 
+  // The height is decided by the control scale, so a screen cannot make the dropdown a different size.
+  const containerStyle = (() => {
+    const flat: Record<string, unknown> = { ...((StyleSheet.flatten(style) as Record<string, unknown>) || {}) };
+    delete flat.height;
+    delete flat.minHeight;
+    delete flat.maxHeight;
+    return flat;
+  })();
+
   const dropdownStyle = {
     opacity: dropdownAnim,
     transform: [
@@ -83,9 +95,15 @@ const CustomDropdown: React.FC<CustomDropdownProps> = ({
   };
 
   return (
-    <View style={[styles.container, style]}>
-      <TouchableOpacity onPress={toggleDropdown} style={styles.button}>
-        <Text style={selectedOption ? styles.selectedText : styles.placeholderText} fontType={selectedOption ? "medium" : "regular"}>
+    <View style={[styles.container, containerStyle]}>
+      <TouchableOpacity
+        onPress={toggleDropdown}
+        style={[styles.button, { height: scale.md.height, borderRadius: scale.radius, paddingHorizontal: scale.md.paddingHorizontal }]}
+      >
+        <Text
+          style={[selectedOption ? styles.selectedText : styles.placeholderText, { fontSize: scale.inputFontSize }]}
+          fontType={selectedOption ? "medium" : "regular"}
+        >
           {selectedOption ? selectedOption[labelField] : placeholder}
         </Text>
         <Ionicons
@@ -141,11 +159,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    height: 40, // Adjusted height
     borderColor: theme.colors.borderColor,
     borderWidth: 1,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing(2),
     backgroundColor: theme.colors.pageBackground, // Lighter background
   },
   selectedText: {
@@ -172,14 +187,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     zIndex: 100, // Ensure dropdown items are above other elements
   },
+  // Inside the open list: no background of its own, so it stays a plain search row
+  // and does not turn into a pill like the other inputs.
   searchInput: {
-    height: 40, // Adjusted
+    height: 40,
     borderColor: theme.colors.borderColor,
     borderBottomWidth: 1,
     paddingHorizontal: theme.spacing(2),
-    fontSize: theme.fontSizes.md, // Adjusted
+    fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
-    backgroundColor: theme.colors.pageBackground,
   },
   item: {
     padding: theme.spacing(2),

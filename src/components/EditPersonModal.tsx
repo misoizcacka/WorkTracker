@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, View, TextInput, StyleSheet, ActivityIndicator, TouchableOpacity, Image, Alert } from 'react-native';
+import { Modal, View, StyleSheet, ActivityIndicator, TouchableOpacity, Image, Alert } from 'react-native';
+import { TextInput } from './Input';
 import { Button } from './Button';
 import { theme } from '../theme';
 import { Employee } from '../types';
 import { Ionicons } from '@expo/vector-icons';
-import { Dropdown } from 'react-native-element-dropdown';
+import { Dropdown } from './Dropdown';
 import { Text } from './Themed';
 import { Card } from './Card';
 import * as ImagePicker from 'expo-image-picker';

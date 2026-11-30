@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, StyleSheet, Image, TextInput, FlatList, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Image, FlatList, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
+import { TextInput } from '../../../components/Input';
 import { Text } from '~/components/Themed';
 import { Ionicons } from '@expo/vector-icons';
 import moment from 'moment';

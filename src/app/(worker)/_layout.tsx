@@ -7,18 +7,23 @@ import { Text } from "../../components/Themed";
 import { SubscriptionLockScreen } from "../../components/SubscriptionLockScreen";
 import { Platform } from "react-native";
 import { useTranslation } from 'react-i18next';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { WorkerPrivacyNotice, PRIVACY_NOTICE_ACCEPTED_KEY } from "../../components/WorkerPrivacyNotice";
+import { WorkerPrivacyNotice } from "../../components/WorkerPrivacyNotice";
+import { isWorkerNoticeAcknowledged, WORKER_NOTICE_VERSION } from "../../services/workerNotice";
 
-// Cached at module level: if the layout remounts, the (async) AsyncStorage read below
-// would otherwise return null and blank the screen for a frame on every remount.
-let privacyAcceptedCache: boolean | null = null;
+// Cached at module level: if the layout remounts, the (async) check below would otherwise
+// return null and blank the screen for a frame on every remount. Keyed by user and notice
+// version so a different worker, or a new notice version, is never skipped.
+const noticeAckCache = new Map<string, boolean>();
+const noticeCacheKey = (userId: string) => `${userId}:${WORKER_NOTICE_VERSION}`;
 
 function ProtectedWorkerLayout() {
-  const { user, isLoading, userRole, isSubscriptionExpired } = useSession();
+  const { user, isLoading, userRole, isSubscriptionExpired, isCompanyIdLoading } = useSession();
   const router = useRouter();
   const { t } = useTranslation();
-  const [privacyAccepted, setPrivacyAccepted] = useState<boolean | null>(privacyAcceptedCache);
+  const userId = user?.id ?? null;
+  const [privacyAccepted, setPrivacyAccepted] = useState<boolean | null>(
+    userId ? noticeAckCache.get(noticeCacheKey(userId)) ?? null : null
+  );
 
   useEffect(() => {
     if (isLoading || !user || !userRole) return;
@@ -28,24 +33,44 @@ function ProtectedWorkerLayout() {
   }, [isLoading, user, router, userRole]);
 
   useEffect(() => {
-    AsyncStorage.getItem(PRIVACY_NOTICE_ACCEPTED_KEY).then(val => {
-      const accepted = val === 'true';
-      privacyAcceptedCache = accepted;
-      setPrivacyAccepted(accepted);
-    }).catch(() => setPrivacyAccepted(false));
-  }, []);
+    if (!userId) return;
+    const cached = noticeAckCache.get(noticeCacheKey(userId));
+    if (cached !== undefined) {
+      setPrivacyAccepted(cached);
+      return;
+    }
+    setPrivacyAccepted(null);
+    let cancelled = false;
+    isWorkerNoticeAcknowledged(userId)
+      .catch(() => false)
+      .then(accepted => {
+        if (cancelled) return;
+        if (accepted) noticeAckCache.set(noticeCacheKey(userId), true);
+        setPrivacyAccepted(accepted);
+      });
+    return () => { cancelled = true; };
+  }, [userId]);
 
   if (isLoading || !user || !userRole) return null;
   if (userRole !== 'worker') return null;
   if (Platform.OS === 'web') return <Redirect href="/mobile-only" />;
   if (isSubscriptionExpired) return <SubscriptionLockScreen />;
 
-  // Wait until we know whether privacy has been accepted
+  // Wait until we know whether the notice was acknowledged
   if (privacyAccepted === null) return null;
 
   // Show privacy notice on first launch
   if (!privacyAccepted) {
-    return <WorkerPrivacyNotice onAccept={() => { privacyAcceptedCache = true; setPrivacyAccepted(true); }} />;
+    // The notice names the employer, so wait for the company details first
+    if (isCompanyIdLoading) return null;
+    return (
+      <WorkerPrivacyNotice
+        onAccept={() => {
+          if (userId) noticeAckCache.set(noticeCacheKey(userId), true);
+          setPrivacyAccepted(true);
+        }}
+      />
+    );
   }
 
   return (

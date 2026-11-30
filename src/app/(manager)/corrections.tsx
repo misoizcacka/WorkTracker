@@ -1,4 +1,5 @@
-import { View, StyleSheet, ScrollView, Modal, TextInput, Alert, ActivityIndicator, FlatList, Image, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Modal, Alert, ActivityIndicator, FlatList, Image, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import moment from 'moment';
 

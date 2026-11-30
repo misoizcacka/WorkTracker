@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Modal, View, TextInput, StyleSheet, TouchableOpacity, ScrollView, Animated, Platform, Dimensions, Easing, ActivityIndicator } from 'react-native';
+import { Modal, View, StyleSheet, TouchableOpacity, ScrollView, Animated, Platform, Dimensions, Easing, ActivityIndicator } from 'react-native';
+import { TextInput } from './Input';
 import { addCommonLocation } from '../services/commonLocations';
 import { Button } from './Button';
 import { theme } from '../theme';

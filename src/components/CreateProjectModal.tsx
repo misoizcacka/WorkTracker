@@ -1,5 +1,6 @@
 import React, { useState, useContext, useEffect, useRef, useCallback } from 'react';
-import { Modal, View, TextInput, StyleSheet, TouchableOpacity, ScrollView, Animated, Platform, Dimensions, Image, Easing, ActivityIndicator } from 'react-native';
+import { Modal, View, StyleSheet, TouchableOpacity, ScrollView, Animated, Platform, Dimensions, Image, Easing, ActivityIndicator } from 'react-native';
+import { TextInput } from './Input';
 import Slider from '@react-native-community/slider';
 import { ProjectsContext, ProjectsContextType, Project } from '../context/ProjectsContext';
 import { Button } from './Button';

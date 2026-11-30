@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from "react";
-import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, TextInput, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
@@ -19,6 +20,7 @@ import { uploadAvatar, updateEmployeeProfile } from "../../services/profile";
 import { supabase } from "../../utils/supabase";
 import { LanguagePicker } from "../../components/LanguagePicker";
 import CountryFlag from '~/components/CountryFlag';
+import DeleteCompanyCard from "../../components/DeleteCompanyCard";
 
 const COUNTRY_NAMES: Record<string, string> = {
   DE: 'Germany', AT: 'Austria', NL: 'Netherlands', BE: 'Belgium', PL: 'Poland', SE: 'Sweden',
@@ -511,7 +513,10 @@ export default function ManagerAccount() {
               </View>
             </Card>
 
-            {/* 6. Logout */}
+            {/* 6. Danger zone (owner only, the card hides itself for everyone else) */}
+            <DeleteCompanyCard />
+
+            {/* 7. Logout */}
             <Button 
               title={t('manager.account.signOut') as string}
               onPress={() => signOut()} 

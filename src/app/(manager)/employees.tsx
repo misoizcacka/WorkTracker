@@ -1,5 +1,6 @@
 import React, { useState, useContext, useMemo } from "react";
-import { View, StyleSheet, useWindowDimensions, TextInput, Image, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Share, Modal } from "react-native";
+import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Share, Modal } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
 import Toast from 'react-native-toast-message';
 import moment from "moment";
@@ -15,7 +16,7 @@ import EditPersonModal from "../../components/EditPersonModal";
 import RemovePersonModal from "../../components/RemovePersonModal";
 import { Employee, Invite } from "../../types";
 import { Ionicons } from '@expo/vector-icons';
-import { Dropdown } from "react-native-element-dropdown";
+import { Dropdown } from '../../components/Dropdown';
 import UserAvatar from "../../components/UserAvatar";
 import { useSession } from "../../context/AuthContext";
 import { useRouter } from "expo-router";

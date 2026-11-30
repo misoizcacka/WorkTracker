@@ -4,12 +4,9 @@ import { Text } from './Themed';
 import { theme } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession } from '../context/AuthContext';
-import { logConsent } from '../services/consent';
+import { acknowledgeWorkerNotice } from '../services/workerNotice';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-export const PRIVACY_NOTICE_ACCEPTED_KEY = 'privacy_notice_accepted';
 
 interface Props {
   onAccept: () => void;
@@ -17,28 +14,27 @@ interface Props {
 
 export function WorkerPrivacyNotice({ onAccept }: Props) {
   const { t } = useTranslation();
-  const { user } = useSession();
+  const { user, userCompanyId, userCompanyName } = useSession();
+  const [submitting, setSubmitting] = React.useState(false);
+  const employer = userCompanyName?.trim() || t('worker.privacy.employerFallback');
   const insets = useSafeAreaInsets();
 
   const handleAccept = async () => {
-    await AsyncStorage.setItem(PRIVACY_NOTICE_ACCEPTED_KEY, 'true');
-    
-    // Log location tracking consent
+    if (submitting) return;
+    setSubmitting(true);
+    // This is a notice, not a consent request. We only record that this worker saw this version.
     if (user?.id) {
-      await logConsent({ 
-        userId: user.id, 
-        consentType: 'location_tracking' 
-      });
+      await acknowledgeWorkerNotice(user.id, userCompanyId, userCompanyName?.trim() || null);
     }
-    
     onAccept();
   };
 
   const sections = [
-    { heading: t('worker.privacy.locationHeading'), body: t('worker.privacy.locationBody'), icon: 'location-outline' as const },
+    { heading: t('worker.privacy.purposeHeading'), body: t('worker.privacy.purposeBody', { employer }), icon: 'briefcase-outline' as const },
+    { heading: t('worker.privacy.locationHeading'), body: t('worker.privacy.locationBody', { employer }), icon: 'location-outline' as const },
     { heading: t('worker.privacy.dataHeading'), body: t('worker.privacy.dataBody'), icon: 'document-text-outline' as const },
     { heading: t('worker.privacy.retentionHeading'), body: t('worker.privacy.retentionBody'), icon: 'time-outline' as const },
-    { heading: t('worker.privacy.rightsHeading'), body: t('worker.privacy.rightsBody'), icon: 'shield-checkmark-outline' as const },
+    { heading: t('worker.privacy.rightsHeading'), body: t('worker.privacy.rightsBody', { employer }), icon: 'shield-checkmark-outline' as const },
   ];
 
   return (
@@ -56,7 +52,7 @@ export function WorkerPrivacyNotice({ onAccept }: Props) {
         </View>
 
         <Text style={styles.title} fontType="bold">{t('worker.privacy.title')}</Text>
-        <Text style={styles.intro} fontType="regular">{t('worker.privacy.intro')}</Text>
+        <Text style={styles.intro} fontType="regular">{t('worker.privacy.intro', { employer })}</Text>
 
         {sections.map((section, i) => (
           <View key={i} style={styles.section}>
@@ -77,11 +73,11 @@ export function WorkerPrivacyNotice({ onAccept }: Props) {
           <Ionicons name="open-outline" size={14} color={theme.colors.primary} />
         </TouchableOpacity>
 
-        <Text style={styles.poweredBy} fontType="regular">{t('worker.privacy.poweredBy')}</Text>
+        <Text style={styles.poweredBy} fontType="regular">{t('worker.privacy.poweredBy', { employer })}</Text>
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, theme.spacing(2)) }]}>
-        <TouchableOpacity style={styles.acceptButton} onPress={handleAccept} activeOpacity={0.85}>
+        <TouchableOpacity style={[styles.acceptButton, submitting && { opacity: 0.6 }]} onPress={handleAccept} disabled={submitting} activeOpacity={0.85}>
           <Text style={styles.acceptButtonText} fontType="regular">{t('worker.privacy.confirm')}</Text>
         </TouchableOpacity>
       </View>

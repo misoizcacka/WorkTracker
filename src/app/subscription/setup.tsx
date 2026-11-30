@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, Platform, Dimensions, Image, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, StyleSheet, ScrollView, Platform, Dimensions, Image, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Button } from '../../components/Button';
@@ -202,7 +203,7 @@ export default function SubscriptionSetupPage() {
                 <Text style={styles.estimatedCostValue} fontType="bold">{estimatedCost} {t('common.currency')}</Text>
               </View>
 
-              <Button
+              <Button size="lg"
                 onPress={handleContinue}
                 disabled={isSubmitting}
                 style={styles.ctaButton}

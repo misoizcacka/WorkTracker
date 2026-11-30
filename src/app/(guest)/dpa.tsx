@@ -199,11 +199,19 @@ export default function DataProcessingAgreement() {
 
         <Section title="11. Deletion and Return of Data">
           <P>
-            Upon termination of the Service agreement or at the Controller's request:
+            During the agreement:
           </P>
-          <Li>All worker and manager personal data (names, emails, avatars) will be deleted from active databases</Li>
-          <Li>GPS location events are deleted after 90 days as standard</Li>
-          <Li>Work session records required for statutory retention (§257 HGB, §147 AO) will be retained for up to 10 years in anonymised or pseudonymised form where possible, or deleted upon expiry of the retention period</Li>
+          <Li>GPS location events are deleted automatically after 90 days</Li>
+          <Li>Work session records (hours worked, including hours per project) are kept for 6 years after the end of the year in which they were recorded and are then made anonymous by removing the link to the worker and the worker's pay rate</Li>
+          <P>
+            After the agreement ends:
+          </P>
+          <Li>The Processor deletes all personal data of the Controller (workers, managers, work records, photos, messages and related account data) 90 days after the end of the agreement, or earlier at the Controller's written request</Li>
+          <Li>During this period the Controller can export its data using the reports and exports in the app</Li>
+          <Li>Deleted data can remain in encrypted backups of the infrastructure provider until those backups expire</Li>
+          <P>
+            The Processor does not act as an archive for statutory retention periods. The Controller is responsible for exporting and keeping the records it is required to keep (for example working-time and payroll records) before the data is deleted.
+          </P>
           <P>The Controller may request confirmation of deletion by contacting {CONTACT_EMAIL}.</P>
         </Section>
 
@@ -240,7 +248,7 @@ export default function DataProcessingAgreement() {
               <Text fontType="bold">Data processor:{'\n'}</Text>
               Koordinate (Milos Bugaric, Einzelunternehmer), Scharnweberstrasse 23, 12459 Berlin — info@koordinate.app{'\n\n'}
               <Text fontType="bold">Retention:{'\n'}</Text>
-              GPS location data is deleted after 90 days. Work hour records are retained up to 10 years for accounting compliance.{'\n\n'}
+              GPS location data is deleted after 90 days. Work hour records are kept for 6 years after the end of the year in which they were recorded and are then made anonymous.{'\n\n'}
               <Text fontType="bold">Your rights:{'\n'}</Text>
               You have the right to access, correct, or request deletion of your personal data. Contact [your company's HR contact] or info@koordinate.app. You may also complain to the data protection authority in your country.{'\n\n'}
               [Company name]{'\n'}

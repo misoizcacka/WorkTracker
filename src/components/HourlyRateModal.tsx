@@ -1,13 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  Modal,
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  ActivityIndicator,
-  ScrollView,
-} from 'react-native';
+import { Modal, View, StyleSheet, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
+import { TextInput } from './Input';
 import { Ionicons } from '@expo/vector-icons';
 import moment from 'moment';
 import Toast from 'react-native-toast-message';

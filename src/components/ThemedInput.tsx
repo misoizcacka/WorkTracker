@@ -1,6 +1,7 @@
 // frontend/src/components/ThemedInput.tsx
 import React, { useState, forwardRef } from 'react';
-import { TextInput, StyleSheet, TextInputProps, Platform, ViewStyle } from 'react-native';
+import { StyleSheet, TextInputProps, Platform, ViewStyle } from 'react-native';
+import { TextInput } from './Input';
 import { theme } from '../theme';
 
 interface ThemedInputProps extends TextInputProps {

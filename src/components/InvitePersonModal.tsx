@@ -1,10 +1,11 @@
 import React, { useState, useContext, useEffect } from 'react';
-import { Modal, View, TextInput, StyleSheet, TouchableOpacity, Platform, Share } from 'react-native';
+import { Modal, View, StyleSheet, TouchableOpacity, Platform, Share } from 'react-native';
+import { TextInput } from './Input';
 import { InvitesContext } from '../context/InvitesContext';
 import { Button } from './Button';
 import { theme } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
-import { Dropdown } from 'react-native-element-dropdown';
+import { Dropdown } from './Dropdown';
 import Toast from 'react-native-toast-message';
 import { Text } from './Themed';
 import { Invite } from '../types';
