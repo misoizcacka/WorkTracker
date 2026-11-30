@@ -198,15 +198,6 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
 
   func stop() {
     IOSBackgroundLocationManager.isRunning = false
-    exitPendingTimeoutWork?.cancel()
-    exitPendingTimeoutWork = nil
-    periodicTimer?.invalidate()
-    periodicTimer = nil
-    locationManager.stopUpdatingLocation()
-    locationManager.stopMonitoringSignificantLocationChanges()
-    for region in locationManager.monitoredRegions {
-      locationManager.stopMonitoring(for: region)
-    }
     currentMode = nil  // next start() must configure location updates again
     currentModeIsActive = nil
     stateStore.clear()
@@ -216,6 +207,31 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     removeNotification()
     cancelBackgroundRefresh()
     endBackgroundTask()
+
+    // stop() is called from Expo's background queue. CoreLocation and the periodic Timer (scheduled on the
+    // main run loop) must be stopped on the main thread, otherwise the Timer may keep firing after check-out.
+    // Queued in order with start()'s main-thread work, so a quick stop() then start() stays consistent.
+    runOnMain { [weak self] in
+      guard let self = self else { return }
+      self.exitPendingTimeoutWork?.cancel()
+      self.exitPendingTimeoutWork = nil
+      self.periodicTimer?.invalidate()
+      self.periodicTimer = nil
+      self.locationManager.showsBackgroundLocationIndicator = false
+      self.locationManager.stopUpdatingLocation()
+      self.locationManager.stopMonitoringSignificantLocationChanges()
+      for region in self.locationManager.monitoredRegions {
+        self.locationManager.stopMonitoring(for: region)
+      }
+    }
+  }
+
+  private func runOnMain(_ work: @escaping () -> Void) {
+    if Thread.isMainThread {
+      work()
+    } else {
+      DispatchQueue.main.async(execute: work)
+    }
   }
 
   /// Clears the device credentials only when tracking is stopped and nothing is left to upload.
@@ -410,6 +426,9 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     // CRITICAL: These must stay as configured for continuous background tracking
     locationManager.distanceFilter = kCLDistanceFilterNone
     locationManager.pausesLocationUpdatesAutomatically = false
+    // Show the blue location pill/bar while tracking in the background. With "Always" permission iOS
+    // only shows it when this is true. It tells the worker tracking is active (like Android's notification).
+    locationManager.showsBackgroundLocationIndicator = true
     locationManager.startUpdatingLocation()
     
     // Start periodic timer to force location requests
