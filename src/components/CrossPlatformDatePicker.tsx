@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import 'react-datepicker/dist/react-datepicker.css';
 import { theme } from '../theme'; // Import the theme
 import { Ionicons } from '@expo/vector-icons';
+import { useControlScale } from './controlScale';
 
 interface CrossPlatformDatePickerProps {
   date: Date;
@@ -90,7 +91,17 @@ const datePickerStyles = `
 `;
 
 const CrossPlatformDatePicker: React.FC<CrossPlatformDatePickerProps> = ({ date, onDateChange, mode = "date", filterDate, maxDate, minDate }) => {
+  const scale = useControlScale();
   const [isPickerVisible, setPickerVisible] = useState(false);
+  // Same height and corner shape as buttons and inputs.
+  const controlStyle = {
+    height: scale.md.height,
+    borderRadius: scale.radius,
+    paddingHorizontal: scale.md.paddingHorizontal,
+    paddingVertical: 0,
+    justifyContent: 'center' as const,
+  };
+  const controlText = { fontSize: scale.md.fontSize };
 
   const showPicker = () => {
     setPickerVisible(true);
@@ -110,10 +121,10 @@ const CrossPlatformDatePicker: React.FC<CrossPlatformDatePickerProps> = ({ date,
 
     // Custom input for the date picker to make it look like a button
     const CustomInput = React.forwardRef<HTMLButtonElement, { value?: string; onClick?: () => void }>(({ value, onClick }, ref) => (
-      <TouchableOpacity style={styles.button} onPress={onClick}>
+      <TouchableOpacity style={[styles.button, controlStyle]} onPress={onClick}>
         <View style={styles.buttonContent}>
           <Ionicons name="calendar-outline" size={16} color={theme.colors.primary} />
-          <Text style={styles.buttonText} fontType="medium">{value || (mode === "month" ? 'Select Month' : 'Select Date')}</Text>
+          <Text style={[styles.buttonText, controlText]} fontType="medium">{value || (mode === "month" ? 'Select Month' : 'Select Date')}</Text>
         </View>
       </TouchableOpacity>
     ));
@@ -145,10 +156,10 @@ const CrossPlatformDatePicker: React.FC<CrossPlatformDatePickerProps> = ({ date,
   // Native implementation
   return (
     <View>
-      <TouchableOpacity style={styles.button} onPress={showPicker}>
+      <TouchableOpacity style={[styles.button, controlStyle]} onPress={showPicker}>
         <View style={styles.buttonContent}>
           <Ionicons name="calendar-outline" size={16} color={theme.colors.primary} />
-          <Text style={styles.buttonText} fontType="medium">{mode === "month" ? moment(date).format('MMMM YYYY') : moment(date).format('MMMM D, YYYY')}</Text>
+          <Text style={[styles.buttonText, controlText]} fontType="medium">{mode === "month" ? moment(date).format('MMMM YYYY') : moment(date).format('MMMM D, YYYY')}</Text>
         </View>
       </TouchableOpacity>
       <DateTimePickerModal

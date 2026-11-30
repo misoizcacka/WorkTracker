@@ -11,7 +11,8 @@ import * as XLSX from 'xlsx-js-style';
 import { exportWorkbookToExcel } from '../../../utils/exportHelpers';
 import { EmployeesContext, EmployeesContextType } from '../../../context/EmployeesContext';
 import { useSession } from '../../../context/AuthContext';
-import SegmentedControl from '@react-native-segmented-control/segmented-control';
+import SegmentedControl from '../../../components/SegmentedControl';
+import { useControlScale } from '../../../components/controlScale';
 import CrossPlatformDatePicker from '../../../components/CrossPlatformDatePicker';
 import { getCurrencySymbol } from '../../../utils/currency';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +30,7 @@ interface PayrollReportItem {
 }
 
 const PayrollReport = () => {
+  const scale = useControlScale();
   const router = useRouter();
   const { t } = useTranslation();
   const { employees } = useContext(EmployeesContext) as EmployeesContextType;
@@ -562,23 +564,11 @@ const PayrollReport = () => {
               setDateMode(index === 0 ? 'month' : 'custom');
             }}
             style={styles.segmentedControl}
-            backgroundColor={theme.colors.primaryMuted}
-            tintColor={theme.colors.primary}
-            fontStyle={{ 
-              fontSize: theme.fontSizes.sm, 
-              fontFamily: theme.font.regular,
-              color: theme.colors.bodyText,
-            }}
-            activeFontStyle={{ 
-              fontSize: theme.fontSizes.sm, 
-              fontFamily: theme.font.regular,
-              color: 'white',
-            }}
           />
 
           {/* Center: Date Selector */}
           {dateMode === 'month' ? (
-            <View style={styles.unifiedSelector}>
+            <View style={[styles.unifiedSelector, { height: scale.md.height, borderRadius: scale.radius, paddingVertical: 0, minHeight: 0 }]}>
               <TouchableOpacity onPress={handlePrevMonth} style={styles.arrowButton}>
                 <Ionicons name="chevron-back" size={18} color={theme.colors.primary} />
               </TouchableOpacity>
@@ -593,7 +583,7 @@ const PayrollReport = () => {
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.unifiedSelector}>
+            <View style={styles.unifiedSelectorPlain}>
               <View style={styles.datePickerWrapper}>
                 <Text style={styles.dateButtonLabel}>{t('manager.reports.from')}</Text>
                 <CrossPlatformDatePicker
@@ -620,6 +610,7 @@ const PayrollReport = () => {
             <TouchableOpacity 
               style={[
                 styles.exportButton,
+                { height: scale.md.height, borderRadius: scale.radius, paddingHorizontal: scale.md.paddingHorizontal, paddingVertical: 0 },
                 reportData.length === 0 && styles.exportButtonDisabled,
               ]}
               onPress={() => setExportMenuOpen(!exportMenuOpen)}
@@ -873,7 +864,6 @@ const styles = StyleSheet.create({
   },
   segmentedControl: {
     width: 280,
-    height: 36,
   },
   unifiedSelector: {
     flexDirection: 'row',
@@ -886,6 +876,11 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.borderColor,
     gap: theme.spacing(1.5),
     minHeight: 44,
+  },
+  unifiedSelectorPlain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(1.5),
   },
   arrowButton: {
     padding: theme.spacing(0.5),
@@ -1129,8 +1124,9 @@ const styles = StyleSheet.create({
     color: theme.colors.bodyText,
   },
   datePickerWrapper: {
-    flexDirection: 'column',
-    gap: theme.spacing(0.5),
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(1),
   },
 });
 
