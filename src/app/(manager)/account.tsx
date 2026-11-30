@@ -19,6 +19,7 @@ import { uploadAvatar, updateEmployeeProfile } from "../../services/profile";
 import { supabase } from "../../utils/supabase";
 import { LanguagePicker } from "../../components/LanguagePicker";
 import CountryFlag from '~/components/CountryFlag';
+import DeleteCompanyCard from "../../components/DeleteCompanyCard";
 
 const COUNTRY_NAMES: Record<string, string> = {
   DE: 'Germany', AT: 'Austria', NL: 'Netherlands', BE: 'Belgium', PL: 'Poland', SE: 'Sweden',
@@ -511,7 +512,10 @@ export default function ManagerAccount() {
               </View>
             </Card>
 
-            {/* 6. Logout */}
+            {/* 6. Danger zone (owner only, the card hides itself for everyone else) */}
+            <DeleteCompanyCard />
+
+            {/* 7. Logout */}
             <Button 
               title={t('manager.account.signOut') as string}
               onPress={() => signOut()} 

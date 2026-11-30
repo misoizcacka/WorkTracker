@@ -7,10 +7,21 @@ import { theme } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../utils/supabase';
 import { useSession } from '../context/AuthContext';
+import { useTranslation } from 'react-i18next';
+import Toast from 'react-native-toast-message';
+import DeleteCompanyModal, { formatLongDate } from './DeleteCompanyModal';
 
 export const SubscriptionLockScreen = () => {
-  const { userCompanyId, signOut, userRole } = useSession();
+  const { userCompanyId, userCompanyName, userSubscriptionPeriodEnd, signOut, userRole } = useSession();
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(false);
+  const [deleteVisible, setDeleteVisible] = useState(false);
+
+  const isOwner = userRole === 'owner';
+  // Data is deleted 90 days after the paid period ended unless the subscription is renewed.
+  const deletionDate = userSubscriptionPeriodEnd
+    ? new Date(new Date(userSubscriptionPeriodEnd).getTime() + 90 * 24 * 60 * 60 * 1000)
+    : null;
 
   const isManagerOrOwner = userRole === 'manager' || userRole === 'owner';
 
@@ -63,9 +74,37 @@ export const SubscriptionLockScreen = () => {
           />
         )}
 
+        {isManagerOrOwner && deletionDate && (
+          <Text style={styles.deletionNote} fontType="regular">
+            {t('manager.deleteCompany.lockDeletionDate', { date: formatLongDate(deletionDate, i18n.language) })}
+          </Text>
+        )}
+
+        {isOwner && !!userCompanyId && (
+          <TouchableOpacity onPress={() => setDeleteVisible(true)} style={styles.deleteLink}>
+            <Text style={styles.deleteLinkText} fontType="regular">{t('manager.deleteCompany.lockDeleteButton')}</Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity onPress={() => signOut()} style={styles.logoutButton}>
           <Text style={styles.logoutText} fontType="medium">Sign Out</Text>
         </TouchableOpacity>
+
+        {isOwner && !!userCompanyId && (
+          <DeleteCompanyModal
+            visible={deleteVisible}
+            onClose={() => setDeleteVisible(false)}
+            mode="lapsed"
+            companyId={userCompanyId}
+            companyName={userCompanyName ?? ''}
+            periodEnd={null}
+            onDone={async () => {
+              setDeleteVisible(false);
+              Toast.show({ type: 'success', text1: t('manager.deleteCompany.deletedToast') });
+              await signOut();
+            }}
+          />
+        )}
       </Card>
     </View>
   );
@@ -107,6 +146,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 24,
     marginBottom: theme.spacing(4),
+  },
+  deletionNote: {
+    marginTop: theme.spacing(3),
+    fontSize: 14,
+    color: theme.colors.bodyText,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  deleteLink: {
+    marginTop: theme.spacing(2),
+    padding: theme.spacing(1),
+  },
+  deleteLinkText: {
+    fontSize: 14,
+    color: theme.colors.danger,
+    textDecorationLine: 'underline',
+    textAlign: 'center',
   },
   button: {
     width: '100%',
