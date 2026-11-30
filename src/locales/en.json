@@ -348,18 +348,21 @@
     },
     "privacy": {
       "title": "Location & Privacy",
-      "intro": "Before you start, here is how Koordinate uses your data.",
+      "intro": "Before you start, here is what is recorded and why. This is a notice, not a request for your consent.",
+      "purposeHeading": "Why this is recorded",
+      "purposeBody": "Your work hours and your presence at assigned work sites are recorded for {{employer}} to document working time and calculate pay. The employer decides what is recorded and is responsible for it. Koordinate only processes the data on the employer's behalf.",
       "locationHeading": "Location tracking",
-      "locationBody": "The app collects your GPS location in the background while you are checked in to a work session. Tracking stops automatically when you check out. Location data is only visible to your employer.",
+      "locationBody": "While you are checked in, the app records your GPS location in the background, even when the app is closed. Tracking stops when you check out. Only your employer can see this data.",
       "dataHeading": "What is collected",
       "dataBody": "Work session start and end times, GPS location events during active sessions, and your profile information (name, email).",
       "retentionHeading": "How long it is kept",
       "retentionBody": "GPS data is deleted after 90 days. Work hour records are kept for up to 10 years for payroll compliance.",
       "rightsHeading": "Your rights",
-      "rightsBody": "You can request access to, correction of, or deletion of your personal data by contacting your employer or Koordinate at info@koordinate.app.",
+      "rightsBody": "You can ask your employer for access to, correction of or deletion of your data. You can also contact Koordinate at info@koordinate.app or complain to your data protection authority.",
       "policyLink": "Read the full Privacy Policy",
-      "confirm": "I understand, continue",
-      "poweredBy": "Your data is processed by Koordinate under GDPR."
+      "confirm": "I have read this, continue",
+      "poweredBy": "Koordinate processes this data on behalf of your employer, in line with the GDPR.",
+      "employerFallback": "your employer"
     },
     "batteryOptimization": {
       "title": "Disable Battery Optimization",

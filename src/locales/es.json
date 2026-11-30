@@ -347,18 +347,21 @@
     },
     "privacy": {
       "title": "Ubicación y privacidad",
-      "intro": "Antes de comenzar, aquí le explicamos cómo Koordinate usa sus datos.",
+      "intro": "Antes de comenzar, aquí tiene lo que se registra y por qué. Esto es un aviso, no una solicitud de su consentimiento.",
+      "purposeHeading": "Por qué se registra",
+      "purposeBody": "{{employer}} registra sus horas de trabajo y su presencia en los lugares de trabajo asignados para documentar la jornada laboral y calcular la nómina. El empleador decide qué se registra y es responsable de ello. Koordinate solo trata los datos por cuenta del empleador.",
       "locationHeading": "Seguimiento de ubicación",
-      "locationBody": "La app recopila su ubicación GPS en segundo plano mientras está registrado en una sesión de trabajo. El seguimiento se detiene automáticamente al registrar la salida. Los datos de ubicación solo son visibles para su empleador.",
+      "locationBody": "Mientras esté registrado en una sesión, la app recopila su ubicación GPS en segundo plano, incluso con la app cerrada. El seguimiento se detiene al registrar la salida. Solo su empleador puede ver estos datos.",
       "dataHeading": "Qué se recopila",
       "dataBody": "Horas de inicio y fin de sesiones de trabajo, eventos GPS durante sesiones activas e información de su perfil (nombre, correo electrónico).",
       "retentionHeading": "Durante cuánto tiempo se conserva",
       "retentionBody": "Los datos GPS se eliminan después de 90 días. Los registros de horas se conservan hasta 10 años por cumplimiento de nómina.",
       "rightsHeading": "Sus derechos",
-      "rightsBody": "Puede solicitar acceso, corrección o eliminación de sus datos personales contactando a su empleador o a Koordinate en info@koordinate.app.",
+      "rightsBody": "Puede solicitar a su empleador el acceso, la rectificación o la supresión de sus datos. También puede contactar con Koordinate en info@koordinate.app o presentar una reclamación ante su autoridad de protección de datos.",
       "policyLink": "Leer la política de privacidad completa",
-      "confirm": "Entendido, continuar",
-      "poweredBy": "Sus datos son procesados por Koordinate bajo el RGPD."
+      "confirm": "Lo he leído, continuar",
+      "poweredBy": "Koordinate trata estos datos por cuenta de su empleador, conforme al RGPD.",
+      "employerFallback": "Su empleador"
     },
     "batteryOptimization": {
       "title": "Desactivar optimización de batería",

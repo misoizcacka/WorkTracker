@@ -347,18 +347,21 @@
     },
     "privacy": {
       "title": "Lokalizacja i prywatność",
-      "intro": "Przed rozpoczęciem dowiedz się, jak Koordinate wykorzystuje Twoje dane.",
+      "intro": "Zanim zaczniesz, sprawdź, co jest rejestrowane i dlaczego. To informacja, a nie prośba o Twoją zgodę.",
+      "purposeHeading": "Dlaczego te dane są rejestrowane",
+      "purposeBody": "{{employer}} rejestruje Twój czas pracy i obecność w przydzielonych miejscach pracy, aby dokumentować czas pracy i obliczać wynagrodzenie. Pracodawca decyduje o tym, co jest rejestrowane, i ponosi za to odpowiedzialność. Koordinate przetwarza dane wyłącznie w imieniu pracodawcy.",
       "locationHeading": "Śledzenie lokalizacji",
-      "locationBody": "Aplikacja zbiera Twoją lokalizację GPS w tle podczas aktywnej sesji pracy. Śledzenie kończy się automatycznie po wymeldowaniu. Dane lokalizacji są widoczne wyłącznie dla Twojego pracodawcy.",
+      "locationBody": "Dopóki jesteś zameldowany, aplikacja zbiera Twoją lokalizację GPS w tle, także gdy aplikacja jest zamknięta. Śledzenie kończy się po wymeldowaniu. Tylko Twój pracodawca widzi te dane.",
       "dataHeading": "Co jest zbierane",
       "dataBody": "Czas rozpoczęcia i zakończenia sesji pracy, zdarzenia GPS podczas aktywnych sesji oraz informacje profilowe (imię, nazwisko, e-mail).",
       "retentionHeading": "Jak długo dane są przechowywane",
       "retentionBody": "Dane GPS są usuwane po 90 dniach. Zapisy czasu pracy są przechowywane do 10 lat dla celów płacowych.",
       "rightsHeading": "Twoje prawa",
-      "rightsBody": "Możesz zażądać dostępu do swoich danych osobowych, ich korekty lub usunięcia, kontaktując się z pracodawcą lub Koordinate pod adresem info@koordinate.app.",
+      "rightsBody": "O dostęp do swoich danych, ich sprostowanie lub usunięcie możesz zwrócić się do pracodawcy. Możesz też skontaktować się z Koordinate pod adresem info@koordinate.app lub złożyć skargę do organu ochrony danych.",
       "policyLink": "Przeczytaj pełną politykę prywatności",
       "confirm": "Rozumiem, kontynuuj",
-      "poweredBy": "Twoje dane są przetwarzane przez Koordinate zgodnie z RODO."
+      "poweredBy": "Koordinate przetwarza te dane w imieniu Twojego pracodawcy, zgodnie z RODO.",
+      "employerFallback": "Twój pracodawca"
     },
     "batteryOptimization": {
       "title": "Wyłącz optymalizację baterii",

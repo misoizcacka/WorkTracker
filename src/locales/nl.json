@@ -347,18 +347,21 @@
     },
     "privacy": {
       "title": "Locatie en privacy",
-      "intro": "Voordat u begint, leest u hier hoe Koordinate uw gegevens gebruikt.",
+      "intro": "Voordat u begint, leest u hier wat er wordt vastgelegd en waarom. Dit is een mededeling, geen verzoek om uw toestemming.",
+      "purposeHeading": "Waarom dit wordt vastgelegd",
+      "purposeBody": "{{employer}} legt uw werkuren en uw aanwezigheid op toegewezen werklocaties vast om de arbeidstijd te documenteren en het loon te berekenen. De werkgever bepaalt wat wordt vastgelegd en is daarvoor verantwoordelijk. Koordinate verwerkt de gegevens uitsluitend namens de werkgever.",
       "locationHeading": "Locatiebeheer",
-      "locationBody": "De app verzamelt uw GPS-locatie op de achtergrond terwijl u ingecheckt bent voor een werksessie. Tracking stopt automatisch bij uitchecken. Locatiegegevens zijn alleen zichtbaar voor uw werkgever.",
+      "locationBody": "Zolang u bent ingecheckt, verzamelt de app uw GPS-locatie op de achtergrond, ook als de app is gesloten. Tracking stopt bij het uitchecken. Alleen uw werkgever kan deze gegevens zien.",
       "dataHeading": "Wat wordt verzameld",
       "dataBody": "Start- en eindtijden van werksessies, GPS-gebeurtenissen tijdens actieve sessies en uw profielgegevens (naam, e-mail).",
       "retentionHeading": "Bewaartermijn",
       "retentionBody": "GPS-gegevens worden na 90 dagen verwijderd. Werkuren worden tot 10 jaar bewaard voor salarisadministratie.",
       "rightsHeading": "Uw rechten",
-      "rightsBody": "U kunt toegang, correctie of verwijdering van uw persoonsgegevens aanvragen door contact op te nemen met uw werkgever of Koordinate via info@koordinate.app.",
+      "rightsBody": "U kunt uw werkgever vragen om toegang tot, correctie of verwijdering van uw gegevens. U kunt ook contact opnemen met Koordinate via info@koordinate.app of een klacht indienen bij uw toezichthouder voor gegevensbescherming.",
       "policyLink": "Lees het volledige privacybeleid",
-      "confirm": "Begrepen, doorgaan",
-      "poweredBy": "Uw gegevens worden verwerkt door Koordinate conform de AVG."
+      "confirm": "Gelezen, doorgaan",
+      "poweredBy": "Koordinate verwerkt deze gegevens namens uw werkgever, conform de AVG.",
+      "employerFallback": "Uw werkgever"
     },
     "batteryOptimization": {
       "title": "Batterijoptimalisatie uitschakelen",

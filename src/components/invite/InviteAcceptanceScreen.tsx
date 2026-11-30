@@ -302,7 +302,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
             <View style={styles.privacyNotice}>
               <Ionicons name="location-outline" size={16} color={theme.colors.primary} style={{ marginTop: 2 }} />
               <Text style={styles.privacyNoticeText} fontType="regular">
-                GPS location is collected in the background during active work sessions and is visible to your employer.
+                {invite.company_name || 'Your employer'} can see your GPS location, which the app records in the background while you are checked in to a work session.
               </Text>
             </View>
 
