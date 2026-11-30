@@ -52,8 +52,10 @@ export function InvitesProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (session?.user?.user_metadata?.company_id) {
-        setUserCompanyId(session.user.user_metadata.company_id);
+      // app_metadata can only be changed by the server, user_metadata is the fallback for older accounts
+      const claimedCompanyId = session?.user?.app_metadata?.company_id ?? session?.user?.user_metadata?.company_id;
+      if (claimedCompanyId) {
+        setUserCompanyId(claimedCompanyId);
       } else {
         // If company_id is not in session, try fetching from employee table
         const { data: employeeData, error: employeeError } = await supabase

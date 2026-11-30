@@ -97,7 +97,11 @@ export function SessionProvider(props: React.PropsWithChildren<{}>) {
       currentRole = loggedInUser.user_metadata.role;
     }
 
-    if (loggedInUser.user_metadata?.company_id) {
+    // app_metadata can only be changed by the server. user_metadata is the fallback for sessions and
+    // accounts from before the claims were copied there.
+    if (loggedInUser.app_metadata?.company_id) {
+      currentCompanyId = loggedInUser.app_metadata.company_id;
+    } else if (loggedInUser.user_metadata?.company_id) {
       currentCompanyId = loggedInUser.user_metadata.company_id;
     }
 
