@@ -242,7 +242,8 @@
     "terms": "Voorwaarden",
     "privacy": "Privacy",
     "dpa": "VWO",
-    "legalNotice": "Juridische kennisgeving"
+    "legalNotice": "Juridische kennisgeving",
+    "support": "Hulp"
   },
   "invalidInvite": {
     "title": "Ongeldige uitnodiging",
@@ -318,7 +319,8 @@
       "version": "v{{version}}",
       "privacyPolicy": "Privacybeleid",
       "language": "Taal",
-      "locationDiagnostics": "Locatiediagnose"
+      "locationDiagnostics": "Locatiediagnose",
+      "support": "Hulp en support"
     },
     "dashboard": {
       "title": "Persoonlijk dashboard",
@@ -726,7 +728,8 @@
       "passwordLabel": "Wachtwoord",
       "passwordSubtitle": "Kies een nieuw wachtwoord voor dit account",
       "newPasswordPlaceholder": "Voer nieuw wachtwoord in",
-      "confirmPasswordPlaceholder": "Voer wachtwoord opnieuw in"
+      "confirmPasswordPlaceholder": "Voer wachtwoord opnieuw in",
+      "support": "Hulp en support"
     },
     "subscription": {
       "title": "Abonnement beheren",
@@ -800,5 +803,34 @@
       "lockDeleteButton": "Mijn bedrijf nu verwijderen",
       "errActive": "Uw abonnement is nog actief. Het bedrijf kan alleen aan het einde van de betaalde periode worden verwijderd."
     }
+  },
+  "support": {
+    "title": "Hulp en support",
+    "intro": "Vragen over Koordinate? Hier leest u hoe u ons bereikt en vindt u antwoorden op de meest gestelde vragen.",
+    "contactTitle": "Contact",
+    "contactIntro": "E-mail is de snelste manier. We streven ernaar binnen 2 werkdagen te antwoorden.",
+    "email": "E-mail",
+    "phone": "Telefoon",
+    "address": "Adres",
+    "country": "Duitsland",
+    "helpTitle": "Veelgestelde vragen",
+    "q1": "Hoe sluit ik me aan bij mijn bedrijf?",
+    "a1": "Uw manager stuurt u een uitnodigingslink of een code. Open de Koordinate-app, kies voor aansluiten met een code en voer die in. Meldt de app dat de uitnodiging niet geldig is, vraag uw manager dan om een nieuwe.",
+    "q2": "Waarom vraagt de app om locatietoegang \"Altijd\"?",
+    "a2": "Koordinate legt uw positie alleen vast zolang u bent ingecheckt voor een werksessie, ook als de app gesloten is. Zo worden uw uren en uw aanwezigheid op locatie bijgehouden. Kies \"Altijd\" (op Android \"Altijd toestaan\"). Bij het uitchecken stopt de registratie.",
+    "q3": "Mijn registratie is gestopt of er ontbreken uren. Wat kan ik doen?",
+    "a3": "Controleer of locatie aanstaat en op \"Altijd\" staat, of de batterijbesparing Koordinate niet beperkt en of de telefoon af en toe verbinding heeft. Open de app één keer zodat wachtende gebeurtenissen worden geüpload. Kloppen de uren daarna nog niet, meld het dan aan uw manager. Die kan ze corrigeren.",
+    "q4": "Hoe zeg ik mijn abonnement op?",
+    "a4": "Eigenaren openen Account en daarna Abonnement beheren, waarmee het factureringsportaal opent. De dienst blijft actief tot het einde van de betaalde periode.",
+    "q5": "Hoe verwijder ik mijn bedrijf en de gegevens?",
+    "a5": "Eigenaren kunnen mailen naar info@koordinate.app en vragen om het bedrijf met alle gegevens te verwijderen. We verwijderen bedrijfsgegevens ook 90 dagen nadat een abonnement is geëindigd. GPS-punten worden na 90 dagen automatisch verwijderd.",
+    "q6": "Ik ben mijn wachtwoord vergeten of heb een nieuwe telefoon.",
+    "a6": "Eigenaren en managers: mail naar info@koordinate.app en wij helpen u weer toegang tot uw account te krijgen. Medewerkers die met een code zijn aangesloten hebben geen wachtwoord: vraag uw manager om een nieuwe uitnodigingscode.",
+    "dataTitle": "Uw gegevens en uw account",
+    "dataWorkers": "Medewerkers: uw werkgever is verantwoordelijk voor uw gegevens. Vraag uw werkgever om inzage, correctie of verwijdering. Kunt u hem niet bereiken, schrijf ons dan en wij geven uw verzoek door.",
+    "dataOwners": "Eigenaren en managers: mail naar info@koordinate.app om uw gegevens in te zien, te corrigeren of te laten verwijderen. Eigenaren kunnen ook vragen om het hele bedrijf met alle gegevens te verwijderen. We antwoorden binnen 30 dagen.",
+    "dataMore": "Meer details staan in het Privacybeleid.",
+    "legalTitle": "Juridisch",
+    "back": "Terug naar home"
   }
 }

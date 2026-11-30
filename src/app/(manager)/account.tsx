@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from "react";
-import { View, StyleSheet, useWindowDimensions, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform, Linking } from 'react-native';
 import { Image } from '../../components/SecureImage';
 import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
@@ -512,6 +512,17 @@ export default function ManagerAccount() {
                 </View>
                 <LanguagePicker variant="row" />
               </View>
+              <TouchableOpacity
+                style={styles.preferenceRow}
+                onPress={() => Linking.openURL('https://koordinate.app/support')}
+                activeOpacity={0.7}
+              >
+                <View style={styles.preferenceInfo}>
+                  <Ionicons name="help-circle-outline" size={20} color={theme.colors.primary} />
+                  <Text style={styles.preferenceLabel} fontType="medium">{t('manager.account.support')}</Text>
+                </View>
+                <Ionicons name="open-outline" size={16} color={theme.colors.disabledText} />
+              </TouchableOpacity>
             </Card>
 
             {/* 6. Danger zone (owner only, the card hides itself for everyone else) */}

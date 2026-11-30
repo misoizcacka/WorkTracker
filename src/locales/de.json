@@ -242,7 +242,8 @@
     "terms": "Nutzungsbedingungen",
     "privacy": "Datenschutz",
     "dpa": "AVV",
-    "legalNotice": "Impressum"
+    "legalNotice": "Impressum",
+    "support": "Hilfe"
   },
   "invalidInvite": {
     "title": "Ungültige Einladung",
@@ -319,7 +320,8 @@
       "privacyPolicy": "Datenschutzrichtlinie",
       "legalNotice": "Impressum",
       "language": "Sprache",
-      "locationDiagnostics": "Standortdiagnose"
+      "locationDiagnostics": "Standortdiagnose",
+      "support": "Hilfe & Support"
     },
     "dashboard": {
       "title": "Persönliches Dashboard",
@@ -818,7 +820,8 @@
       "passwordLabel": "Passwort",
       "passwordSubtitle": "Neues Passwort für dieses Konto festlegen",
       "newPasswordPlaceholder": "Neues Passwort eingeben",
-      "confirmPasswordPlaceholder": "Passwort wiederholen"
+      "confirmPasswordPlaceholder": "Passwort wiederholen",
+      "support": "Hilfe & Support"
     },
     "subscription": {
       "title": "Abonnement verwalten",
@@ -903,5 +906,34 @@
       "lockDeleteButton": "Mein Unternehmen jetzt löschen",
       "errActive": "Ihr Abonnement ist noch aktiv. Das Unternehmen kann nur zum Ende des bezahlten Zeitraums gelöscht werden."
     }
+  },
+  "support": {
+    "title": "Hilfe & Support",
+    "intro": "Fragen zu Koordinate? Hier erfahren Sie, wie Sie uns erreichen, und finden Antworten auf die häufigsten Fragen.",
+    "contactTitle": "Kontakt",
+    "contactIntro": "Am schnellsten erreichen Sie uns per E-Mail. Wir antworten in der Regel innerhalb von 2 Werktagen.",
+    "email": "E-Mail",
+    "phone": "Telefon",
+    "address": "Anschrift",
+    "country": "Deutschland",
+    "helpTitle": "Häufige Fragen",
+    "q1": "Wie trete ich meinem Unternehmen bei?",
+    "a1": "Ihr Manager schickt Ihnen einen Einladungslink oder einen Code. Öffnen Sie die Koordinate-App, wählen Sie den Beitritt mit Code und geben Sie ihn ein. Wenn die App meldet, dass die Einladung ungültig ist, bitten Sie Ihren Manager um eine neue.",
+    "q2": "Warum fragt die App nach dem Standortzugriff „Immer“?",
+    "a2": "Koordinate erfasst Ihre Position nur, solange Sie in eine Arbeitssitzung eingecheckt sind, auch bei geschlossener App. So werden Ihre Arbeitszeit und Ihre Anwesenheit vor Ort festgehalten. Wählen Sie „Immer“ (unter Android „Immer zulassen“). Beim Auschecken endet die Erfassung.",
+    "q3": "Die Erfassung hat aufgehört oder Stunden fehlen. Was kann ich tun?",
+    "a3": "Prüfen Sie, ob der Standort eingeschaltet und auf „Immer“ gestellt ist, ob der Energiesparmodus Koordinate einschränkt und ob das Telefon ab und zu eine Verbindung hat. Öffnen Sie die App einmal, damit wartende Ereignisse hochgeladen werden. Stimmen die Stunden danach noch nicht, sagen Sie es Ihrem Manager. Er kann sie korrigieren.",
+    "q4": "Wie kündige ich mein Abonnement?",
+    "a4": "Inhaber öffnen „Konto“ und dann „Abonnement verwalten“, das Kundenportal für die Abrechnung. Der Dienst läuft bis zum Ende des bezahlten Zeitraums weiter.",
+    "q5": "Wie lösche ich mein Unternehmen und seine Daten?",
+    "a5": "Inhaber können an info@koordinate.app schreiben und die Löschung des Unternehmens mit allen Daten verlangen. Außerdem löschen wir Unternehmensdaten 90 Tage nach Ende eines Abonnements. GPS-Punkte werden nach 90 Tagen automatisch gelöscht.",
+    "q6": "Ich habe mein Passwort vergessen oder ein neues Telefon.",
+    "a6": "Inhaber und Manager: Schreiben Sie an info@koordinate.app, wir helfen Ihnen, wieder in Ihr Konto zu kommen. Beschäftigte, die mit einem Code beigetreten sind, haben kein Passwort: Bitten Sie Ihren Manager um einen neuen Einladungscode.",
+    "dataTitle": "Ihre Daten und Ihr Konto",
+    "dataWorkers": "Beschäftigte: Für Ihre Daten ist Ihr Arbeitgeber verantwortlich. Bitten Sie Ihren Arbeitgeber um Auskunft, Berichtigung oder Löschung. Wenn Sie ihn nicht erreichen, schreiben Sie uns, dann leiten wir Ihr Anliegen weiter.",
+    "dataOwners": "Inhaber und Manager: Schreiben Sie an info@koordinate.app, um Ihre Daten einzusehen, zu berichtigen oder löschen zu lassen. Inhaber können auch die Löschung des gesamten Unternehmens mit allen Daten verlangen. Wir antworten innerhalb von 30 Tagen.",
+    "dataMore": "Weitere Einzelheiten finden Sie in der Datenschutzerklärung.",
+    "legalTitle": "Rechtliches",
+    "back": "Zurück zur Startseite"
   }
 }

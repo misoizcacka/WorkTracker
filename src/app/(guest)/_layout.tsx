@@ -41,6 +41,7 @@ export default function GuestLayout() {
         <Stack.Screen name="privacy" />
         <Stack.Screen name="legal-notice" />
         <Stack.Screen name="dpa" />
+        <Stack.Screen name="support" />
       </Stack>
     </I18nextProvider>
   );

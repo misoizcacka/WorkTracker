@@ -172,7 +172,8 @@
     "terms": "Villkor",
     "privacy": "Integritet",
     "dpa": "PUB",
-    "legalNotice": "Juridisk information"
+    "legalNotice": "Juridisk information",
+    "support": "Hjälp"
   },
   "invalidInvite": {
     "title": "Ogiltig inbjudan",
@@ -318,7 +319,8 @@
       "version": "v{{version}}",
       "privacyPolicy": "Integritetspolicy",
       "language": "Språk",
-      "locationDiagnostics": "Platsdiagnostik"
+      "locationDiagnostics": "Platsdiagnostik",
+      "support": "Hjälp och support"
     },
     "dashboard": {
       "title": "Personlig instrumentpanel",
@@ -726,7 +728,8 @@
       "passwordLabel": "Lösenord",
       "passwordSubtitle": "Välj ett nytt lösenord för detta konto",
       "newPasswordPlaceholder": "Ange nytt lösenord",
-      "confirmPasswordPlaceholder": "Ange lösenord igen"
+      "confirmPasswordPlaceholder": "Ange lösenord igen",
+      "support": "Hjälp och support"
     },
     "subscription": {
       "title": "Hantera prenumeration",
@@ -800,5 +803,34 @@
       "lockDeleteButton": "Ta bort mitt företag nu",
       "errActive": "Din prenumeration är fortfarande aktiv. Företaget kan bara tas bort när den betalda perioden tar slut."
     }
+  },
+  "support": {
+    "title": "Hjälp och support",
+    "intro": "Frågor om Koordinate? Här ser du hur du når oss och får svar på de vanligaste frågorna.",
+    "contactTitle": "Kontakt",
+    "contactIntro": "E-post är det snabbaste sättet. Vi strävar efter att svara inom 2 arbetsdagar.",
+    "email": "E-post",
+    "phone": "Telefon",
+    "address": "Adress",
+    "country": "Tyskland",
+    "helpTitle": "Vanliga frågor",
+    "q1": "Hur går jag med i mitt företag?",
+    "a1": "Din chef skickar en inbjudningslänk eller en kod. Öppna Koordinate-appen, välj att gå med med kod och skriv in den. Om appen säger att inbjudan inte är giltig, be din chef om en ny.",
+    "q2": "Varför ber appen om platsåtkomst \"Alltid\"?",
+    "a2": "Koordinate registrerar din position bara medan du är incheckad på en arbetssession, även när appen är stängd. Så loggas dina timmar och din närvaro på plats. Välj \"Alltid\" (på Android \"Tillåt hela tiden\"). Registreringen upphör när du checkar ut.",
+    "q3": "Min spårning har slutat eller timmar saknas. Vad kan jag göra?",
+    "a3": "Kontrollera att plats är påslagen och inställd på \"Alltid\", att batterisparläget inte begränsar Koordinate och att telefonen har uppkoppling då och då. Öppna appen en gång så att väntande händelser skickas. Om timmarna fortfarande är fel, säg till din chef. Hen kan rätta dem.",
+    "q4": "Hur säger jag upp min prenumeration?",
+    "a4": "Ägare öppnar Konto och sedan Hantera prenumeration, som öppnar faktureringsportalen. Tjänsten fortsätter att fungera till slutet av den betalda perioden.",
+    "q5": "Hur raderar jag mitt företag och dess uppgifter?",
+    "a5": "Ägare kan skriva till info@koordinate.app och be om att företaget raderas med alla uppgifter. Vi raderar också företagets uppgifter 90 dagar efter att en prenumeration har tagit slut. GPS-punkter raderas automatiskt efter 90 dagar.",
+    "q6": "Jag har glömt mitt lösenord eller fått en ny telefon.",
+    "a6": "Ägare och chefer: skriv till info@koordinate.app så hjälper vi dig att komma åt ditt konto igen. Arbetare som gick med via kod har inget lösenord: be din chef om en ny inbjudningskod.",
+    "dataTitle": "Dina uppgifter och ditt konto",
+    "dataWorkers": "Arbetare: din arbetsgivare ansvarar för dina uppgifter. Be din arbetsgivare om åtkomst, rättelse eller radering. Om du inte når arbetsgivaren, skriv till oss så vidarebefordrar vi din begäran.",
+    "dataOwners": "Ägare och chefer: skriv till info@koordinate.app för att få åtkomst till, rätta eller radera dina uppgifter. Ägare kan också begära att hela företaget raderas med alla uppgifter. Vi svarar inom 30 dagar.",
+    "dataMore": "Mer information finns i Integritetspolicyn.",
+    "legalTitle": "Juridik",
+    "back": "Tillbaka till startsidan"
   }
 }

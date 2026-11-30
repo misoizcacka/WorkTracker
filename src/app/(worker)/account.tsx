@@ -144,6 +144,17 @@ export default function WorkerAccountScreen() {
               <Ionicons name="open-outline" size={14} color={theme.colors.disabledText} />
             </TouchableOpacity>
 
+            {/* Help and support */}
+            <TouchableOpacity
+              style={styles.privacyRow}
+              onPress={() => Linking.openURL('https://koordinate.app/support')}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="help-circle-outline" size={16} color={theme.colors.primary} />
+              <Text style={styles.privacyText} fontType="regular">{t('worker.account.support')}</Text>
+              <Ionicons name="open-outline" size={14} color={theme.colors.disabledText} />
+            </TouchableOpacity>
+
             {/* Data Rights */}
             <TouchableOpacity
               style={styles.privacyRow}

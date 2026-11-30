@@ -242,7 +242,8 @@
     "terms": "Términos",
     "privacy": "Privacidad",
     "dpa": "APD",
-    "legalNotice": "Aviso legal"
+    "legalNotice": "Aviso legal",
+    "support": "Ayuda"
   },
   "invalidInvite": {
     "title": "Invitación no válida",
@@ -318,7 +319,8 @@
       "version": "v{{version}}",
       "privacyPolicy": "Política de privacidad",
       "language": "Idioma",
-      "locationDiagnostics": "Diagnóstico de ubicación"
+      "locationDiagnostics": "Diagnóstico de ubicación",
+      "support": "Ayuda y soporte"
     },
     "dashboard": {
       "title": "Panel personal",
@@ -749,7 +751,8 @@
       "passwordLabel": "Contraseña",
       "passwordSubtitle": "Elija una nueva contraseña para esta cuenta",
       "newPasswordPlaceholder": "Ingrese la nueva contraseña",
-      "confirmPasswordPlaceholder": "Reingrese la contraseña"
+      "confirmPasswordPlaceholder": "Reingrese la contraseña",
+      "support": "Ayuda y soporte"
     },
     "subscription": {
       "title": "Gestionar suscripcion",
@@ -823,5 +826,34 @@
       "lockDeleteButton": "Eliminar mi empresa ahora",
       "errActive": "Su suscripción sigue activa. La empresa solo se puede eliminar al final del periodo pagado."
     }
+  },
+  "support": {
+    "title": "Ayuda y soporte",
+    "intro": "¿Tiene preguntas sobre Koordinate? Aquí encontrará cómo contactarnos y las respuestas a las preguntas más frecuentes.",
+    "contactTitle": "Contacto",
+    "contactIntro": "El correo electrónico es la forma más rápida. Intentamos responder en un plazo de 2 días laborables.",
+    "email": "Correo electrónico",
+    "phone": "Teléfono",
+    "address": "Dirección",
+    "country": "Alemania",
+    "helpTitle": "Preguntas frecuentes",
+    "q1": "¿Cómo me uno a mi empresa?",
+    "a1": "Su responsable le envía un enlace de invitación o un código. Abra la app Koordinate, elija unirse con un código e introdúzcalo. Si la app indica que la invitación no es válida, pida una nueva a su responsable.",
+    "q2": "¿Por qué la app pide acceso a la ubicación «Siempre»?",
+    "a2": "Koordinate registra su posición solo mientras está registrado en una sesión de trabajo, también con la app cerrada. Así se anotan sus horas y su presencia en la obra. Elija «Siempre» (en Android «Permitir todo el tiempo»). El seguimiento se detiene al registrar la salida.",
+    "q3": "El seguimiento se ha detenido o faltan horas. ¿Qué puedo hacer?",
+    "a3": "Compruebe que la ubicación está activada y en «Siempre», que el ahorro de batería no restringe Koordinate y que el teléfono tiene conexión de vez en cuando. Abra la app una vez para que se suban los eventos pendientes. Si las horas siguen mal, avise a su responsable: puede corregirlas.",
+    "q4": "¿Cómo cancelo mi suscripción?",
+    "a4": "Los propietarios abren Cuenta y después Gestionar suscripción, que abre el portal de facturación. El servicio sigue activo hasta el final del periodo pagado.",
+    "q5": "¿Cómo elimino mi empresa y sus datos?",
+    "a5": "Los propietarios pueden escribir a info@koordinate.app y pedir que se elimine la empresa con todos sus datos. Además, eliminamos los datos de la empresa 90 días después de que termine una suscripción. Los puntos GPS se eliminan automáticamente a los 90 días.",
+    "q6": "He olvidado mi contraseña o tengo un teléfono nuevo.",
+    "a6": "Propietarios y responsables: escriba a info@koordinate.app y le ayudaremos a recuperar el acceso a su cuenta. Los trabajadores que se unieron con un código no tienen contraseña: pida un nuevo código de invitación a su responsable.",
+    "dataTitle": "Sus datos y su cuenta",
+    "dataWorkers": "Trabajadores: su empleador es responsable de sus datos. Pida a su empleador acceso, rectificación o supresión. Si no puede localizarlo, escríbanos y trasladaremos su solicitud.",
+    "dataOwners": "Propietarios y responsables: escriba a info@koordinate.app para acceder a sus datos, rectificarlos o suprimirlos. Los propietarios también pueden pedir la eliminación de toda la empresa y sus datos. Respondemos en un plazo de 30 días.",
+    "dataMore": "Encontrará más detalles en la Política de privacidad.",
+    "legalTitle": "Información legal",
+    "back": "Volver al inicio"
   }
 }

@@ -17,6 +17,7 @@ export function GuestFooter() {
     { labelKey: 'guestFooter.terms', href: '/(guest)/terms' },
     { labelKey: 'guestFooter.privacy', href: '/(guest)/privacy' },
     { labelKey: 'guestFooter.dpa', href: '/(guest)/dpa' },
+    { labelKey: 'guestFooter.support', href: '/(guest)/support' },
     { labelKey: 'guestFooter.legalNotice', href: '/(guest)/legal-notice' },
   ] as const;
 

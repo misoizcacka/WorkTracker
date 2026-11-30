@@ -241,7 +241,8 @@
     "terms": "Terms",
     "privacy": "Privacy",
     "dpa": "DPA",
-    "legalNotice": "Legal Notice"
+    "legalNotice": "Legal Notice",
+    "support": "Support"
   },
   "invalidInvite": {
     "title": "Invalid Invitation",
@@ -319,7 +320,8 @@
       "privacyPolicy": "Privacy Policy",
       "legalNotice": "Legal Notice (Impressum)",
       "language": "Language",
-      "locationDiagnostics": "Location Diagnostics"
+      "locationDiagnostics": "Location Diagnostics",
+      "support": "Help & Support"
     },
     "dashboard": {
       "title": "Personal Dashboard",
@@ -758,7 +760,8 @@
       "noCompanyChanges": "Company name is the same.",
       "companyUpdated": "Company Updated",
       "companyUpdatedDesc": "Your company name has been updated.",
-      "errFailedToUpdateCompany": "Failed to update company name."
+      "errFailedToUpdateCompany": "Failed to update company name.",
+      "support": "Help & Support"
     },
     "hourlyRate": {
       "title": "Hourly Rate",
@@ -909,5 +912,34 @@
     "ctaTitle": "Ready to get your crew organised?",
     "ctaSub": "Join construction companies using Koordinate to run cleaner, faster field operations.",
     "ctaButton": "Create Your Account"
+  },
+  "support": {
+    "title": "Help & Support",
+    "intro": "Questions about Koordinate? Here is how to reach us and answers to the most common questions.",
+    "contactTitle": "Contact us",
+    "contactIntro": "Email is the fastest way. We aim to reply within 2 working days.",
+    "email": "Email",
+    "phone": "Phone",
+    "address": "Address",
+    "country": "Germany",
+    "helpTitle": "Common questions",
+    "q1": "How do I join my company?",
+    "a1": "Your manager sends you an invite link or a code. Open the Koordinate app, choose to join with a code, and enter it. If the app says the invite is not valid, ask your manager for a new one.",
+    "q2": "Why does the app ask for location access \"Always\"?",
+    "a2": "Koordinate records your position only while you are checked in to a work session, including when the app is closed. That is how your hours and your presence on site are logged. Choose \"Always\" (on Android \"Allow all the time\"). Tracking stops when you check out.",
+    "q3": "My tracking stopped or hours are missing. What can I do?",
+    "a3": "Check that location is switched on and set to \"Always\", that battery saver is not restricting Koordinate, and that the phone has a connection now and then. Open the app once so waiting events are uploaded. If hours are still wrong, tell your manager. They can correct them.",
+    "q4": "How do I cancel my subscription?",
+    "a4": "Owners open Account, then Manage subscription, which opens the billing portal. The service keeps running until the end of the period you have paid for.",
+    "q5": "How do I delete my company and its data?",
+    "a5": "Owners can write to info@koordinate.app and ask for the company and all its data to be deleted. We also delete company data 90 days after a subscription ends. GPS points are deleted automatically after 90 days.",
+    "q6": "I forgot my password or got a new phone.",
+    "a6": "Owners and managers: write to info@koordinate.app and we will help you get back into your account. Workers who joined with a code have no password: ask your manager for a new invite code.",
+    "dataTitle": "Your data and your account",
+    "dataWorkers": "Workers: your employer is responsible for your data. Ask your employer for access, correction or deletion. If you cannot reach them, write to us and we will pass your request on.",
+    "dataOwners": "Owners and managers: write to info@koordinate.app to access, correct or delete your data. Owners can also ask for the whole company and its data to be deleted. We answer within 30 days.",
+    "dataMore": "More details are in the Privacy Policy.",
+    "legalTitle": "Legal",
+    "back": "Back to home"
   }
 }

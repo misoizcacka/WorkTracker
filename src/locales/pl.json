@@ -242,7 +242,8 @@
     "terms": "Warunki",
     "privacy": "Prywatność",
     "dpa": "UPD",
-    "legalNotice": "Nota prawna"
+    "legalNotice": "Nota prawna",
+    "support": "Pomoc"
   },
   "invalidInvite": {
     "title": "Nieprawidłowe zaproszenie",
@@ -318,7 +319,8 @@
       "version": "v{{version}}",
       "privacyPolicy": "Polityka prywatności",
       "language": "Język",
-      "locationDiagnostics": "Diagnostyka lokalizacji"
+      "locationDiagnostics": "Diagnostyka lokalizacji",
+      "support": "Pomoc i wsparcie"
     },
     "dashboard": {
       "title": "Panel osobisty",
@@ -726,7 +728,8 @@
       "passwordLabel": "Hasło",
       "passwordSubtitle": "Wybierz nowe hasło do tego konta",
       "newPasswordPlaceholder": "Wprowadź nowe hasło",
-      "confirmPasswordPlaceholder": "Powtórz hasło"
+      "confirmPasswordPlaceholder": "Powtórz hasło",
+      "support": "Pomoc i wsparcie"
     },
     "subscription": {
       "title": "Zarzadzaj subskrypcja",
@@ -800,5 +803,34 @@
       "lockDeleteButton": "Usuń moją firmę teraz",
       "errActive": "Twoja subskrypcja jest nadal aktywna. Firmę można usunąć dopiero po zakończeniu opłaconego okresu."
     }
+  },
+  "support": {
+    "title": "Pomoc i wsparcie",
+    "intro": "Pytania o Koordinate? Tu dowiesz się, jak się z nami skontaktować, i znajdziesz odpowiedzi na najczęstsze pytania.",
+    "contactTitle": "Kontakt",
+    "contactIntro": "Najszybciej odpowiadamy na e-mail. Staramy się odpisać w ciągu 2 dni roboczych.",
+    "email": "E-mail",
+    "phone": "Telefon",
+    "address": "Adres",
+    "country": "Niemcy",
+    "helpTitle": "Najczęstsze pytania",
+    "q1": "Jak dołączyć do swojej firmy?",
+    "a1": "Kierownik wysyła Ci link z zaproszeniem lub kod. Otwórz aplikację Koordinate, wybierz dołączenie za pomocą kodu i wpisz go. Jeśli aplikacja pokazuje, że zaproszenie jest nieważne, poproś kierownika o nowe.",
+    "q2": "Dlaczego aplikacja prosi o dostęp do lokalizacji „Zawsze”?",
+    "a2": "Koordinate rejestruje Twoją pozycję tylko wtedy, gdy jesteś zameldowany w sesji pracy, także gdy aplikacja jest zamknięta. Dzięki temu zapisywane są Twój czas pracy i obecność na miejscu. Wybierz „Zawsze” (w Androidzie „Zezwalaj cały czas”). Po wymeldowaniu śledzenie się kończy.",
+    "q3": "Śledzenie przestało działać albo brakuje godzin. Co zrobić?",
+    "a3": "Sprawdź, czy lokalizacja jest włączona i ustawiona na „Zawsze”, czy oszczędzanie baterii nie ogranicza Koordinate i czy telefon od czasu do czasu ma połączenie. Otwórz aplikację raz, aby oczekujące zdarzenia zostały wysłane. Jeśli godziny nadal się nie zgadzają, powiedz o tym kierownikowi. Może je poprawić.",
+    "q4": "Jak anulować subskrypcję?",
+    "a4": "Właściciele otwierają Konto, a potem Zarządzaj subskrypcją, co otwiera portal rozliczeń. Usługa działa do końca opłaconego okresu.",
+    "q5": "Jak usunąć firmę i jej dane?",
+    "a5": "Właściciele mogą napisać na info@koordinate.app i poprosić o usunięcie firmy ze wszystkimi danymi. Dane firmy usuwamy też 90 dni po zakończeniu subskrypcji. Punkty GPS są usuwane automatycznie po 90 dniach.",
+    "q6": "Zapomniałem hasła albo mam nowy telefon.",
+    "a6": "Właściciele i kierownicy: napisz na info@koordinate.app, a pomożemy Ci odzyskać dostęp do konta. Pracownicy, którzy dołączyli za pomocą kodu, nie mają hasła: poproś kierownika o nowy kod zaproszenia.",
+    "dataTitle": "Twoje dane i konto",
+    "dataWorkers": "Pracownicy: za Twoje dane odpowiada pracodawca. Poproś pracodawcę o dostęp, sprostowanie lub usunięcie. Jeśli nie możesz się z nim skontaktować, napisz do nas, a przekażemy Twoją prośbę.",
+    "dataOwners": "Właściciele i kierownicy: napisz na info@koordinate.app, aby uzyskać dostęp do swoich danych, sprostować je lub usunąć. Właściciele mogą też poprosić o usunięcie całej firmy ze wszystkimi danymi. Odpowiadamy w ciągu 30 dni.",
+    "dataMore": "Więcej szczegółów znajdziesz w Polityce prywatności.",
+    "legalTitle": "Informacje prawne",
+    "back": "Powrót na stronę główną"
   }
 }

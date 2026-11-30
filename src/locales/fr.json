@@ -242,7 +242,8 @@
     "terms": "CGU",
     "privacy": "Confidentialité",
     "dpa": "DPA",
-    "legalNotice": "Mentions légales"
+    "legalNotice": "Mentions légales",
+    "support": "Aide"
   },
   "invalidInvite": {
     "title": "Invitation invalide",
@@ -318,7 +319,8 @@
       "version": "v{{version}}",
       "privacyPolicy": "Politique de confidentialité",
       "language": "Langue",
-      "locationDiagnostics": "Diagnostic de localisation"
+      "locationDiagnostics": "Diagnostic de localisation",
+      "support": "Aide et assistance"
     },
     "dashboard": {
       "title": "Tableau de bord personnel",
@@ -749,7 +751,8 @@
       "passwordLabel": "Mot de passe",
       "passwordSubtitle": "Choisissez un nouveau mot de passe pour ce compte",
       "newPasswordPlaceholder": "Entrez le nouveau mot de passe",
-      "confirmPasswordPlaceholder": "Ressaisissez le mot de passe"
+      "confirmPasswordPlaceholder": "Ressaisissez le mot de passe",
+      "support": "Aide et assistance"
     },
     "subscription": {
       "title": "Gerer l'abonnement",
@@ -823,5 +826,34 @@
       "lockDeleteButton": "Supprimer mon entreprise maintenant",
       "errActive": "Votre abonnement est toujours actif. L'entreprise ne peut être supprimée qu'à la fin de la période payée."
     }
+  },
+  "support": {
+    "title": "Aide et assistance",
+    "intro": "Des questions sur Koordinate ? Voici comment nous joindre et les réponses aux questions les plus fréquentes.",
+    "contactTitle": "Nous contacter",
+    "contactIntro": "L'e-mail est le moyen le plus rapide. Nous répondons en général sous 2 jours ouvrés.",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "address": "Adresse",
+    "country": "Allemagne",
+    "helpTitle": "Questions fréquentes",
+    "q1": "Comment rejoindre mon entreprise ?",
+    "a1": "Votre responsable vous envoie un lien d'invitation ou un code. Ouvrez l'application Koordinate, choisissez de rejoindre avec un code et saisissez-le. Si l'application indique que l'invitation n'est pas valide, demandez-en une nouvelle à votre responsable.",
+    "q2": "Pourquoi l'application demande-t-elle l'accès à la position « Toujours » ?",
+    "a2": "Koordinate enregistre votre position uniquement pendant que vous êtes pointé sur une session de travail, y compris lorsque l'application est fermée. C'est ainsi que vos heures et votre présence sur le chantier sont consignées. Choisissez « Toujours » (sous Android « Toujours autoriser »). Le suivi s'arrête au pointage de départ.",
+    "q3": "Le suivi s'est arrêté ou des heures manquent. Que faire ?",
+    "a3": "Vérifiez que la localisation est activée et réglée sur « Toujours », que l'économiseur de batterie ne limite pas Koordinate et que le téléphone a de temps en temps une connexion. Ouvrez l'application une fois pour envoyer les événements en attente. Si les heures sont toujours fausses, prévenez votre responsable : il peut les corriger.",
+    "q4": "Comment résilier mon abonnement ?",
+    "a4": "Les propriétaires ouvrent Compte, puis Gérer l'abonnement, qui ouvre le portail de facturation. Le service reste actif jusqu'à la fin de la période payée.",
+    "q5": "Comment supprimer mon entreprise et ses données ?",
+    "a5": "Les propriétaires peuvent écrire à info@koordinate.app et demander la suppression de l'entreprise avec toutes ses données. Nous supprimons aussi les données de l'entreprise 90 jours après la fin d'un abonnement. Les points GPS sont supprimés automatiquement après 90 jours.",
+    "q6": "J'ai oublié mon mot de passe ou j'ai un nouveau téléphone.",
+    "a6": "Propriétaires et responsables : écrivez à info@koordinate.app et nous vous aiderons à retrouver l'accès à votre compte. Les ouvriers qui ont rejoint avec un code n'ont pas de mot de passe : demandez un nouveau code d'invitation à votre responsable.",
+    "dataTitle": "Vos données et votre compte",
+    "dataWorkers": "Ouvriers : votre employeur est responsable de vos données. Demandez-lui l'accès, la rectification ou la suppression. Si vous ne pouvez pas le joindre, écrivez-nous et nous transmettrons votre demande.",
+    "dataOwners": "Propriétaires et responsables : écrivez à info@koordinate.app pour accéder à vos données, les rectifier ou les supprimer. Les propriétaires peuvent aussi demander la suppression de toute l'entreprise et de ses données. Nous répondons sous 30 jours.",
+    "dataMore": "Vous trouverez plus de détails dans la Politique de confidentialité.",
+    "legalTitle": "Mentions légales",
+    "back": "Retour à l'accueil"
   }
 }
