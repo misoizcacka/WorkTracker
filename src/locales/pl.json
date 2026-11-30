@@ -355,7 +355,7 @@
       "dataHeading": "Co jest zbierane",
       "dataBody": "Czas rozpoczęcia i zakończenia sesji pracy, zdarzenia GPS podczas aktywnych sesji oraz informacje profilowe (imię, nazwisko, e-mail).",
       "retentionHeading": "Jak długo dane są przechowywane",
-      "retentionBody": "Dane GPS są usuwane po 90 dniach. Zapisy czasu pracy są przechowywane do 10 lat dla celów płacowych.",
+      "retentionBody": "Dane GPS są usuwane po 90 dniach. Zapisy czasu pracy są przechowywane przez 6 lat po roku, w którym zostały zarejestrowane, a następnie anonimizowane.",
       "rightsHeading": "Twoje prawa",
       "rightsBody": "O dostęp do swoich danych, ich sprostowanie lub usunięcie możesz zwrócić się do pracodawcy. Możesz też skontaktować się z Koordinate pod adresem info@koordinate.app lub złożyć skargę do organu ochrony danych.",
       "policyLink": "Przeczytaj pełną politykę prywatności",

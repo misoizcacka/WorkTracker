@@ -355,7 +355,7 @@
       "dataHeading": "Ce qui est collecté",
       "dataBody": "Les heures de début et de fin des sessions de travail, les événements GPS pendant les sessions actives, et vos informations de profil (nom, e-mail).",
       "retentionHeading": "Durée de conservation",
-      "retentionBody": "Les données GPS sont supprimées après 90 jours. Les relevés d'heures sont conservés jusqu'à 10 ans pour la conformité à la paie.",
+      "retentionBody": "Les données GPS sont supprimées après 90 jours. Les relevés d'heures sont conservés 6 ans après l'année de leur enregistrement, puis anonymisés.",
       "rightsHeading": "Vos droits",
       "rightsBody": "Vous pouvez demander à votre employeur l'accès, la rectification ou la suppression de vos données. Vous pouvez aussi contacter Koordinate à info@koordinate.app ou introduire une réclamation auprès de votre autorité de protection des données.",
       "policyLink": "Lire la politique de confidentialité complète",

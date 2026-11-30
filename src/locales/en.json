@@ -356,7 +356,7 @@
       "dataHeading": "What is collected",
       "dataBody": "Work session start and end times, GPS location events during active sessions, and your profile information (name, email).",
       "retentionHeading": "How long it is kept",
-      "retentionBody": "GPS data is deleted after 90 days. Work hour records are kept for up to 10 years for payroll compliance.",
+      "retentionBody": "GPS data is deleted after 90 days. Work hour records are kept for 6 years after the year they were recorded, then made anonymous.",
       "rightsHeading": "Your rights",
       "rightsBody": "You can ask your employer for access to, correction of or deletion of your data. You can also contact Koordinate at info@koordinate.app or complain to your data protection authority.",
       "policyLink": "Read the full Privacy Policy",

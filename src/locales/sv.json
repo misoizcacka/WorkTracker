@@ -355,7 +355,7 @@
       "dataHeading": "Vad som samlas in",
       "dataBody": "Start- och sluttider för arbetssessioner, GPS-händelser under aktiva sessioner och din profilinformation (namn, e-post).",
       "retentionHeading": "Hur länge det sparas",
-      "retentionBody": "GPS-data raderas efter 90 dagar. Arbetstidsjournaler sparas i upp till 10 år för löneefterlevnad.",
+      "retentionBody": "GPS-data raderas efter 90 dagar. Arbetstidsjournaler sparas i 6 år efter det år de registrerades och anonymiseras sedan.",
       "rightsHeading": "Dina rättigheter",
       "rightsBody": "Du kan begära åtkomst till, rättelse av eller radering av dina uppgifter hos din arbetsgivare. Du kan också kontakta Koordinate på info@koordinate.app eller lämna in ett klagomål till din dataskyddsmyndighet.",
       "policyLink": "Läs hela integritetspolicyn",

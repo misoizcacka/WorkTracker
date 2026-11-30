@@ -88,7 +88,7 @@ export default function PrivacyPolicy() {
           </P>
           <P>
             <Text fontType="bold">Legal obligation (GDPR Art. 6(1)(c)):{'\n'}</Text>
-            Work hour records are retained to comply with accounting obligations under German law (§257 HGB, §147 AO).
+            Work hour records are retained to comply with working-time and payroll record-keeping obligations under German law (§ 16 ArbZG, § 17 MiLoG, § 41 EStG).
           </P>
         </Section>
 
@@ -107,10 +107,11 @@ export default function PrivacyPolicy() {
 
         <Section title="5. How Long We Keep Your Data">
           <Li>GPS location events: deleted automatically after 90 days</Li>
-          <Li>Work session records (hours, payroll): retained for up to 10 years to comply with German accounting law (§257 HGB, §147 AO)</Li>
-          <Li>Employee personal data: deleted when the company account is closed or upon a valid erasure request</Li>
+          <Li>Work session records (hours worked, including hours per project): kept for 6 years after the end of the year in which they were recorded, to support working-time and payroll record-keeping. After that they are made anonymous: the link to the worker's name and pay rate is removed</Li>
+          <Li>Employee personal data: deleted together with the company data (see below), or earlier on a valid erasure request, unless a legal retention duty applies</Li>
           <Li>Expired invitations: deleted 30 days after expiry</Li>
-          <Li>Account data: deleted upon subscription cancellation</Li>
+          <Li>Company data (employees, projects, work records, photos, messages and all other data of a company): deleted 90 days after the subscription ends. Owners can ask for earlier deletion at {CONTACT_EMAIL}. Customers should export the records they must keep before then</Li>
+          <Li>Backups: deleted data can remain in encrypted backups of our hosting provider until those backups expire</Li>
         </Section>
 
         <Section title="6. Who We Share Data With">

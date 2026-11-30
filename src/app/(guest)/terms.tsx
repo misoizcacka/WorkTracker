@@ -106,7 +106,10 @@ export default function TermsOfService() {
 
         <Section title="8. Data Retention and Deletion">
           <P>
-            Upon cancellation of your subscription, your company data will be deleted. Raw GPS location data is automatically deleted after 90 days. Work session records required for payroll compliance are retained for up to 10 years in accordance with German accounting law (§257 HGB, §147 AO).
+            Raw GPS location data is automatically deleted after 90 days. Work session records (hours worked) are kept for 6 years after the end of the year in which they were recorded and are then made anonymous.
+          </P>
+          <P>
+            When your subscription ends, we delete your company data 90 days later. You can export your data from the app during this period, or ask us in writing for earlier deletion. Koordinate is not an archive: you are responsible for exporting and keeping any records the law requires you to keep, such as working-time and payroll records.
           </P>
         </Section>
 

@@ -355,7 +355,7 @@
       "dataHeading": "Wat wordt verzameld",
       "dataBody": "Start- en eindtijden van werksessies, GPS-gebeurtenissen tijdens actieve sessies en uw profielgegevens (naam, e-mail).",
       "retentionHeading": "Bewaartermijn",
-      "retentionBody": "GPS-gegevens worden na 90 dagen verwijderd. Werkuren worden tot 10 jaar bewaard voor salarisadministratie.",
+      "retentionBody": "GPS-gegevens worden na 90 dagen verwijderd. Werkuren worden bewaard tot 6 jaar na het jaar waarin ze zijn vastgelegd en daarna geanonimiseerd.",
       "rightsHeading": "Uw rechten",
       "rightsBody": "U kunt uw werkgever vragen om toegang tot, correctie of verwijdering van uw gegevens. U kunt ook contact opnemen met Koordinate via info@koordinate.app of een klacht indienen bij uw toezichthouder voor gegevensbescherming.",
       "policyLink": "Lees het volledige privacybeleid",

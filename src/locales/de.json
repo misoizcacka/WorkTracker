@@ -356,7 +356,7 @@
       "dataHeading": "Was erfasst wird",
       "dataBody": "Start- und Endzeiten von Arbeitssitzungen, GPS-Ereignisse während aktiver Sitzungen sowie Ihre Profilinformationen (Name, E-Mail).",
       "retentionHeading": "Speicherdauer",
-      "retentionBody": "GPS-Daten werden nach 90 Tagen gelöscht. Arbeitszeitaufzeichnungen werden bis zu 10 Jahre für die Lohnabrechnung aufbewahrt.",
+      "retentionBody": "GPS-Daten werden nach 90 Tagen gelöscht. Arbeitszeitaufzeichnungen werden bis 6 Jahre nach Ablauf des Jahres ihrer Erfassung aufbewahrt und danach anonymisiert.",
       "rightsHeading": "Ihre Rechte",
       "rightsBody": "Auskunft, Berichtigung oder Löschung Ihrer Daten können Sie bei Ihrem Arbeitgeber verlangen. Sie können sich auch an Koordinate unter info@koordinate.app wenden oder sich bei Ihrer Datenschutzbehörde beschweren.",
       "policyLink": "Vollständige Datenschutzrichtlinie lesen",

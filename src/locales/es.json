@@ -355,7 +355,7 @@
       "dataHeading": "Qué se recopila",
       "dataBody": "Horas de inicio y fin de sesiones de trabajo, eventos GPS durante sesiones activas e información de su perfil (nombre, correo electrónico).",
       "retentionHeading": "Durante cuánto tiempo se conserva",
-      "retentionBody": "Los datos GPS se eliminan después de 90 días. Los registros de horas se conservan hasta 10 años por cumplimiento de nómina.",
+      "retentionBody": "Los datos GPS se eliminan después de 90 días. Los registros de horas se conservan durante 6 años tras el año en que se registraron y después se anonimizan.",
       "rightsHeading": "Sus derechos",
       "rightsBody": "Puede solicitar a su empleador el acceso, la rectificación o la supresión de sus datos. También puede contactar con Koordinate en info@koordinate.app o presentar una reclamación ante su autoridad de protección de datos.",
       "policyLink": "Leer la política de privacidad completa",
