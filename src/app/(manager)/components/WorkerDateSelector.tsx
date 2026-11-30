@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Image } from '../../../components/SecureImage';
+import { getAvatarPublicUrl } from '../../../services/profile';
 import moment from 'moment';
 
 import { Card } from '~/components/Card';
@@ -83,7 +85,7 @@ const WorkerDateSelector = ({ onWorkerSelect, initialDate, initialWorkerId }: Wo
             >
               <Card style={styles.workerRowCard}>
                 {worker.avatar_url ? (
-                  <Image source={{ uri: worker.avatar_url }} style={styles.avatar} />
+                  <Image source={{ uri: getAvatarPublicUrl(worker.avatar_url) ?? undefined }} style={styles.avatar} />
                 ) : (
                   <View style={[styles.avatar, styles.avatarPlaceholder]}>
                     <Ionicons name="person" size={24} color={theme.colors.bodyText} />

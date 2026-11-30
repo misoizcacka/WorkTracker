@@ -1,7 +1,8 @@
 import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import Map, { Marker as MapLibreMarker, NavigationControl, ViewStateChangeEvent, ViewState, Source, Layer } from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { View, Image, StyleSheet, Text, ImageStyle } from 'react-native';
+import { View, StyleSheet, Text, ImageStyle } from 'react-native';
+import { Image } from './SecureImage';
 import { theme } from '../theme';
  import maplibregl, { LngLatBounds } from 'maplibre-gl';import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import Supercluster from 'supercluster';

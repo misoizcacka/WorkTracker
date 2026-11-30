@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import { StyleSheet, View, ScrollView, Image, TouchableOpacity, Linking, Alert } from "react-native";
+import { StyleSheet, View, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
+import { Image } from '../../components/SecureImage';
 import { Text } from "../../components/Themed";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card } from "../../components/Card";

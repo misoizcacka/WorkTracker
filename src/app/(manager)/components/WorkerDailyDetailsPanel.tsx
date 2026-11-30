@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, Image, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import { Image } from '../../../components/SecureImage';
+import { getAvatarPublicUrl } from '../../../services/profile';
 import moment from 'moment';
 
 import { Text } from '~/components/Themed';
@@ -644,7 +646,7 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
             <View style={styles.workerInfo}>
                 <View style={styles.avatarContainer}>
                     {dailySummary.worker_avatar_url ? (
-                        <Image source={{ uri: dailySummary.worker_avatar_url }} style={styles.avatar} />
+                        <Image source={{ uri: getAvatarPublicUrl(dailySummary.worker_avatar_url) ?? undefined }} style={styles.avatar} />
                     ) : (
                         <View style={styles.avatarPlaceholder}>
                             <Ionicons name="person" size={24} color={theme.colors.bodyText} />

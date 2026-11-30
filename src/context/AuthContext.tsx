@@ -1,6 +1,7 @@
 import React, { useState, useEffect, createContext, useContext, useCallback } from 'react';
 import { setStorageItemAsync } from '../hooks/useStorageState';
-import { supabase } from '../utils/supabase'; 
+import { supabase } from '../utils/supabase';
+import { clearSignedUrlCache } from '../services/storageUrls'; 
 import { Session, User } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store'; 
 import 'react-native-get-random-values'; 
@@ -456,6 +457,7 @@ export function SessionProvider(props: React.PropsWithChildren<{}>) {
   const value: AuthContextType = {
     signIn: (user: User) => { console.log("User signed in:", user); },
     signOut: async () => {
+      clearSignedUrlCache();
       await supabase.auth.signOut();
       setSession(null);
       setUser(null);

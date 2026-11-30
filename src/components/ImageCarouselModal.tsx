@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal, View, Image, StyleSheet, FlatList, Dimensions, TouchableOpacity, SafeAreaView } from 'react-native';
+import { Modal, View, StyleSheet, FlatList, Dimensions, TouchableOpacity, SafeAreaView } from 'react-native';
+import { Image } from './SecureImage';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme';
 

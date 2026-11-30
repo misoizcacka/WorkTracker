@@ -1,18 +1,7 @@
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import { compressImageAsync } from '~/utils/imageCompression';
-import {
-  StyleSheet,
-  View,
-  FlatList,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  Image,
-  ScrollView,
-  useWindowDimensions,
-  Linking,
-  ActivityIndicator,
-} from 'react-native';
+import { StyleSheet, View, FlatList, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, useWindowDimensions, Linking, ActivityIndicator } from 'react-native';
+import { Image } from '../../../components/SecureImage';
 import { Text } from '~/components/Themed';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { theme } from '../../../theme';

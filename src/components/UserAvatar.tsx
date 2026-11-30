@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Image, StyleSheet, ViewStyle, ImageStyle } from 'react-native';
+import { View, StyleSheet, ViewStyle, ImageStyle } from 'react-native';
+import { Image } from './SecureImage';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme';
 import { getAvatarPublicUrl } from '../services/profile';

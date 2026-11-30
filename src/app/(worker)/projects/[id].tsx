@@ -1,6 +1,7 @@
 // THIS FILE IS USING LIVE DATABASE DATA FOR THE DISCUSSION FEATURE.
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, FlatList, TouchableOpacity, KeyboardAvoidingView, Platform, Image, Linking, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, FlatList, TouchableOpacity, KeyboardAvoidingView, Platform, Linking, ActivityIndicator } from 'react-native';
+import { Image } from '../../../components/SecureImage';
 import { TextInput } from '../../../components/Input';
 import { Text } from '../../../components/Themed';
 import { useLocalSearchParams, useRouter } from 'expo-router';

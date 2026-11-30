@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
 import RNMapView, { Marker, Callout, Circle, Polyline, MapViewProps as RNMapViewProps, LatLng, FitToOptions, Region, PROVIDER_GOOGLE, PROVIDER_DEFAULT } from 'react-native-maps';
-import { View, Image, Text, StyleSheet, Dimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Platform } from 'react-native';
+import { Image } from './SecureImage';
 import { theme } from '../theme';
 import Supercluster from 'supercluster';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';

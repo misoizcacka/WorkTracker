@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Image, StyleSheet, TouchableOpacity, ScrollView, Dimensions, Text, Platform } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView, Dimensions, Text, Platform } from 'react-native';
+import { Image } from './SecureImage';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme';
 

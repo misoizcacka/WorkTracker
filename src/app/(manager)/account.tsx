@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from "react";
-import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
+import { Image } from '../../components/SecureImage';
 import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
 import * as ImagePicker from 'expo-image-picker';
