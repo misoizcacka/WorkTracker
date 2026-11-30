@@ -16,7 +16,7 @@ module.exports = () => {
     userInterfaceStyle: 'light',
     newArchEnabled: true,
     ios: {
-      supportsTablet: true,
+      supportsTablet: false,
       infoPlist: {
         UIViewControllerBasedStatusBarAppearance: true,
         NSLocationWhenInUseUsageDescription: 'This app uses your location to track your work hours when you are checked in.',
