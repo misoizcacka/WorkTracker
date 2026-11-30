@@ -200,7 +200,7 @@ export default function CompanySetup() {
                 />
               </View>
               
-              <Button
+              <Button size="lg"
                 onPress={handleSaveCompanyDetails}
                 disabled={loading}
                 style={styles.ctaButton}

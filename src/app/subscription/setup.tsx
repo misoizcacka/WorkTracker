@@ -202,7 +202,7 @@ export default function SubscriptionSetupPage() {
                 <Text style={styles.estimatedCostValue} fontType="bold">{estimatedCost} {t('common.currency')}</Text>
               </View>
 
-              <Button
+              <Button size="lg"
                 onPress={handleContinue}
                 disabled={isSubmitting}
                 style={styles.ctaButton}

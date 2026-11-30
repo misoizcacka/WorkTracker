@@ -24,7 +24,7 @@ export default function SignupSuccessScreen() {
         <StoreButtons />
 
         <View style={styles.buttonContainer}>
-          <Button
+          <Button size="lg"
             type="secondary"
             onPress={() => router.replace('/(guest)/login')}
           >

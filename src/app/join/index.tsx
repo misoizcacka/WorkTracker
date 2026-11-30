@@ -87,7 +87,7 @@ export default function JoinIndexScreen() {
 
             {error ? <Text style={styles.errorText} fontType="regular">{error}</Text> : null}
 
-            <Button
+            <Button size="lg"
               onPress={handleContinueWithCode}
               disabled={isSubmitting}
               style={styles.button}

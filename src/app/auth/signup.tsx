@@ -261,7 +261,7 @@ export default function Signup() {
                   {errors.password && <Text style={styles.fieldError} fontType="regular">{errors.password}</Text>}
                 </View>
 
-                <Button
+                <Button size="lg"
                   onPress={handleSignup}
                   disabled={isSubmitting}
                   style={styles.signupButton}

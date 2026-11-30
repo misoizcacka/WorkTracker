@@ -71,7 +71,7 @@ export default function WorkerSignup() {
             />
           )}
 
-          <Button
+          <Button size="lg"
             onPress={handleSignup}
             style={styles.primaryButton}
             textStyle={styles.primaryButtonText}

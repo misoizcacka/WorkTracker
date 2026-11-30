@@ -65,7 +65,7 @@ export const SubscriptionLockScreen = () => {
         </Text>
 
         {isManagerOrOwner && (
-          <Button
+          <Button size="lg"
             title="Update Billing Information"
             onPress={handleManageBilling}
             loading={loading}

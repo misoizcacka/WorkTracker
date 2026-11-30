@@ -18,7 +18,7 @@ export default function InvalidInviteScreen() {
           {t('invalidInvite.message')}
         </Text>
         <Link href="/(guest)/login" asChild>
-          <Button title={t('invalidInvite.backToLogin')} />
+          <Button size="lg" title={t('invalidInvite.backToLogin')} />
         </Link>
       </View>
     </AnimatedScreen>

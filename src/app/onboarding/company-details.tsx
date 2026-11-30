@@ -183,7 +183,7 @@ export default function CompanyDetails() {
             placeholderTextColor="#999"
           />
 
-          <Button
+          <Button size="lg"
             onPress={handleSubmit}
             disabled={isSubmitting}
             style={styles.primaryButton}
@@ -192,7 +192,7 @@ export default function CompanyDetails() {
             {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Save Details</Text>}
           </Button>
 
-          <Button
+          <Button size="lg"
             onPress={handleSkip}
             style={styles.secondaryButton}
             textStyle={styles.secondaryButtonText}

@@ -419,8 +419,8 @@ export default function NewManagerDashboard() {
               <Button
                 title={t('manager.dashboard.manageAssignments')}
                 onPress={() => router.push('/(manager)/worker-assignments')}
+                type="outline"
                 style={styles.outlineButton}
-                textStyle={styles.outlineButtonText}
               />
             </Card>
 
@@ -802,15 +802,7 @@ const styles = StyleSheet.create({
     color: 'white',
   },
   outlineButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    borderRadius: theme.radius.lg,
     marginTop: theme.spacing(2),
-    height: 44,
-  },
-  outlineButtonText: {
-    color: theme.colors.primary,
   },
   quickActionsGrid: {
     flexDirection: 'row',

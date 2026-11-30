@@ -182,7 +182,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
             </View>
             <Text style={styles.errorTitle} fontType="bold">Invite Unavailable</Text>
             <Text style={styles.errorText} fontType="regular">{loadError || 'This invite is no longer available.'}</Text>
-            <Button onPress={() => router.push(Platform.OS === 'web' ? '/' : '/join')} type="secondary" style={styles.secondaryButton} textStyle={styles.secondaryButtonText}>
+            <Button size="lg" onPress={() => router.push(Platform.OS === 'web' ? '/' : '/join')} type="secondary" style={styles.secondaryButton} textStyle={styles.secondaryButtonText}>
               {Platform.OS === 'web' ? 'Return Home' : 'Use Invite Code'}
             </Button>
           </Card>
@@ -318,7 +318,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
               .
             </Text>
 
-            <Button
+            <Button size="lg"
               onPress={handleJoin}
               disabled={isSubmitting || (invite.role === 'manager' && (password.length < 6 || password !== confirmPassword))}
               style={styles.joinButton}

@@ -99,7 +99,7 @@ export default function PricingPage() {
                 <Text style={styles.estimatedCostValue} fontType="bold">{estimatedCost} {t('common.currency')}</Text>
               </View>
 
-              <Button
+              <Button size="lg"
                 title={t('pricing.getStarted') as string}
                 onPress={() => router.push('/auth/signup')}
                 style={styles.ctaButton}

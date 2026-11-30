@@ -169,7 +169,7 @@ export default function Login() {
                 placeholderTextColor={theme.colors.disabledText}
               />
 
-              <Button
+              <Button size="lg"
                 onPress={handleContinueWithCode}
                 disabled={isSubmitting}
                 loading={isSubmitting}
@@ -259,7 +259,7 @@ export default function Login() {
               </View>
             )}
 
-            <Button
+            <Button size="lg"
               onPress={handleLogin}
               disabled={isSubmitting}
               loading={isSubmitting}
@@ -281,7 +281,7 @@ export default function Login() {
             </Text>
 
             {Platform.OS !== 'web' && (
-              <Button
+              <Button size="lg"
                 title="Join With Invite"
                 onPress={() => router.push('/join')}
                 style={styles.joinButton}
@@ -295,7 +295,7 @@ export default function Login() {
               <View style={styles.separatorLine} />
             </View>
 
-            <Button
+            <Button size="lg"
               title={t('login.signUpButton')}
               onPress={handleSignUp}
               style={styles.signUpButton}

@@ -31,7 +31,7 @@ export default function PaymentCancel() {
                 <Text style={styles.description} fontType='regular'>
                     {t('payment.cancelDescription')}
                 </Text>
-                <Button
+                <Button size="lg"
                     title={t('payment.returnToSetup')}
                     onPress={() => router.replace('/subscription/setup')}
                     style={styles.ctaButton}

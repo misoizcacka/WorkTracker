@@ -7,14 +7,21 @@ import {
   TextStyle,
   ActivityIndicator,
   View,
+  Platform,
+  useWindowDimensions,
 } from "react-native";
 import { Text } from "../components/Themed"; // Import custom Text
 import { theme } from "../theme";
 
+export type ButtonSize = "sm" | "md" | "lg";
+
 interface ButtonProps {
   title?: string;
   onPress?: (event: GestureResponderEvent) => void;
-  type?: "primary" | "danger" | "secondary";
+  /** outline: transparent with a border, for secondary actions. */
+  type?: "primary" | "danger" | "secondary" | "outline";
+  /** Height and font size come from the size and the screen, see SCALES below. */
+  size?: ButtonSize;
   disabled?: boolean;
   style?: ViewStyle | ViewStyle[] | any;
   textStyle?: TextStyle | any;
@@ -24,10 +31,53 @@ interface ButtonProps {
   icon?: React.ReactNode;
 }
 
+/**
+ * Button sizes.
+ *  - Desktop web (width >= 900): 28 / 32 / 40 px, the same scale as GitHub (Primer).
+ *  - Phones and narrow web: 36 / 44 / 48 px, so touch targets stay comfortable
+ *    (Apple asks for 44 pt, Material for 48 dp).
+ */
+const WEB_BREAKPOINT = 900;
+const SCALES = {
+  web: {
+    sm: { height: 28, fontSize: 12, paddingHorizontal: 10 },
+    md: { height: 32, fontSize: 13, paddingHorizontal: 12 },
+    lg: { height: 40, fontSize: 14, paddingHorizontal: 16 },
+    radius: theme.radius.sm,
+  },
+  touch: {
+    sm: { height: 36, fontSize: 13, paddingHorizontal: 14 },
+    md: { height: 44, fontSize: 14, paddingHorizontal: 16 },
+    lg: { height: 48, fontSize: 15, paddingHorizontal: 20 },
+    radius: theme.radius.md,
+  },
+} as const;
+
+// Callers used to set their own heights, paddings, radii and font sizes, which made every
+// button a different size. The button now owns these. Everything else (width, margins,
+// colours, borders) from the caller still applies.
+const SIZING_KEYS = [
+  "height",
+  "minHeight",
+  "maxHeight",
+  "padding",
+  "paddingVertical",
+  "paddingTop",
+  "paddingBottom",
+  "borderRadius",
+] as const;
+
+function withoutSizing(style: unknown, extraKeys: readonly string[] = []): Record<string, unknown> {
+  const flat = { ...((StyleSheet.flatten(style as any) as Record<string, unknown>) || {}) };
+  [...SIZING_KEYS, ...extraKeys].forEach((key) => delete flat[key]);
+  return flat;
+}
+
 export const Button: React.FC<ButtonProps> = ({
   title,
   onPress,
   type = "primary",
+  size = "md",
   disabled = false,
   style,
   textStyle,
@@ -36,30 +86,45 @@ export const Button: React.FC<ButtonProps> = ({
   loading = false,
   icon,
 }) => {
+  const { width } = useWindowDimensions();
+  const scale = Platform.OS === "web" && width >= WEB_BREAKPOINT ? SCALES.web : SCALES.touch;
+  const dims = scale[size];
+  const inactive = disabled || loading;
+
   const backgroundColor =
     type === "primary"
       ? theme.colors.primary
       : type === "danger"
       ? theme.colors.danger
+      : type === "outline"
+      ? "transparent"
       : theme.colors.accent;
 
   const buttonStyle = [
     styles.button,
-    { backgroundColor: (disabled || loading) ? theme.colors.borderColor : backgroundColor },
+    {
+      minHeight: dims.height,
+      paddingHorizontal: dims.paddingHorizontal,
+      borderRadius: scale.radius,
+      backgroundColor: inactive ? (type === "outline" ? "transparent" : theme.colors.borderColor) : backgroundColor,
+    },
     type === "secondary" && styles.secondaryButton,
-    style,
+    type === "outline" && { borderWidth: 1, borderColor: inactive ? theme.colors.borderColor : theme.colors.primary },
+    withoutSizing(style),
+    // The size always wins over anything the caller passed in.
+    { minHeight: dims.height, borderRadius: scale.radius },
   ];
 
-  const textColor = theme.colors.pageBackground;
+  const textColor = type === "outline" ? theme.colors.primary : theme.colors.pageBackground;
 
   return (
     <TouchableOpacity
-      onPress={!(disabled || loading) ? onPress : undefined}
+      onPress={!inactive ? onPress : undefined}
       style={buttonStyle}
-      activeOpacity={(disabled || loading) ? 1 : 0.7}
+      activeOpacity={inactive ? 1 : 0.7}
     >
       {loading ? (
-        <ActivityIndicator color={textColor} />
+        <ActivityIndicator color={textColor} size="small" />
       ) : children ? (
         children
       ) : (
@@ -69,8 +134,9 @@ export const Button: React.FC<ButtonProps> = ({
             fontType={fontType} // Use the prop, which defaults to 'regular'
             style={[
               styles.text,
-              { color: (disabled || loading) ? theme.colors.disabledText : textColor },
-              textStyle,
+              { color: inactive ? theme.colors.disabledText : textColor },
+              withoutSizing(textStyle, ["fontSize", "lineHeight"]),
+              { fontSize: dims.fontSize, lineHeight: dims.fontSize + 5 },
             ]}
           >
             {title}
@@ -83,23 +149,14 @@ export const Button: React.FC<ButtonProps> = ({
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: theme.radius.lg,
-    paddingVertical: theme.spacing(2),
-    paddingHorizontal: theme.spacing(4),
+    paddingVertical: 4,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 50,
-    shadowColor: theme.shadow.soft.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
   secondaryButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.15)', // Semi-transparent white background
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: theme.colors.borderColor, // Light gray border
-    borderRadius: theme.radius.md,
   },
   contentContainer: {
     flexDirection: 'row',
@@ -111,6 +168,6 @@ const styles = StyleSheet.create({
   },
   text: {
     // fontWeight removed, fontType handled by Themed.Text
-    fontSize: 15,
+    textAlign: 'center',
   },
 });
