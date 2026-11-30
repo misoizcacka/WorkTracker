@@ -291,6 +291,8 @@
       "tooFarMsg": "U moet bij {{name}} zijn om in te checken.",
       "checkInFailed": "Inchecken mislukt",
       "checkOutFailed": "Uitchecken mislukt",
+      "locationError": "Locatiefout",
+      "locationTimeout": "Uw locatie kon niet worden bepaald. Ga naar een open ruimte of controleer of locatievoorzieningen aan staan en probeer het opnieuw.",
       "connectToRefresh": "Verbinding maken om te vernieuwen",
       "connectToRefreshMsg": "De opdrachten van vandaag zijn nog niet geladen. Maak verbinding om uw rooster te vernieuwen.",
       "scheduleRefreshed": "Rooster bijgewerkt",

@@ -291,6 +291,8 @@
       "tooFarMsg": "Musisz być w {{name}}, aby się zameldować.",
       "checkInFailed": "Zameldowanie nie powiodło się",
       "checkOutFailed": "Wymeldowanie nie powiodło się",
+      "locationError": "Błąd lokalizacji",
+      "locationTimeout": "Nie udało się ustalić Twojej lokalizacji. Przejdź w otwarte miejsce lub sprawdź, czy usługi lokalizacji są włączone, i spróbuj ponownie.",
       "connectToRefresh": "Połącz, aby odświeżyć",
       "connectToRefreshMsg": "Zadania na dziś nie zostały jeszcze załadowane. Połącz się z internetem, aby odświeżyć harmonogram.",
       "scheduleRefreshed": "Harmonogram odświeżony",

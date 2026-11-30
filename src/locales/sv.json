@@ -291,6 +291,8 @@
       "tooFarMsg": "Du måste vara på {{name}} för att checka in.",
       "checkInFailed": "Incheckning misslyckades",
       "checkOutFailed": "Utcheckning misslyckades",
+      "locationError": "Platsfel",
+      "locationTimeout": "Din plats kunde inte hämtas. Gå till en öppen plats eller kontrollera att platstjänster är på och försök igen.",
       "connectToRefresh": "Anslut för att uppdatera",
       "connectToRefreshMsg": "Dagens uppdrag har inte laddats ännu. Anslut till internet för att uppdatera ditt schema.",
       "scheduleRefreshed": "Schema uppdaterat",

@@ -291,6 +291,8 @@
       "tooFarMsg": "Vous devez être sur {{name}} pour pointer l'arrivée.",
       "checkInFailed": "Échec du pointage d'arrivée",
       "checkOutFailed": "Échec du pointage de départ",
+      "locationError": "Erreur de localisation",
+      "locationTimeout": "Impossible d'obtenir votre position. Rendez-vous dans un endroit dégagé ou vérifiez que la localisation est activée, puis réessayez.",
       "connectToRefresh": "Connectez-vous pour actualiser",
       "connectToRefreshMsg": "Les missions du jour n'ont pas encore été chargées. Connectez-vous pour actualiser votre planning.",
       "scheduleRefreshed": "Planning actualisé",

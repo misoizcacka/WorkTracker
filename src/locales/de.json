@@ -291,6 +291,8 @@
       "tooFarMsg": "Sie müssen bei {{name}} sein, um einzuchecken.",
       "checkInFailed": "Einchecken fehlgeschlagen",
       "checkOutFailed": "Auschecken fehlgeschlagen",
+      "locationError": "Standortfehler",
+      "locationTimeout": "Ihr Standort konnte nicht ermittelt werden. Gehen Sie ins Freie oder prüfen Sie, ob die Ortungsdienste aktiv sind, und versuchen Sie es erneut.",
       "connectToRefresh": "Verbinden zum Aktualisieren",
       "connectToRefreshMsg": "Die heutigen Aufgaben wurden noch nicht geladen. Gehen Sie online, um Ihren Plan zu aktualisieren.",
       "scheduleRefreshed": "Plan aktualisiert",

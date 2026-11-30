@@ -291,6 +291,8 @@
       "tooFarMsg": "Debe estar en {{name}} para registrar la entrada.",
       "checkInFailed": "Error al registrar entrada",
       "checkOutFailed": "Error al registrar salida",
+      "locationError": "Error de ubicación",
+      "locationTimeout": "No se pudo obtener su ubicación. Salga a un lugar abierto o compruebe que los servicios de ubicación estén activados e inténtelo de nuevo.",
       "connectToRefresh": "Conéctese para actualizar",
       "connectToRefreshMsg": "Las asignaciones de hoy aún no se han cargado. Conéctese para actualizar su horario.",
       "scheduleRefreshed": "Horario actualizado",

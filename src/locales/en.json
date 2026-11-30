@@ -290,6 +290,8 @@
       "tooFarMsg": "You must be at {{name}} to check in.",
       "checkInFailed": "Check-in Failed",
       "checkOutFailed": "Check-out Failed",
+      "locationError": "Location Error",
+      "locationTimeout": "Could not get your location. Move to an open area or check that location services are on, then try again.",
       "connectToRefresh": "Connect to Refresh",
       "connectToRefreshMsg": "Today's assignments have not been loaded yet. Go online to refresh your schedule before checking in.",
       "scheduleRefreshed": "Schedule Refreshed",

@@ -64,6 +64,8 @@ export default function Home() {
   const [showRequirementsModal, setShowRequirementsModal] = useState(false);
   // Stores the GPS location captured when user taps "Check Out", used after break modal confirms
   const pendingCheckoutLocationRef = React.useRef<{ latitude: number; longitude: number } | null>(null);
+  // The GPS read started by "Check Out" while the break dialog is open (so Confirm can wait for it)
+  const checkoutLocationPromiseRef = React.useRef<Promise<{ latitude: number; longitude: number } | null> | null>(null);
   // iOS only: seconds since last native location tick â€” >600 means process was force-swiped
   const [trackingGapSeconds, setTrackingGapSeconds] = useState<number | null>(null);
 
@@ -620,29 +622,64 @@ export default function Home() {
     }
   };
 
+  // Gets the position for check-out. iPhones can need longer than Android to get a fix (indoors, first
+  // fix after launch), so iOS waits 20 s. If no fresh fix arrives, fall back to a recent known position
+  // (max 5 min old) instead of failing. Returns null only if neither is available.
+  const fetchCheckoutLocation = async (): Promise<{ latitude: number; longitude: number } | null> => {
+    const timeoutMs = Platform.OS === 'ios' ? 20000 : 10000;
+    try {
+      const loc: any = await Promise.race([
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Location timeout')), timeoutMs)),
+      ]);
+      return { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
+    } catch {
+      try {
+        const last = await Location.getLastKnownPositionAsync({ maxAge: 5 * 60 * 1000 });
+        if (last) return { latitude: last.coords.latitude, longitude: last.coords.longitude };
+      } catch {
+        // fall through to null
+      }
+      return null;
+    }
+  };
+
   const handleCheckOut = async () => {
     if (!activeWorkSession) return;
     setIsBreakModalVisible(true);
     setIsLoadingCheckoutLocation(true);
-    // Get GPS in background while user fills break duration
-    const locPromise = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Location timeout')), 10000)
-    );
-    Promise.race([locPromise, timeoutPromise])
-      .then((loc: any) => {
-        pendingCheckoutLocationRef.current = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
-        setIsLoadingCheckoutLocation(false);
-      })
-      .catch(() => {
-        pendingCheckoutLocationRef.current = null;
-        setIsLoadingCheckoutLocation(false);
-      });
+    // Get GPS in background while user fills break duration. The promise is kept so that
+    // "Confirm" can wait for it if the user is faster than the GPS.
+    pendingCheckoutLocationRef.current = null;
+    const inFlight = fetchCheckoutLocation().then((loc) => {
+      pendingCheckoutLocationRef.current = loc;
+      setIsLoadingCheckoutLocation(false);
+      return loc;
+    });
+    checkoutLocationPromiseRef.current = inFlight;
   };
 
   const handleBreakConfirm = async (breakMinutes: number) => {
-    const currentLocation = pendingCheckoutLocationRef.current;
-    if (!activeWorkSession || !currentLocation) return;
+    if (!activeWorkSession) return;
+
+    // Never fail silently: wait for the GPS read that is still running, retry once if it failed,
+    // and tell the worker (keeping the dialog open) if there is still no position.
+    let currentLocation = pendingCheckoutLocationRef.current;
+    if (!currentLocation && checkoutLocationPromiseRef.current) {
+      currentLocation = await checkoutLocationPromiseRef.current;
+    }
+    if (!currentLocation) {
+      setIsLoadingCheckoutLocation(true);
+      currentLocation = await fetchCheckoutLocation();
+      setIsLoadingCheckoutLocation(false);
+    }
+    if (!currentLocation) {
+      Alert.alert(
+        t('worker.home.locationError'),
+        t('worker.home.locationTimeout') || 'Could not get your location. Please try again.'
+      );
+      return;
+    }
 
     setIsBreakModalVisible(false);
     setIsProcessingCheckInOut(true);
@@ -661,6 +698,7 @@ export default function Home() {
       setIsProcessingCheckInOut(false);
       setPendingAction(null);
       pendingCheckoutLocationRef.current = null;
+      checkoutLocationPromiseRef.current = null;
     }
   };
 
@@ -668,6 +706,7 @@ export default function Home() {
     setIsBreakModalVisible(false);
     setIsLoadingCheckoutLocation(false);
     pendingCheckoutLocationRef.current = null;
+    checkoutLocationPromiseRef.current = null;
   };
 
   const handleNavigate = () => {
