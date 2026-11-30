@@ -13,9 +13,9 @@ iOS Swift can't be compiled on the dev Windows machine, so iOS changes are unver
 | # | Item | Status | Notes |
 |---|------|--------|-------|
 | B1 | Build both apps and field-test on real phones | 👤 | Xcode build for iOS. Test: check in on site, stay indoors, leave, reboot the phone, swipe the app away, location off and on, offline for a while, manager ends a shift while the app is closed. |
-| B2 | Google Play background-location declaration and video | 👤 | Play Console > App content > Location permissions. Needs a short video of the feature. |
+| B2 | Google Play background-location declaration and video | ✅ | Done by you. Play closed alpha running, production release next. |
 | B3 | Privacy labels (App Store) and Data safety form (Play) | 👤 | Must match what the app collects (location, name, email, device ID). |
-| B4 | In-app account deletion | ⬜ | Required by both stores. Overlaps with G4. |
+| B4 | In-app account deletion | ⏸️ | **Deferred past the first launch (your decision).** Today only a "Your Data Rights" `mailto:` row exists on the worker account screen. Apple guideline 5.1.1(v) says an app with account creation must let people start deletion in the app and should not require sending an email. Managers link out to the web for signup, and workers' accounts are created by `accept-worker-invite`; both count under Apple's FAQ. Risk: App Review may reject the iOS build. If so, build: worker "Request account deletion" button (request goes to the manager), manager "Delete account" option, and a deletion-requests table. Overlaps with G4. Mention in the review notes that accounts are provisioned by the employer. |
 | B5 | iOS 27 scene-lifecycle workaround (`plugins/with-ios-scene-delegate.js`) | 🟡 | Added so the app launches on the iOS 27 simulator (Xcode 27 aborts apps without UIScene). It changes native startup and also ships in production builds. **Before App Store submission:** test the production/TestFlight build on a real iPhone (launch, `/join` deep link, cold start, background location). If anything breaks, remove the plugin line in `app.config.js`. Remove it for good once Expo ships scene support (later SDK 57 patch or SDK 58, upstream expo/expo#46664). |
 
 ---
