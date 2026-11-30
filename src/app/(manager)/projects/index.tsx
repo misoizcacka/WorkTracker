@@ -382,7 +382,6 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     width: 220,
-    height: 40,
     backgroundColor: theme.colors.pageBackground,
     borderColor: theme.colors.borderColor,
     borderWidth: 1,
@@ -393,13 +392,11 @@ const styles = StyleSheet.create({
   },
   dropdownSort: {
     width: 210,
-    height: 40,
     zIndex: 40,
     paddingHorizontal: theme.spacing(1),
   },
   dropdownStatus: {
     width: 160,
-    height: 40,
     zIndex: 35,
     paddingHorizontal: theme.spacing(1),
   },

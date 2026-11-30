@@ -16,7 +16,7 @@ import EditPersonModal from "../../components/EditPersonModal";
 import RemovePersonModal from "../../components/RemovePersonModal";
 import { Employee, Invite } from "../../types";
 import { Ionicons } from '@expo/vector-icons';
-import { Dropdown } from "react-native-element-dropdown";
+import { Dropdown } from '../../components/Dropdown';
 import UserAvatar from "../../components/UserAvatar";
 import { useSession } from "../../context/AuthContext";
 import { useRouter } from "expo-router";

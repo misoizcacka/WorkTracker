@@ -9,7 +9,7 @@ import { theme } from '../../theme';
 import AnimatedScreen from '../../components/AnimatedScreen';
 import { useSession } from '../../context/AuthContext';
 import { supabase } from '../../utils/supabase';
-import { Dropdown } from 'react-native-element-dropdown';
+import { Dropdown } from '../../components/Dropdown';
 import { countries } from '../../utils/countries';
 import { Text } from '../../components/Themed';
 import { useTranslation } from 'react-i18next';

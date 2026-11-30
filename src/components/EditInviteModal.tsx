@@ -5,7 +5,7 @@ import { Button } from './Button';
 import { theme } from '../theme';
 import { Invite } from '../types';
 import { Ionicons } from '@expo/vector-icons';
-import { Dropdown } from 'react-native-element-dropdown';
+import { Dropdown } from './Dropdown';
 
 interface EditInviteModalProps {
   visible: boolean;
