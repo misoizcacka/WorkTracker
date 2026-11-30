@@ -9,6 +9,7 @@ import DeleteCompanyModal, { formatLongDate } from './DeleteCompanyModal';
 import { theme } from '../theme';
 import { useSession } from '../context/AuthContext';
 import { DeleteCompanyResult, getScheduledDeletion, requestCompanyDeletion } from '../services/companyDeletion';
+import { COMPANY_DELETION_ENABLED } from '../utils/featureFlags';
 
 /** "Danger zone" card on the manager account screen. Owners only. */
 export default function DeleteCompanyCard() {
@@ -24,10 +25,10 @@ export default function DeleteCompanyCard() {
   }, [userCompanyId]);
 
   useEffect(() => {
-    refresh();
+    if (COMPANY_DELETION_ENABLED) refresh();
   }, [refresh]);
 
-  if (userRole !== 'owner' || !userCompanyId) return null;
+  if (!COMPANY_DELETION_ENABLED || userRole !== 'owner' || !userCompanyId) return null;
 
   const periodEnd = userSubscriptionPeriodEnd ? new Date(userSubscriptionPeriodEnd) : null;
   const paidUp = !!periodEnd && periodEnd.getTime() > Date.now();

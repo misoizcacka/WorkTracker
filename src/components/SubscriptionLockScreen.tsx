@@ -10,6 +10,7 @@ import { useSession } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-toast-message';
 import DeleteCompanyModal, { formatLongDate } from './DeleteCompanyModal';
+import { COMPANY_DELETION_ENABLED } from '../utils/featureFlags';
 
 export const SubscriptionLockScreen = () => {
   const { userCompanyId, userCompanyName, userSubscriptionPeriodEnd, signOut, userRole } = useSession();
@@ -17,7 +18,7 @@ export const SubscriptionLockScreen = () => {
   const [loading, setLoading] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
 
-  const isOwner = userRole === 'owner';
+  const isOwner = userRole === 'owner' && COMPANY_DELETION_ENABLED;
   // Data is deleted 90 days after the paid period ended unless the subscription is renewed.
   const deletionDate = userSubscriptionPeriodEnd
     ? new Date(new Date(userSubscriptionPeriodEnd).getTime() + 90 * 24 * 60 * 60 * 1000)
@@ -74,7 +75,7 @@ export const SubscriptionLockScreen = () => {
           />
         )}
 
-        {isManagerOrOwner && deletionDate && (
+        {COMPANY_DELETION_ENABLED && isManagerOrOwner && deletionDate && (
           <Text style={styles.deletionNote} fontType="regular">
             {t('manager.deleteCompany.lockDeletionDate', { date: formatLongDate(deletionDate, i18n.language) })}
           </Text>
