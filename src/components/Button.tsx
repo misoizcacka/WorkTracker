@@ -33,23 +33,24 @@ interface ButtonProps {
 
 /**
  * Button sizes.
- *  - Desktop web (width >= 900): 28 / 32 / 40 px, the same scale as GitHub (Primer).
+ *  - Desktop web (width >= 900): 30 / 36 / 44 px. GitHub (Primer) uses 28 / 32 / 40; ours is a little taller.
  *  - Phones and narrow web: 36 / 44 / 48 px, so touch targets stay comfortable
  *    (Apple asks for 44 pt, Material for 48 dp).
+ * The corners use theme.radius.lg, which is a full pill at these heights. That is the app's look.
  */
 const WEB_BREAKPOINT = 900;
 const SCALES = {
   web: {
-    sm: { height: 28, fontSize: 12, paddingHorizontal: 10 },
-    md: { height: 32, fontSize: 13, paddingHorizontal: 12 },
-    lg: { height: 40, fontSize: 14, paddingHorizontal: 16 },
-    radius: theme.radius.sm,
+    sm: { height: 30, fontSize: 12, paddingHorizontal: 14 },
+    md: { height: 36, fontSize: 13, paddingHorizontal: 18 },
+    lg: { height: 44, fontSize: 14, paddingHorizontal: 22 },
+    radius: theme.radius.lg,
   },
   touch: {
     sm: { height: 36, fontSize: 13, paddingHorizontal: 14 },
     md: { height: 44, fontSize: 14, paddingHorizontal: 16 },
     lg: { height: 48, fontSize: 15, paddingHorizontal: 20 },
-    radius: theme.radius.md,
+    radius: theme.radius.lg,
   },
 } as const;
 
