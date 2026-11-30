@@ -20,6 +20,7 @@ import Toast, { ToastConfig } from 'react-native-toast-message';
 
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Notifications from 'expo-notifications';
 import { Asset } from 'expo-asset';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -33,6 +34,20 @@ import {
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
+
+// iOS only: without a handler, iOS hides local notifications while the app is open. The native tracker posts
+// the "Working at ..." notification at check-in (always with the app open), so it was never visible on iPhone.
+// Android shows its own foreground-service notification and is not affected.
+if (Platform.OS === 'ios') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
+  });
+}
 
 type ToastVariant = {
   icon: React.ComponentProps<typeof Ionicons>['name'];
