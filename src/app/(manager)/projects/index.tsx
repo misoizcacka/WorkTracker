@@ -1,5 +1,6 @@
 import React, { useState, useContext, useMemo, useEffect } from "react";
-import { View, StyleSheet, useWindowDimensions, TextInput, TouchableOpacity, Platform, ActivityIndicator, ScrollView, Image } from "react-native";
+import { View, StyleSheet, useWindowDimensions, TouchableOpacity, Platform, ActivityIndicator, ScrollView, Image } from 'react-native';
+import { TextInput } from '../../../components/Input';
 import { Text } from "~/components/Themed";
 import { Card } from "~/components/Card";
 import AnimatedScreen from "~/components/AnimatedScreen";

@@ -9,6 +9,7 @@ export type DeleteCompanyErrorCode =
   | 'NOT_SCHEDULED'
   | 'SUBSCRIPTION_ENDED'
   | 'STRIPE_UNVERIFIED'
+  | 'USE_END_OF_PERIOD'
   | 'UNAUTHORIZED'
   | 'BAD_REQUEST'
   | 'INTERNAL';

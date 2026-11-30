@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from "react";
-import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, TextInput, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';

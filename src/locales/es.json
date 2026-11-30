@@ -815,14 +815,13 @@
       "passwordLabel": "Su contraseña",
       "confirmScheduled": "Eliminar al final del periodo",
       "confirmNow": "Eliminar definitivamente ahora",
-      "switchToImmediate": "Eliminar de inmediato en su lugar",
-      "switchToScheduled": "Eliminar al final del periodo en su lugar",
       "errNameMismatch": "El nombre de la empresa no coincide.",
       "errBadPassword": "La contraseña no es correcta.",
       "errStripe": "No hemos podido comprobar su suscripción. No se ha cambiado nada. Inténtelo de nuevo.",
       "errGeneric": "Algo ha salido mal. Inténtelo de nuevo o escriba a info@koordinate.app.",
       "lockDeletionDate": "Si no renueva, los datos de su empresa se eliminarán el {{date}}.",
-      "lockDeleteButton": "Eliminar mi empresa ahora"
+      "lockDeleteButton": "Eliminar mi empresa ahora",
+      "errActive": "Su suscripción sigue activa. La empresa solo se puede eliminar al final del periodo pagado."
     }
   }
 }

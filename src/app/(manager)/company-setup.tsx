@@ -1,5 +1,6 @@
 import React, { useState, useContext, useEffect } from 'react';
-import { View, TextInput, StyleSheet, ActivityIndicator, ScrollView, Platform, Dimensions } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, ScrollView, Platform, Dimensions } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { useRouter } from 'expo-router';
 import Toast from 'react-native-toast-message';
 import { Button } from '../../components/Button';

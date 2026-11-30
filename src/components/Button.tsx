@@ -7,20 +7,19 @@ import {
   TextStyle,
   ActivityIndicator,
   View,
-  Platform,
-  useWindowDimensions,
 } from "react-native";
 import { Text } from "../components/Themed"; // Import custom Text
 import { theme } from "../theme";
+import { ControlSize, useControlScale } from "./controlScale";
 
-export type ButtonSize = "sm" | "md" | "lg";
+export type ButtonSize = ControlSize;
 
 interface ButtonProps {
   title?: string;
   onPress?: (event: GestureResponderEvent) => void;
   /** outline: transparent with a border, for secondary actions. */
   type?: "primary" | "danger" | "secondary" | "outline";
-  /** Height and font size come from the size and the screen, see SCALES below. */
+  /** Height and font size come from the size and the screen, see controlScale.ts. */
   size?: ButtonSize;
   disabled?: boolean;
   style?: ViewStyle | ViewStyle[] | any;
@@ -30,29 +29,6 @@ interface ButtonProps {
   loading?: boolean;
   icon?: React.ReactNode;
 }
-
-/**
- * Button sizes.
- *  - Desktop web (width >= 900): 30 / 36 / 44 px. GitHub (Primer) uses 28 / 32 / 40; ours is a little taller.
- *  - Phones and narrow web: 36 / 44 / 48 px, so touch targets stay comfortable
- *    (Apple asks for 44 pt, Material for 48 dp).
- * The corners use theme.radius.lg, which is a full pill at these heights. That is the app's look.
- */
-const WEB_BREAKPOINT = 900;
-const SCALES = {
-  web: {
-    sm: { height: 30, fontSize: 12, paddingHorizontal: 14 },
-    md: { height: 36, fontSize: 13, paddingHorizontal: 18 },
-    lg: { height: 44, fontSize: 14, paddingHorizontal: 22 },
-    radius: theme.radius.lg,
-  },
-  touch: {
-    sm: { height: 36, fontSize: 13, paddingHorizontal: 14 },
-    md: { height: 44, fontSize: 14, paddingHorizontal: 16 },
-    lg: { height: 48, fontSize: 15, paddingHorizontal: 20 },
-    radius: theme.radius.lg,
-  },
-} as const;
 
 // Callers used to set their own heights, paddings, radii and font sizes, which made every
 // button a different size. The button now owns these. Everything else (width, margins,
@@ -87,8 +63,7 @@ export const Button: React.FC<ButtonProps> = ({
   loading = false,
   icon,
 }) => {
-  const { width } = useWindowDimensions();
-  const scale = Platform.OS === "web" && width >= WEB_BREAKPOINT ? SCALES.web : SCALES.touch;
+  const scale = useControlScale();
   const dims = scale[size];
   const inactive = disabled || loading;
 

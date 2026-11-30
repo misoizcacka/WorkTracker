@@ -1,6 +1,7 @@
 // frontend/src/components/CustomDropdown.tsx
 import React, { useState, useRef, useEffect } from 'react';
-import { View, TouchableOpacity, StyleSheet, Animated, ScrollView, TextInput, Platform } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Animated, ScrollView, Platform } from 'react-native';
+import { TextInput } from './Input';
 import { Text } from '../components/Themed';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../theme';

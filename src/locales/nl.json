@@ -792,14 +792,13 @@
       "passwordLabel": "Uw wachtwoord",
       "confirmScheduled": "Verwijderen aan het einde van de periode",
       "confirmNow": "Nu definitief verwijderen",
-      "switchToImmediate": "In plaats daarvan direct verwijderen",
-      "switchToScheduled": "In plaats daarvan aan het einde van de periode verwijderen",
       "errNameMismatch": "De bedrijfsnaam komt niet overeen.",
       "errBadPassword": "Het wachtwoord is onjuist.",
       "errStripe": "We konden uw abonnement niet controleren. Er is niets gewijzigd. Probeer het opnieuw.",
       "errGeneric": "Er is iets misgegaan. Probeer het opnieuw of mail naar info@koordinate.app.",
       "lockDeletionDate": "Als u niet verlengt, worden de gegevens van uw bedrijf op {{date}} verwijderd.",
-      "lockDeleteButton": "Mijn bedrijf nu verwijderen"
+      "lockDeleteButton": "Mijn bedrijf nu verwijderen",
+      "errActive": "Uw abonnement is nog actief. Het bedrijf kan alleen aan het einde van de betaalde periode worden verwijderd."
     }
   }
 }

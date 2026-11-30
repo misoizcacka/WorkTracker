@@ -895,14 +895,13 @@
       "passwordLabel": "Ihr Passwort",
       "confirmScheduled": "Zum Ende des Zeitraums löschen",
       "confirmNow": "Jetzt endgültig löschen",
-      "switchToImmediate": "Stattdessen sofort löschen",
-      "switchToScheduled": "Stattdessen zum Ende des Zeitraums löschen",
       "errNameMismatch": "Der Firmenname stimmt nicht überein.",
       "errBadPassword": "Das Passwort ist nicht korrekt.",
       "errStripe": "Wir konnten Ihr Abonnement nicht prüfen. Es wurde nichts geändert. Bitte versuchen Sie es erneut.",
       "errGeneric": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut oder schreiben Sie an info@koordinate.app.",
       "lockDeletionDate": "Wenn Sie nicht verlängern, werden Ihre Unternehmensdaten am {{date}} gelöscht.",
-      "lockDeleteButton": "Mein Unternehmen jetzt löschen"
+      "lockDeleteButton": "Mein Unternehmen jetzt löschen",
+      "errActive": "Ihr Abonnement ist noch aktiv. Das Unternehmen kann nur zum Ende des bezahlten Zeitraums gelöscht werden."
     }
   }
 }

@@ -860,14 +860,13 @@
       "passwordLabel": "Your password",
       "confirmScheduled": "Delete at the end of the period",
       "confirmNow": "Delete permanently now",
-      "switchToImmediate": "Delete immediately instead",
-      "switchToScheduled": "Delete at the end of the period instead",
       "errNameMismatch": "The company name does not match.",
       "errBadPassword": "The password is not correct.",
       "errStripe": "We could not check your subscription. Nothing was changed. Please try again.",
       "errGeneric": "Something went wrong. Please try again or contact info@koordinate.app.",
       "lockDeletionDate": "Unless you renew, your company data will be deleted on {{date}}.",
-      "lockDeleteButton": "Delete my company now"
+      "lockDeleteButton": "Delete my company now",
+      "errActive": "Your subscription is still active. The company can only be deleted at the end of the paid period."
     }
   },
   "landing": {

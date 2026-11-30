@@ -1,5 +1,6 @@
 import React, { useState, useContext, useMemo } from "react";
-import { View, StyleSheet, useWindowDimensions, TextInput, Image, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Share, Modal } from "react-native";
+import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Share, Modal } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
 import Toast from 'react-native-toast-message';
 import moment from "moment";

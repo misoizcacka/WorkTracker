@@ -792,14 +792,13 @@
       "passwordLabel": "Ditt lösenord",
       "confirmScheduled": "Ta bort vid periodens slut",
       "confirmNow": "Ta bort permanent nu",
-      "switchToImmediate": "Ta bort omedelbart i stället",
-      "switchToScheduled": "Ta bort vid periodens slut i stället",
       "errNameMismatch": "Företagsnamnet stämmer inte.",
       "errBadPassword": "Lösenordet är fel.",
       "errStripe": "Vi kunde inte kontrollera din prenumeration. Inget har ändrats. Försök igen.",
       "errGeneric": "Något gick fel. Försök igen eller skriv till info@koordinate.app.",
       "lockDeletionDate": "Om du inte förnyar tas ditt företags data bort den {{date}}.",
-      "lockDeleteButton": "Ta bort mitt företag nu"
+      "lockDeleteButton": "Ta bort mitt företag nu",
+      "errActive": "Din prenumeration är fortfarande aktiv. Företaget kan bara tas bort när den betalda perioden tar slut."
     }
   }
 }

@@ -1,15 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { TextInput } from './Input';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Text } from './Themed';
@@ -45,7 +36,6 @@ export function formatLongDate(date: Date, language: string): string {
 
 const DeleteCompanyModal: React.FC<Props> = ({ visible, onClose, mode, companyId, companyName, periodEnd, onDone }) => {
   const { t, i18n } = useTranslation();
-  const [immediate, setImmediate] = useState(mode === 'lapsed');
   const [confirmed, setConfirmed] = useState(false);
   const [typedName, setTypedName] = useState('');
   const [password, setPassword] = useState('');
@@ -54,7 +44,6 @@ const DeleteCompanyModal: React.FC<Props> = ({ visible, onClose, mode, companyId
 
   useEffect(() => {
     if (!visible) {
-      setImmediate(mode === 'lapsed');
       setConfirmed(false);
       setTypedName('');
       setPassword('');
@@ -66,7 +55,9 @@ const DeleteCompanyModal: React.FC<Props> = ({ visible, onClose, mode, companyId
   const nameMatches = typedName.trim().toLowerCase() === companyName.trim().toLowerCase() && companyName.trim().length > 0;
   const canSubmit = confirmed && nameMatches && password.length > 0 && !loading;
   const dateText = periodEnd ? formatLongDate(periodEnd, i18n.language) : '';
-  const scheduledMode = mode === 'active' && !immediate && !!periodEnd;
+  // A paid-up company is deleted at the end of the paid period. Immediate deletion is only for
+  // companies whose subscription has ended (the lock screen).
+  const scheduledMode = mode === 'active' && !!periodEnd;
 
   const intro = mode === 'lapsed'
     ? t('manager.deleteCompany.introLapsed')
@@ -80,6 +71,7 @@ const DeleteCompanyModal: React.FC<Props> = ({ visible, onClose, mode, companyId
         case 'NAME_MISMATCH': return t('manager.deleteCompany.errNameMismatch');
         case 'BAD_PASSWORD': return t('manager.deleteCompany.errBadPassword');
         case 'STRIPE_UNVERIFIED': return t('manager.deleteCompany.errStripe');
+        case 'USE_END_OF_PERIOD': return t('manager.deleteCompany.errActive');
         default: return t('manager.deleteCompany.errGeneric');
       }
     }
@@ -180,14 +172,6 @@ const DeleteCompanyModal: React.FC<Props> = ({ visible, onClose, mode, companyId
               style={styles.confirmButton}
             />
 
-            {mode === 'active' && !!periodEnd && (
-              <TouchableOpacity onPress={() => setImmediate((v) => !v)} disabled={loading} style={styles.switchLink}>
-                <Text style={styles.switchText} fontType="regular">
-                  {immediate ? t('manager.deleteCompany.switchToScheduled') : t('manager.deleteCompany.switchToImmediate')}
-                </Text>
-              </TouchableOpacity>
-            )}
-
             {loading && <ActivityIndicator style={{ marginTop: theme.spacing(2) }} color={theme.colors.danger} />}
           </ScrollView>
         </View>
@@ -240,8 +224,6 @@ const styles = StyleSheet.create({
   },
   error: { color: theme.colors.danger, fontSize: theme.fontSizes.sm, marginTop: theme.spacing(1.5) },
   confirmButton: { width: '100%', minHeight: 52, borderRadius: theme.radius.lg, marginTop: theme.spacing(2.5) },
-  switchLink: { alignItems: 'center', marginTop: theme.spacing(2), padding: theme.spacing(1) },
-  switchText: { color: theme.colors.bodyText, fontSize: theme.fontSizes.sm, textDecorationLine: 'underline' },
 });
 
 export default DeleteCompanyModal;

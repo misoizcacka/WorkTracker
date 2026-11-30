@@ -1,5 +1,6 @@
 import React, { useState, useContext, useMemo, useEffect } from 'react';
-import { View, StyleSheet, Image, TextInput, FlatList, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, StyleSheet, Image, FlatList, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import { MapView } from '../../components/MapView';
 import SubNavBar from '../../components/SubNavBar';

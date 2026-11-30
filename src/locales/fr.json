@@ -815,14 +815,13 @@
       "passwordLabel": "Votre mot de passe",
       "confirmScheduled": "Supprimer à la fin de la période",
       "confirmNow": "Supprimer définitivement maintenant",
-      "switchToImmediate": "Supprimer immédiatement à la place",
-      "switchToScheduled": "Supprimer à la fin de la période à la place",
       "errNameMismatch": "Le nom de l'entreprise ne correspond pas.",
       "errBadPassword": "Le mot de passe est incorrect.",
       "errStripe": "Nous n'avons pas pu vérifier votre abonnement. Rien n'a été modifié. Veuillez réessayer.",
       "errGeneric": "Une erreur s'est produite. Veuillez réessayer ou écrire à info@koordinate.app.",
       "lockDeletionDate": "Sans renouvellement, les données de votre entreprise seront supprimées le {{date}}.",
-      "lockDeleteButton": "Supprimer mon entreprise maintenant"
+      "lockDeleteButton": "Supprimer mon entreprise maintenant",
+      "errActive": "Votre abonnement est toujours actif. L'entreprise ne peut être supprimée qu'à la fin de la période payée."
     }
   }
 }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, TextInput, StyleSheet, ActivityIndicator, Alert, ScrollView, Platform, Dimensions, Image, Pressable, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Alert, ScrollView, Platform, Dimensions, Image, Pressable, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useRouter, Link } from 'expo-router';
 import { useSession } from '../../context/AuthContext';

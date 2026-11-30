@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, Platform, useWindowDimensions, TextInput, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ScrollView, Platform, useWindowDimensions, TouchableOpacity } from 'react-native';
+import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import { useRouter } from 'expo-router';
 import { Button } from '../../components/Button';
