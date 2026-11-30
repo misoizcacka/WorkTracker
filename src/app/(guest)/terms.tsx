@@ -5,8 +5,10 @@ import { theme } from '../../theme';
 import { Link } from 'expo-router';
 import { GuestHeader } from '~/components/GuestHeader';
 import { GuestFooter } from '~/components/GuestFooter';
+import { useTranslation } from 'react-i18next';
+import TermsDe from '../../components/legal/TermsDe';
 
-const LAST_UPDATED = '20 August 2026';
+const LAST_UPDATED = '30 November 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -32,6 +34,8 @@ function Li({ children }: { children: React.ReactNode }) {
 }
 
 export default function TermsOfService() {
+  const { i18n } = useTranslation();
+  if (i18n.language?.startsWith('de')) return <TermsDe />;
   return (
     <View style={styles.container}>
       <GuestHeader variant="content" />
@@ -119,15 +123,18 @@ export default function TermsOfService() {
           </P>
         </Section>
 
-        <Section title="10. Disclaimer of Warranties">
+        <Section title="10. Warranty">
           <P>
-            The Service is provided "as is" without warranties of any kind, express or implied. We do not warrant that the Service will be uninterrupted, error-free, or free of harmful components.
+            We aim for high availability of the Service, but we cannot guarantee that it will be uninterrupted, error-free, or free of harmful components. Statutory warranty rights remain unaffected where they cannot be validly limited.
           </P>
         </Section>
 
         <Section title="11. Limitation of Liability">
           <P>
             To the maximum extent permitted by applicable law, Koordinate shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of the Service. Our total liability shall not exceed the amount you paid us in the 12 months preceding the claim.
+          </P>
+          <P>
+            Liability for intent and gross negligence, for injury to life, body or health, under the Product Liability Act, and in all other cases where liability cannot be limited by law remains unaffected.
           </P>
         </Section>
 
@@ -149,7 +156,13 @@ export default function TermsOfService() {
           </P>
         </Section>
 
-        <Section title="15. Contact">
+        <Section title="15. Language">
+          <P>
+            These Terms are available in English and German. If the versions differ, the German version prevails.
+          </P>
+        </Section>
+
+        <Section title="16. Contact">
           <P>
             For questions about these Terms, contact us at:{'\n'}{CONTACT_EMAIL}{'\n'}koordinate.app
           </P>

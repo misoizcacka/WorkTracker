@@ -5,8 +5,12 @@ import { theme } from '../../theme';
 import { Link } from 'expo-router';
 import { GuestHeader } from '~/components/GuestHeader';
 import { GuestFooter } from '~/components/GuestFooter';
+import { useTranslation } from 'react-i18next';
+import LegalNoticeDe from '../../components/legal/LegalNoticeDe';
 
 export default function Impressum() {
+  const { i18n } = useTranslation();
+  if (i18n.language?.startsWith('de')) return <LegalNoticeDe />;
   return (
     <View style={styles.container}>
       <GuestHeader variant="content" />

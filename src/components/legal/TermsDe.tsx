@@ -1,0 +1,132 @@
+import React from 'react';
+import { LegalPage, Section, P, Li, InlineLink } from './LegalBlocks';
+
+const CONTACT_EMAIL = 'info@koordinate.app';
+
+/** Deutsche Fassung der Nutzungsbedingungen. Inhalt wie in app/(guest)/terms.tsx. */
+export default function TermsDe() {
+  return (
+    <LegalPage title="Nutzungsbedingungen" updated="Stand: 30. November 2026">
+      <P>
+        Bitte lesen Sie diese Nutzungsbedingungen („Bedingungen“) sorgfältig, bevor Sie Koordinate („der Dienst“) unter koordinate.app nutzen. Mit der Erstellung eines Kontos oder der Nutzung des Dienstes erklären Sie sich an diese Bedingungen gebunden. Wenn Sie nicht einverstanden sind, nutzen Sie den Dienst nicht.
+      </P>
+
+      <Section title="1. Wer wir sind">
+        <P>
+          Koordinate ist eine Plattform für das Arbeitskräftemanagement, mit der Unternehmen („Kunden“) die Arbeitszeiten, Einsatzzuweisungen und die Standorterfassung ihrer Beschäftigten verwalten können. Der Dienst wird von Milos Bugaric (Einzelunternehmer) unter der Bezeichnung Koordinate betrieben, Scharnweberstrasse 23, 12459 Berlin, Deutschland. Kontakt: {CONTACT_EMAIL}
+        </P>
+      </Section>
+
+      <Section title="2. Voraussetzungen">
+        <P>Sie müssen mindestens 18 Jahre alt sein und berechtigt sein, diese Bedingungen für sich selbst oder für Ihre Organisation abzuschließen. Mit Ihrer Registrierung bestätigen Sie dies.</P>
+      </Section>
+
+      <Section title="3. Ihr Konto">
+        <Li>Sie sind dafür verantwortlich, Ihre Zugangsdaten vertraulich zu behandeln.</Li>
+        <Li>Sie müssen bei der Registrierung richtige und vollständige Angaben machen.</Li>
+        <Li>Sie sind für alle Aktivitäten verantwortlich, die unter Ihrem Konto stattfinden.</Li>
+        <Li>Informieren Sie uns unverzüglich unter {CONTACT_EMAIL}, wenn Sie einen unbefugten Zugriff vermuten.</Li>
+      </Section>
+
+      <Section title="4. Zulässige Nutzung">
+        <P>Sie verpflichten sich, Folgendes zu unterlassen:</P>
+        <Li>den Dienst für rechtswidrige Zwecke oder unter Verstoß gegen geltendes Recht zu nutzen.</Li>
+        <Li>Beschäftigte ohne deren Wissen oder ohne Rechtsgrundlage nach dem geltenden Arbeits- und Datenschutzrecht zu überwachen.</Li>
+        <Li>zu versuchen, den Dienst zurückzuentwickeln (Reverse Engineering), zu hacken oder zu stören.</Li>
+        <Li>den Zugang zum Dienst ohne unsere schriftliche Zustimmung weiterzuverkaufen oder in Unterlizenz zu vergeben.</Li>
+      </Section>
+
+      <Section title="5. Beschäftigtendaten und DSGVO">
+        <P>
+          Wenn Sie Koordinate nutzen, um personenbezogene Daten von Beschäftigten im Europäischen Wirtschaftsraum (EWR) zu verarbeiten, handeln Sie als Verantwortlicher und wir als Auftragsverarbeiter im Sinne der Datenschutz-Grundverordnung (DSGVO) und, soweit anwendbar, des Bundesdatenschutzgesetzes (BDSG).
+        </P>
+        <P>
+          Sie sind dafür verantwortlich, dass Sie über eine Rechtsgrundlage für die Erhebung und Verarbeitung von Beschäftigtendaten, einschließlich Standortdaten, verfügen und dass die Beschäftigten gemäß Art. 13 und 14 DSGVO ordnungsgemäß informiert wurden. In Deutschland kann zusätzlich eine Betriebsvereinbarung nach § 87 BetrVG erforderlich sein, sofern ein Betriebsrat besteht.
+        </P>
+        <P>
+          Unsere Verarbeitung personenbezogener Daten in Ihrem Auftrag richtet sich nach unserem Auftragsverarbeitungsvertrag (AVV), abrufbar unter{' '}
+          <InlineLink href="/(guest)/dpa">koordinate.app/dpa</InlineLink>
+          . Er ist Bestandteil dieser Bedingungen und gilt mit der Erstellung eines Kontos als angenommen.
+        </P>
+      </Section>
+
+      <Section title="6. Standorterfassung">
+        <P>
+          Koordinate erfasst GPS-Standortdaten im Hintergrund von Beschäftigten, die die mobile App installiert haben und in eine Arbeitssitzung eingecheckt sind. Indem Sie die Koordinate-App bei Ihren Beschäftigten einsetzen, bestätigen Sie, dass:
+        </P>
+        <Li>die Beschäftigten gemäß Art. 13 DSGVO darüber informiert wurden, dass ihr Standort während der Arbeitssitzungen erfasst wird.</Li>
+        <Li>Sie über eine Rechtsgrundlage nach dem geltenden Arbeitsrecht (z. B. § 26 BDSG oder eine Betriebsvereinbarung) für diese Überwachung verfügen.</Li>
+        <Li>die Standortdaten ausschließlich für das Arbeitskräftemanagement verwendet werden.</Li>
+        <Li>Sie den Beschäftigten auf Verlangen eine Kopie der Datenschutzerklärung von Koordinate oder einen Verweis darauf zur Verfügung stellen.</Li>
+      </Section>
+
+      <Section title="7. Abonnement und Zahlung">
+        <Li>Der Zugang zum Dienst setzt ein kostenpflichtiges Abonnement voraus, das monatlich über Stripe abgerechnet wird.</Li>
+        <Li>Die Preise gelten pro aktivem Mitarbeiterplatz und Monat, wie auf der Preisseite unter koordinate.app/pricing angegeben.</Li>
+        <Li>Abonnements verlängern sich automatisch, sofern sie nicht vor dem Verlängerungsdatum gekündigt werden.</Li>
+        <Li>Wir behalten uns vor, die Preise mit einer Frist von 30 Tagen zu ändern.</Li>
+        <Li>Für angebrochene Monate werden keine Erstattungen gewährt.</Li>
+      </Section>
+
+      <Section title="8. Datenspeicherung und Löschung">
+        <P>
+          Rohe GPS-Standortdaten werden nach 90 Tagen automatisch gelöscht. Arbeitssitzungen (geleistete Stunden) werden bis 6 Jahre nach Ablauf des Jahres, in dem sie erfasst wurden, aufbewahrt und danach anonymisiert.
+        </P>
+        <P>
+          Wenn Ihr Abonnement endet, löschen wir Ihre Unternehmensdaten 90 Tage später. In dieser Zeit können Sie Ihre Daten aus der App exportieren oder uns schriftlich um eine frühere Löschung bitten. Koordinate ist kein Archiv: Sie sind dafür verantwortlich, Aufzeichnungen, die das Gesetz Ihnen zu führen vorschreibt, etwa zu Arbeitszeit und Lohnabrechnung, zu exportieren und aufzubewahren.
+        </P>
+      </Section>
+
+      <Section title="9. Geistiges Eigentum">
+        <P>
+          Alle Rechte am Dienst, einschließlich Software, Design und Inhalten, stehen Koordinate zu oder sind an Koordinate lizenziert. Diese Bedingungen räumen Ihnen keine Rechte an unserem geistigen Eigentum ein, die über das beschränkte Recht zur Nutzung des Dienstes in dem hier beschriebenen Umfang hinausgehen.
+        </P>
+      </Section>
+
+      <Section title="10. Gewährleistung">
+        <P>
+          Wir bemühen uns um eine hohe Verfügbarkeit des Dienstes. Wir können jedoch nicht garantieren, dass der Dienst ununterbrochen, fehlerfrei und frei von schädlichen Bestandteilen zur Verfügung steht. Gesetzliche Gewährleistungsrechte bleiben unberührt, soweit sie nicht wirksam beschränkt werden können.
+        </P>
+      </Section>
+
+      <Section title="11. Haftungsbeschränkung">
+        <P>
+          Soweit gesetzlich zulässig, haftet Koordinate nicht für mittelbare Schäden, Begleitschäden, besondere Schäden oder Folgeschäden, die aus Ihrer Nutzung des Dienstes entstehen. Unsere Gesamthaftung ist auf den Betrag begrenzt, den Sie in den 12 Monaten vor Geltendmachung des Anspruchs an uns gezahlt haben.
+        </P>
+        <P>
+          Unberührt bleibt die Haftung für Vorsatz und grobe Fahrlässigkeit, für Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit, nach dem Produkthaftungsgesetz sowie in allen anderen Fällen, in denen die Haftung gesetzlich nicht beschränkt werden kann.
+        </P>
+      </Section>
+
+      <Section title="12. Beendigung">
+        <P>
+          Wir können Ihren Zugang zum Dienst jederzeit sperren oder beenden, wenn Sie gegen diese Bedingungen verstoßen. Sie können Ihr Abonnement jederzeit über die Kontoeinstellungen kündigen.
+        </P>
+      </Section>
+
+      <Section title="13. Anwendbares Recht und Gerichtsstand">
+        <P>
+          Diese Bedingungen unterliegen dem Recht der Bundesrepublik Deutschland. Gerichtsstand für alle Streitigkeiten aus oder im Zusammenhang mit diesen Bedingungen ist, soweit gesetzlich zulässig, Berlin. Verbraucherschutzvorschriften der EU bleiben unberührt.
+        </P>
+      </Section>
+
+      <Section title="14. Änderungen dieser Bedingungen">
+        <P>
+          Wir können diese Bedingungen von Zeit zu Zeit aktualisieren. Über wesentliche Änderungen informieren wir Sie mindestens 14 Tage vor ihrem Inkrafttreten per E-Mail oder durch einen Hinweis in der App. Die weitere Nutzung des Dienstes nach diesem Zeitpunkt gilt als Zustimmung zu den geänderten Bedingungen.
+        </P>
+      </Section>
+
+      <Section title="15. Sprache">
+        <P>
+          Diese Bedingungen sind auf Deutsch und auf Englisch verfügbar. Bei Abweichungen ist die deutsche Fassung maßgeblich.
+        </P>
+      </Section>
+
+      <Section title="16. Kontakt">
+        <P>
+          Bei Fragen zu diesen Bedingungen erreichen Sie uns unter:{'\n'}{CONTACT_EMAIL}{'\n'}koordinate.app
+        </P>
+      </Section>
+    </LegalPage>
+  );
+}

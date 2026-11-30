@@ -5,8 +5,10 @@ import { theme } from '../../theme';
 import { Link } from 'expo-router';
 import { GuestHeader } from '~/components/GuestHeader';
 import { GuestFooter } from '~/components/GuestFooter';
+import { useTranslation } from 'react-i18next';
+import DpaDe from '../../components/legal/DpaDe';
 
-const LAST_UPDATED = '20 August 2026';
+const LAST_UPDATED = '30 November 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -41,6 +43,8 @@ function NumLi({ n, children }: { n: string; children: React.ReactNode }) {
 }
 
 export default function DataProcessingAgreement() {
+  const { i18n } = useTranslation();
+  if (i18n.language?.startsWith('de')) return <DpaDe />;
   return (
     <View style={styles.container}>
       <GuestHeader variant="content" />
@@ -156,7 +160,7 @@ export default function DataProcessingAgreement() {
           </View>
 
           <P>
-            All sub-processors are bound by data processing agreements that impose obligations equivalent to those in this DPA. No personal data is transferred outside the EEA.
+            All sub-processors are bound by data processing agreements that impose obligations equivalent to those in this DPA. Where processing takes place outside the EEA, the transfer is covered by EU Standard Contractual Clauses and/or the EU-US Data Privacy Framework. Worker location data is stored only in the EU database.
           </P>
         </Section>
 

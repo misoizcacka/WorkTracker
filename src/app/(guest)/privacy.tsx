@@ -5,8 +5,10 @@ import { theme } from '../../theme';
 import { Link } from 'expo-router';
 import { GuestHeader } from '~/components/GuestHeader';
 import { GuestFooter } from '~/components/GuestFooter';
+import { useTranslation } from 'react-i18next';
+import PrivacyDe from '../../components/legal/PrivacyDe';
 
-const LAST_UPDATED = '20 August 2026';
+const LAST_UPDATED = '30 November 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -32,6 +34,8 @@ function Li({ children }: { children: React.ReactNode }) {
 }
 
 export default function PrivacyPolicy() {
+  const { i18n } = useTranslation();
+  if (i18n.language?.startsWith('de')) return <PrivacyDe />;
   return (
     <View style={styles.container}>
       <GuestHeader variant="content" />
@@ -121,7 +125,7 @@ export default function PrivacyPolicy() {
           <Li>Vercel (web hosting) — processes request data such as IP addresses when you use the web app</Li>
           <Li>Resend (sending invitation and account emails) — receives the recipient's email address and name; processing takes place mainly in the USA</Li>
           <Li>Geoapify (address search when managers create projects and locations) — receives the address that is typed in and the IP address of the request; EU-hosted</Li>
-          <Li>Map display — on the web, map images are loaded from the OpenFreeMap tile service (tiles.openfreemap.org, operated by Hyperknot Software Kft., Hungary), which uses no cookies and does not store IP addresses in its access logs and a Google Maps preview is embedded on some manager pages; in the Android app maps are provided by Google Maps, and in the iOS app by Apple Maps. These providers receive technical data such as the IP address and the map area being displayed. Worker location events are not sent to them.</Li>
+          <Li>Map display - on the web, map images are loaded from the OpenFreeMap tile service (tiles.openfreemap.org, operated by Hyperknot Software Kft., Hungary). It uses no cookies and does not store IP addresses in its access logs. A Google Maps preview is also embedded on some manager pages. In the Android app maps are provided by Google Maps, and in the iOS app by Apple Maps. These providers receive technical data such as the IP address and the map area being displayed. Worker location events are not sent to them.</Li>
           <P>We do not sell personal data to third parties. The full list of sub-processors is included in our DPA at koordinate.app/dpa.</P>
         </Section>
 
