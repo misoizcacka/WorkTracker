@@ -3,3 +3,6 @@
 android/.gradle
 android/build
 android/app/build
+# iOS is generated from app.config.js (ios/ is also in .gitignore). If a local ios/ folder is uploaded, EAS skips
+# prebuild and builds that stale copy, so config changes (e.g. iPhone-only) don't apply. .easignore replaces .gitignore for uploads.
+/ios
