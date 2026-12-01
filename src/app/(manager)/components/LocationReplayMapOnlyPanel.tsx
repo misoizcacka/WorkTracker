@@ -11,7 +11,6 @@ import { MapView } from '~/components/MapView';
 import { Region } from 'react-native-maps';
 import { WorkerLocation } from '~/components/map-types';
 import { EmployeesContext, EmployeesContextType } from '~/context/EmployeesContext';
-import WorkSessionTimeline from './WorkSessionTimeline';
 
 const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -373,17 +372,6 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
     return 'In transit';
   }, [inferredLocation, events]);
 
-  // Prepare work sessions with color coding (must be before early returns to satisfy Rules of Hooks)
-  const coloredWorkSessions = useMemo(() => {
-    return workSessions.map((session, index) => ({
-      id: session.id,
-      check_in_at: session.start_time,
-      check_out_at: session.end_time,
-      sessionIndex: index,
-      color: sessionColors[index % sessionColors.length],
-    }));
-  }, [workSessions]);
-
   if (!workerId || !date) {
     return (
       <Card style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: theme.spacing(3) }}>
@@ -443,8 +431,36 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
                                   <Text style={styles.eventLabel} fontType="medium">{eventLabel}</Text>
                               )}
                               
-                              {/* Timeline with event markers */}
+                              {/* Timeline with event markers and work session bars */}
                               <View style={styles.timelineContainer}>
+                                {/* Work session bars in background */}
+                                {workSessions.map((session, index) => {
+                                  const checkIn = moment(session.start_time);
+                                  const checkOut = session.end_time 
+                                    ? moment(session.end_time) 
+                                    : moment(); // Active session goes to now
+                                  
+                                  const startOffset = checkIn.diff(sliderMinTime);
+                                  const duration = checkOut.diff(checkIn);
+                                  
+                                  const left = Math.max(0, (startOffset / (sliderMaxTime - sliderMinTime)) * 100);
+                                  const width = (duration / (sliderMaxTime - sliderMinTime)) * 100;
+                                  
+                                  return (
+                                    <View
+                                      key={session.id}
+                                      style={[
+                                        styles.workSessionBar,
+                                        {
+                                          left: `${left}%`,
+                                          width: `${width}%`,
+                                          backgroundColor: sessionColors[index % sessionColors.length],
+                                        }
+                                      ]}
+                                    />
+                                  );
+                                })}
+                                
                                 <Slider
                                   style={styles.timelineSlider}
                                   minimumValue={sliderMinTime}
@@ -485,7 +501,7 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
                                   <Text style={styles.timeLabel} fontType="regular">{new Intl.DateTimeFormat(undefined, { timeZone: viewerTimeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(sliderMaxTime))}</Text>
                               </View>
                               
-                              {/* Legend for event markers */}
+                              {/* Legend for markers and work sessions */}
                               <View style={styles.legendContainer}>
                                 <View style={styles.legendItem}>
                                   <View style={[styles.legendDot, { backgroundColor: theme.colors.success }]} />
@@ -495,17 +511,16 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
                                   <View style={[styles.legendDot, { backgroundColor: theme.colors.danger }]} />
                                   <Text style={styles.legendText}>Exited Location</Text>
                                 </View>
+                                {workSessions.map((session, index) => (
+                                  <View key={session.id} style={styles.legendItem}>
+                                    <View style={[styles.legendDot, { backgroundColor: sessionColors[index % sessionColors.length] }]} />
+                                    <Text style={styles.legendText}>
+                                      Session {index + 1} ({moment(session.start_time).format('HH:mm')} - {session.end_time ? moment(session.end_time).format('HH:mm') : 'now'})
+                                    </Text>
+                                  </View>
+                                ))}
                               </View>
                           </View>
-                      )}
-                      
-                      {/* Work Sessions Timeline */}
-                      {workSessions.length > 0 && (
-                        <WorkSessionTimeline
-                          workSessions={coloredWorkSessions}
-                          date={date}
-                          timezone={viewerTimeZone}
-                        />
                       )}
                   </Card>
               )}
@@ -543,6 +558,14 @@ const styles = StyleSheet.create({
         position: 'relative',
         width: '100%',
         height: 40,
+    },
+    workSessionBar: {
+        position: 'absolute',
+        top: 15,
+        height: 10,
+        borderRadius: 2,
+        opacity: 0.3,
+        pointerEvents: 'none',
     },
     timelineSlider: {
         width: '100%',
