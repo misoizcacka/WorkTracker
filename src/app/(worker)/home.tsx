@@ -494,13 +494,8 @@ export default function Home() {
     )
       .then(() => {
         console.log('Background location tracking started successfully');
-        // Show notification to user that tracking resumed (helpful after reinstall)
-        Toast.show({
-          type: 'info',
-          text1: t('worker.home.trackingResumed', { defaultValue: 'Location tracking active' }),
-          text2: t('worker.home.trackingResumedDesc', { defaultValue: 'Your work hours are being tracked' }),
-          visibilityTime: 3000,
-        });
+        // Don't show toast here - iOS shows system notification, and this effect runs on app reopen/language change
+        // Toast is shown only during actual check-in (see handleCheckIn)
       })
       .catch((error) => {
         console.error('Failed to start background location tracking:', error);
