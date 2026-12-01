@@ -185,15 +185,25 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     LocationFileLogger.shared.info("Service", "Location tracking resumed: \(stateStore.geofenceAssignments.count) geofences, mode: \(resumeMode.rawValue)")
   }
 
-  /// Mode to start in: the saved mode if this session already chose one (relaunch, or JS calling
-  /// start() again on app launch), otherwise PASSIVE if the worker is inside the current site.
+  /// Mode to start in: If we have insideState for the current assignment, use that. Otherwise fall
+  /// back to the saved mode from before the kill (if any). If both are unknown, default to ACTIVE
+  /// (better to burn a bit more battery than miss an exit).
   private func initialMode() -> TrackingMode {
+    // Prefer the inside/outside state over the saved mode: if iOS killed us while ACTIVE but we're
+    // actually sitting inside a geofence, the first location update will confirm it and we'll switch
+    // to PASSIVE. The reverse (saved PASSIVE but we're outside) would miss tracking movement.
+    if let assignment = currentAssignment(),
+       let isInside = stateStore.insideState(for: assignment.id) {
+      return isInside ? .passive : .active
+    }
+    
+    // No inside/outside state: use the saved mode if we have one
     if let saved = stateStore.savedTrackingMode {
       return saved
     }
-    let isInsideCurrent = currentAssignment()
-      .flatMap { stateStore.insideState(for: $0.id) } ?? true
-    return isInsideCurrent ? .passive : .active
+    
+    // Complete unknown: start in ACTIVE so we don't miss movement. The reconcile location will correct it.
+    return .active
   }
 
   func stop() {
@@ -357,7 +367,9 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
    * ACTIVE: Outside geofence - high accuracy GPS, 1-min updates
    */
   private func switchToMode(_ newMode: TrackingMode) {
-    if currentMode == newMode { return }
+    // Allow forced refresh even if already in that mode (e.g. resume from kill wants to reapply config)
+    let forcedRefresh = (currentMode == nil)
+    if currentMode == newMode && !forcedRefresh { return }
     
     let oldModeName = currentMode?.rawValue ?? "NONE"
     currentMode = newMode
@@ -776,7 +788,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     stateStore.updateInsideState(for: assignment.id, isInside: isInside)
     stateStore.lastLocationEventAt = Date()
     if assignment.id == stateStore.assignmentId {
-      startLocationUpdates(active: !isInside)
+      let newMode: TrackingMode = isInside ? .passive : .active
+      switchToMode(newMode)
     }
 
     let latitude = location.coordinate.latitude
