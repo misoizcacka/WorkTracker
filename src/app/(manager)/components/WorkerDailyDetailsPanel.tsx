@@ -16,6 +16,18 @@ import { useTranslation } from 'react-i18next';
 
 const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
+// Define distinct colors for each work session (matching useMapGeoJSON.ts)
+const sessionColors = [
+  '#10B981', // Green
+  '#3B82F6', // Blue
+  '#F59E0B', // Amber
+  '#8B5CF6', // Purple
+  '#EC4899', // Pink
+  '#14B8A6', // Teal
+  '#F97316', // Orange
+  '#6366F1', // Indigo
+];
+
 interface DailyEvent {
   event_id: string;
   event_timestamp: string;
@@ -206,31 +218,23 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
     );
   }, [events, date, projects, commonLocations]);
 
-  // Adapt for useMapGeoJSON - split assignments by work session
+  // Adapt for useMapGeoJSON - use work_sessions instead of geofence visits
   const flatAssignments: Assignment[] = useMemo(() => {
-    const result: Assignment[] = [];
-    let globalIdx = 0;
+    // Map work_sessions to Assignment format
+    // Use first location event's coordinates for lat/lng (map needs some coordinate)
+    const firstLocation = locationEvents.length > 0 ? locationEvents[0] : { lat: 0, lng: 0 };
     
-    // Create separate assignments for each visit (work session)
-    assignments.forEach((a) => {
-      a.visits?.forEach((visit: any, visitIdx: number) => {
-        result.push({
-          id: `${a.id}-visit-${visitIdx}`,
-          name: `${a.name}${a.visits && a.visits.length > 1 ? ` (Visit ${visitIdx + 1})` : ''}`,
-          address: a.address,
-          lat: a.lat,
-          lng: a.lng,
-          startTime: visit.startTime,
-          endTime: visit.endTime,
-          sortKey: globalIdx++,
-        });
-      });
-    });
-    
-    return result.sort((a, b) => 
-      moment(a.startTime).valueOf() - moment(b.startTime).valueOf()
-    );
-  }, [assignments]);
+    return workSessions.map((session, index) => ({
+      id: session.id,
+      name: `Work Session ${index + 1}`,
+      address: '',
+      lat: firstLocation.lat,
+      lng: firstLocation.lng,
+      startTime: session.start_time,
+      endTime: session.end_time || moment().toISOString(),
+      sortKey: index,
+    }));
+  }, [workSessions, locationEvents]);
 
   const { assignmentPointsGeoJSON, assignmentSegmentsGeoJSON, fullTrailGeoJSON, trackingDotsGeoJSON } = useMapGeoJSON({ 
     assignments: flatAssignments, 
@@ -779,6 +783,26 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
                           trackingDotsGeoJSON={trackingDotsGeoJSON}
                       />
                   </View>
+                  
+                  {/* Work Sessions Legend */}
+                  {workSessions.length > 0 && (
+                    <View style={styles.legendContainer}>
+                      <Text style={styles.legendTitle} fontType="medium">Work Sessions</Text>
+                      <View style={styles.legendItems}>
+                        {workSessions.map((session, index) => (
+                          <View key={session.id} style={styles.legendItem}>
+                            <View style={[styles.legendDot, { backgroundColor: sessionColors[index % sessionColors.length] }]} />
+                            <Text style={styles.legendText} fontType="regular">
+                              Session {index + 1}: {moment(session.start_time).format('HH:mm')} - {session.end_time ? moment(session.end_time).format('HH:mm') : 'now'}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                      {workSessions.length === 0 && (
+                        <Text style={styles.legendText} fontType="regular">Gray trail = no active work session (travel/break)</Text>
+                      )}
+                    </View>
+                  )}
               </View>
             ) : (
               <View style={styles.mapContainer}>
@@ -1039,6 +1063,36 @@ const styles = StyleSheet.create({
     },
     loadingMoreText: {
         fontSize: theme.fontSizes.sm,
+        color: theme.colors.bodyText,
+    },
+    legendContainer: {
+        padding: theme.spacing(2),
+        borderTopWidth: 1,
+        borderTopColor: theme.colors.borderColor,
+        backgroundColor: theme.colors.cardBackground,
+    },
+    legendTitle: {
+        fontSize: 14,
+        color: theme.colors.headingText,
+        marginBottom: theme.spacing(1),
+    },
+    legendItems: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 12,
+    },
+    legendItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    legendDot: {
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+    },
+    legendText: {
+        fontSize: 12,
         color: theme.colors.bodyText,
     },
 });
