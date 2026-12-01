@@ -71,6 +71,10 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
   const [commonLocations, setCommonLocations] = useState<any[]>([]);
   // Readings from a fake GPS app (flagged by the phone as [MOCK_LOCATION]) on the selected day.
   const [mockLocationCount, setMockLocationCount] = useState(0);
+  
+  // Infinite scroll pagination for events
+  const [displayedEventCount, setDisplayedEventCount] = useState(50);
+  const EVENTS_PER_PAGE = 50;
 
   // Use allLocationEvents for map (includes active/passive tracking)
   const locationEvents: LocationEvent[] = allLocationEvents;
@@ -202,18 +206,30 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
     );
   }, [events, date, projects, commonLocations]);
 
-  // Adapt for useMapGeoJSON
+  // Adapt for useMapGeoJSON - split assignments by work session
   const flatAssignments: Assignment[] = useMemo(() => {
-    return assignments.map((a, idx) => ({
-      id: a.id,
-      name: a.name,
-      address: a.address,
-      lat: a.lat,
-      lng: a.lng,
-      startTime: a.visits[0].startTime,
-      endTime: a.visits[a.visits.length - 1].endTime,
-      sortKey: idx
-    }));
+    const result: Assignment[] = [];
+    let globalIdx = 0;
+    
+    // Create separate assignments for each visit (work session)
+    assignments.forEach((a) => {
+      a.visits?.forEach((visit: any, visitIdx: number) => {
+        result.push({
+          id: `${a.id}-visit-${visitIdx}`,
+          name: `${a.name}${a.visits && a.visits.length > 1 ? ` (Visit ${visitIdx + 1})` : ''}`,
+          address: a.address,
+          lat: a.lat,
+          lng: a.lng,
+          startTime: visit.startTime,
+          endTime: visit.endTime,
+          sortKey: globalIdx++,
+        });
+      });
+    });
+    
+    return result.sort((a, b) => 
+      moment(a.startTime).valueOf() - moment(b.startTime).valueOf()
+    );
   }, [assignments]);
 
   const { assignmentPointsGeoJSON, assignmentSegmentsGeoJSON, fullTrailGeoJSON, trackingDotsGeoJSON } = useMapGeoJSON({ 
@@ -240,6 +256,7 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
     if (!workerId || !date || !getEmployeeById(workerId)) {
       setEvents([]);
       setDailySummary(null);
+      setDisplayedEventCount(50); // Reset pagination
       return;
     }
 
@@ -502,7 +519,31 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
 
     fetchDetails();
     fetchSummary();
+    setDisplayedEventCount(50); // Reset to first page when date/worker changes
   }, [workerId, date, calculateKilometers, getEmployeeById]);
+  
+  // Load more events when scrolling
+  const handleLoadMore = useCallback(() => {
+    if (displayedEventCount < events.length) {
+      setDisplayedEventCount(prev => Math.min(prev + EVENTS_PER_PAGE, events.length));
+    }
+  }, [displayedEventCount, events.length, EVENTS_PER_PAGE]);
+  
+  // Check if user scrolled near bottom
+  const handleScroll = useCallback((e: any) => {
+    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+    const paddingToBottom = 100;
+    const isNearBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom;
+    
+    if (isNearBottom) {
+      handleLoadMore();
+    }
+  }, [handleLoadMore]);
+  
+  // Displayed events (paginated)
+  const displayedEvents = useMemo(() => {
+    return events.slice().reverse().slice(0, displayedEventCount);
+  }, [events, displayedEventCount]);
 
   const renderEvent = (event: DailyEvent) => {
     const isEnter = event.event_type === 'enter_geofence';
@@ -699,8 +740,21 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
                     <Text style={[styles.tableHeaderText, styles.colIcon]} fontType="bold"></Text>
                     <Text style={[styles.tableHeaderText, styles.colEventDesc]} fontType="bold">Event Details</Text>
                 </View>
-                <ScrollView showsVerticalScrollIndicator={true} style={styles.timelineScroll}>
-                    {events.slice().reverse().map(event => renderEvent(event))}
+                <ScrollView 
+                  showsVerticalScrollIndicator={true} 
+                  style={styles.timelineScroll}
+                  onScroll={handleScroll}
+                  scrollEventThrottle={400}
+                >
+                    {displayedEvents.map(event => renderEvent(event))}
+                    {displayedEventCount < events.length && (
+                      <View style={styles.loadingMoreContainer}>
+                        <ActivityIndicator size="small" color={theme.colors.primary} />
+                        <Text style={styles.loadingMoreText} fontType="regular">
+                          Loading more events... ({displayedEventCount} of {events.length})
+                        </Text>
+                      </View>
+                    )}
                 </ScrollView>
             </View>
         </View>
@@ -975,7 +1029,18 @@ const styles = StyleSheet.create({
         fontSize: theme.fontSizes.md,
         color: theme.colors.borderColor,
         textAlign: 'center',
-    }
+    },
+    loadingMoreContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: theme.spacing(2),
+        gap: theme.spacing(1),
+    },
+    loadingMoreText: {
+        fontSize: theme.fontSizes.sm,
+        color: theme.colors.bodyText,
+    },
 });
 
 export default WorkerDailyDetailsPanel;
