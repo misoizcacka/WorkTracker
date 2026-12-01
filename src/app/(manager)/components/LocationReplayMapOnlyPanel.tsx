@@ -11,8 +11,21 @@ import { MapView } from '~/components/MapView';
 import { Region } from 'react-native-maps';
 import { WorkerLocation } from '~/components/map-types';
 import { EmployeesContext, EmployeesContextType } from '~/context/EmployeesContext';
+import WorkSessionTimeline from './WorkSessionTimeline';
 
 const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+// Define distinct colors for each work session (matching useMapGeoJSON.ts)
+const sessionColors = [
+  '#10B981', // Green
+  '#3B82F6', // Blue
+  '#F59E0B', // Amber
+  '#8B5CF6', // Purple
+  '#EC4899', // Pink
+  '#14B8A6', // Teal
+  '#F97316', // Orange
+  '#6366F1', // Indigo
+];
 
 interface DailyEvent {
   event_id: string;
@@ -26,6 +39,13 @@ interface DailyEvent {
 interface DailySummary { // Still need this for first_session_start_time, last_session_end_time_or_eod
   first_session_start_time: string | null;
   last_session_end_time_or_eod: string | null;
+}
+
+interface WorkSession {
+  id: string;
+  check_in_at: string;
+  check_out_at: string | null;
+  project_id: string | null;
 }
 
 interface LocationReplayMapOnlyPanelProps {
@@ -48,6 +68,7 @@ const haversineDistance = (lat1: number, lon1: number, lat2: number, lon2: numbe
 const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPanelProps) => {
   const { getEmployeeById } = React.useContext(EmployeesContext) as EmployeesContextType;
   const [events, setEvents] = useState<DailyEvent[]>([]);
+  const [workSessions, setWorkSessions] = useState<WorkSession[]>([]);
   const [dailySummary, setDailySummary] = useState<DailySummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingSummary, setLoadingSummary] = useState(false);
@@ -92,6 +113,7 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
   useEffect(() => {
     if (!workerId || !date || !getEmployeeById(workerId)) {
         setEvents([]);
+        setWorkSessions([]);
         setDailySummary(null);
         setMapWorker([]);
         setInferredLocation(null);
@@ -129,6 +151,23 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
       setLoading(false);
     };
 
+    const fetchWorkSessions = async () => {
+      const { data, error } = await supabase
+        .from('work_sessions')
+        .select('id, check_in_at, check_out_at, project_id')
+        .eq('worker_id', workerId)
+        .gte('check_in_at', moment(date).startOf('day').toISOString())
+        .lte('check_in_at', moment(date).endOf('day').toISOString())
+        .order('check_in_at', { ascending: true });
+
+      if (error) {
+        console.error('Error fetching work sessions:', error);
+        setWorkSessions([]);
+      } else {
+        setWorkSessions(data || []);
+      }
+    };
+
     const fetchSummary = async () => { // Only fetching start/end times here
         setLoadingSummary(true);
         const { data, error } = await supabase.rpc('get_worker_daily_summary', {
@@ -155,6 +194,7 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
     };
 
     fetchDetails();
+    fetchWorkSessions();
     fetchSummary();
   }, [workerId, date, calculateKilometers, getEmployeeById]);
 
@@ -348,6 +388,17 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
     );
   }
 
+  // Prepare work sessions with color coding
+  const coloredWorkSessions = useMemo(() => {
+    return workSessions.map((session, index) => ({
+      id: session.id,
+      check_in_at: session.check_in_at,
+      check_out_at: session.check_out_at,
+      sessionIndex: index,
+      color: sessionColors[index % sessionColors.length],
+    }));
+  }, [workSessions]);
+
   return (
     <View style={styles.container}>
       {(loading || loadingSummary) ? (
@@ -445,6 +496,15 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
                                 </View>
                               </View>
                           </View>
+                      )}
+                      
+                      {/* Work Sessions Timeline */}
+                      {workSessions.length > 0 && (
+                        <WorkSessionTimeline
+                          workSessions={coloredWorkSessions}
+                          date={date}
+                          timezone={viewerTimeZone}
+                        />
                       )}
                   </Card>
               )}
