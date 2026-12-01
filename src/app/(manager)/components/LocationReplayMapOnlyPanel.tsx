@@ -43,9 +43,9 @@ interface DailySummary { // Still need this for first_session_start_time, last_s
 
 interface WorkSession {
   id: string;
-  check_in_at: string;
-  check_out_at: string | null;
-  project_id: string | null;
+  start_time: string;
+  end_time: string | null;
+  assignment_id: string | null;
 }
 
 interface LocationReplayMapOnlyPanelProps {
@@ -154,16 +154,17 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
     const fetchWorkSessions = async () => {
       const { data, error } = await supabase
         .from('work_sessions')
-        .select('id, check_in_at, check_out_at, project_id')
+        .select('id, start_time, end_time, assignment_id')
         .eq('worker_id', workerId)
-        .gte('check_in_at', moment(date).startOf('day').toISOString())
-        .lte('check_in_at', moment(date).endOf('day').toISOString())
-        .order('check_in_at', { ascending: true });
+        .gte('start_time', moment(date).startOf('day').toISOString())
+        .lte('start_time', moment(date).endOf('day').toISOString())
+        .order('start_time', { ascending: true });
 
       if (error) {
         console.error('Error fetching work sessions:', error);
         setWorkSessions([]);
       } else {
+        console.log('📊 Location Replay: Fetched work sessions:', data?.length || 0, 'sessions');
         setWorkSessions(data || []);
       }
     };
@@ -376,8 +377,8 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
   const coloredWorkSessions = useMemo(() => {
     return workSessions.map((session, index) => ({
       id: session.id,
-      check_in_at: session.check_in_at,
-      check_out_at: session.check_out_at,
+      check_in_at: session.start_time,
+      check_out_at: session.end_time,
       sessionIndex: index,
       color: sessionColors[index % sessionColors.length],
     }));
