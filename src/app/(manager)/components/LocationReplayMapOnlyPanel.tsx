@@ -372,6 +372,17 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
     return 'In transit';
   }, [inferredLocation, events]);
 
+  // Prepare work sessions with color coding (must be before early returns to satisfy Rules of Hooks)
+  const coloredWorkSessions = useMemo(() => {
+    return workSessions.map((session, index) => ({
+      id: session.id,
+      check_in_at: session.check_in_at,
+      check_out_at: session.check_out_at,
+      sessionIndex: index,
+      color: sessionColors[index % sessionColors.length],
+    }));
+  }, [workSessions]);
+
   if (!workerId || !date) {
     return (
       <Card style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: theme.spacing(3) }}>
@@ -387,17 +398,6 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
       </Card>
     );
   }
-
-  // Prepare work sessions with color coding
-  const coloredWorkSessions = useMemo(() => {
-    return workSessions.map((session, index) => ({
-      id: session.id,
-      check_in_at: session.check_in_at,
-      check_out_at: session.check_out_at,
-      sessionIndex: index,
-      color: sessionColors[index % sessionColors.length],
-    }));
-  }, [workSessions]);
 
   return (
     <View style={styles.container}>
