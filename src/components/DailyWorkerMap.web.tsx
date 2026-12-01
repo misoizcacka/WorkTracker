@@ -130,13 +130,14 @@ const DailyWorkerMapWeb: React.FC<DailyWorkerMapProps & {
   const [hoveredSiteId, setHoveredSiteId] = useState<string | null>(null);
   const [legendExpanded, setLegendExpanded] = useState(false);
 
-  // Get start and end points from trail
+  // Get start and end points from trail with their session colors
   const startPoint = useMemo(() => {
     if (fullTrailGeoJSON.features.length > 0) {
       const firstFeature = fullTrailGeoJSON.features[0];
       if (firstFeature.geometry.type === 'LineString' && firstFeature.geometry.coordinates.length > 0) {
         const [lng, lat] = firstFeature.geometry.coordinates[0];
-        return { lng, lat };
+        const color = firstFeature.properties?.color || '#10B981'; // Fallback to green
+        return { lng, lat, color };
       }
     }
     return null;
@@ -148,7 +149,8 @@ const DailyWorkerMapWeb: React.FC<DailyWorkerMapProps & {
       if (lastFeature.geometry.type === 'LineString' && lastFeature.geometry.coordinates.length > 0) {
         const coords = lastFeature.geometry.coordinates;
         const [lng, lat] = coords[coords.length - 1];
-        return { lng, lat };
+        const color = lastFeature.properties?.color || '#EF4444'; // Fallback to red
+        return { lng, lat, color };
       }
     }
     return null;
@@ -275,34 +277,22 @@ const DailyWorkerMapWeb: React.FC<DailyWorkerMapProps & {
         {legendExpanded && (
           <View style={styles.legendContent}>
             <View style={styles.legendItem}>
-              <View style={styles.startMarkerLegend}>
+              <View style={[styles.startMarkerLegend, { backgroundColor: startPoint?.color || '#10B981' }]}>
                 <Ionicons name="play" size={10} color="white" />
               </View>
-              <Text style={styles.legendText}>Start Point</Text>
+              <Text style={styles.legendText}>Session Start</Text>
             </View>
             
             <View style={styles.legendItem}>
-              <View style={styles.endMarkerLegend}>
+              <View style={[styles.endMarkerLegend, { backgroundColor: endPoint?.color || '#EF4444' }]}>
                 <Ionicons name="flag" size={10} color="white" />
               </View>
-              <Text style={styles.legendText}>End Point</Text>
-            </View>
-            
-            <View style={styles.legendItem}>
-              <View style={styles.suitcaseMarkerLegend}>
-                <Ionicons name="briefcase" size={10} color="white" />
-              </View>
-              <Text style={styles.legendText}>Project Site (hover for details)</Text>
-            </View>
-            
-            <View style={styles.legendItem}>
-              <View style={[styles.trailLine, { backgroundColor: '#3B82F6' }]} />
-              <Text style={styles.legendText}>Travel Path</Text>
+              <Text style={styles.legendText}>Session End</Text>
             </View>
             
             <View style={styles.legendItem}>
               <View style={styles.trackingDot} />
-              <Text style={styles.legendText}>GPS Tracking Point</Text>
+              <Text style={styles.legendText}>Location Pings</Text>
             </View>
           </View>
         )}
@@ -390,7 +380,7 @@ const DailyWorkerMapWeb: React.FC<DailyWorkerMapProps & {
             offset={startEndOverlap ? [-10, -10] : [0, 0]}
             style={{ zIndex: 100 }}
           >
-            <View style={styles.startMarker}>
+            <View style={[styles.startMarker, { backgroundColor: startPoint.color }]}>
               <Ionicons name="play" size={16} color="white" />
               <Text style={styles.markerLabel} fontType="bold">START</Text>
             </View>
@@ -406,7 +396,7 @@ const DailyWorkerMapWeb: React.FC<DailyWorkerMapProps & {
             offset={startEndOverlap ? [10, 10] : [0, 0]}
             style={{ zIndex: 99 }}
           >
-            <View style={styles.endMarker}>
+            <View style={[styles.endMarker, { backgroundColor: endPoint.color }]}>
               <Ionicons name="flag" size={16} color="white" />
               <Text style={styles.markerLabel} fontType="bold">END</Text>
             </View>
@@ -529,7 +519,6 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   startMarker: {
-    backgroundColor: '#10B981', // Green
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
@@ -537,11 +526,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 3,
     borderColor: 'white',
-    boxShadow: '0 4px 12px rgba(16, 185, 129, 0.6)',
     gap: 4,
   },
   startMarkerLegend: {
-    backgroundColor: '#10B981',
     width: 20,
     height: 20,
     borderRadius: 10,
@@ -551,7 +538,6 @@ const styles = StyleSheet.create({
     borderColor: 'white',
   },
   endMarker: {
-    backgroundColor: '#EF4444', // Red
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
@@ -559,11 +545,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 3,
     borderColor: 'white',
-    boxShadow: '0 4px 12px rgba(239, 68, 68, 0.6)',
     gap: 4,
   },
   endMarkerLegend: {
-    backgroundColor: '#EF4444',
     width: 20,
     height: 20,
     borderRadius: 10,
