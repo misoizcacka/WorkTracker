@@ -192,12 +192,30 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
     let resolvedAddress = address.trim();
 
     if (locationMode === 'coordinates') {
-      const lat = parseFloat(coordLat);
-      const lng = parseFloat(coordLng);
-      if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-        setFormError('Enter valid coordinates. Latitude: –90 to 90, Longitude: –180 to 180.');
+      const lat = parseFloat(coordLat.trim());
+      const lng = parseFloat(coordLng.trim());
+      
+      // Validate coordinates
+      if (!coordLat.trim() || !coordLng.trim()) {
+        setFormError('Please enter both latitude and longitude.');
         return;
       }
+      
+      if (isNaN(lat) || isNaN(lng)) {
+        setFormError('Coordinates must be valid numbers.');
+        return;
+      }
+      
+      if (lat < -90 || lat > 90) {
+        setFormError('Latitude must be between -90 and 90.');
+        return;
+      }
+      
+      if (lng < -180 || lng > 180) {
+        setFormError('Longitude must be between -180 and 180.');
+        return;
+      }
+      
       resolvedLocation = { latitude: lat, longitude: lng };
       // Use coordinates as address label if no address text entered
       if (!resolvedAddress) {
@@ -245,7 +263,10 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
   };
 
   const coordsValid = locationMode === 'coordinates' &&
-    !isNaN(parseFloat(coordLat)) && !isNaN(parseFloat(coordLng));
+    coordLat.trim() !== '' && coordLng.trim() !== '' &&
+    !isNaN(parseFloat(coordLat.trim())) && !isNaN(parseFloat(coordLng.trim())) &&
+    parseFloat(coordLat.trim()) >= -90 && parseFloat(coordLat.trim()) <= 90 &&
+    parseFloat(coordLng.trim()) >= -180 && parseFloat(coordLng.trim()) <= 180;
   const isCreateButtonDisabled = isLoading || !name.trim() ||
     (locationMode === 'address' ? (!address.trim() || !selectedAddressLocation) : !coordsValid);
   // Only show form validation errors inline, not backend errors
@@ -372,8 +393,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
             {(() => {
               const previewLocation = locationMode === 'address'
                 ? selectedAddressLocation
-                : (!isNaN(parseFloat(coordLat)) && !isNaN(parseFloat(coordLng)))
-                  ? { latitude: parseFloat(coordLat), longitude: parseFloat(coordLng) }
+                : (coordsValid && coordLat.trim() && coordLng.trim())
+                  ? { latitude: parseFloat(coordLat.trim()), longitude: parseFloat(coordLng.trim()) }
                   : null;
               return previewLocation ? (
                 <View style={styles.mapPreviewContainer}>
@@ -560,7 +581,7 @@ const styles = StyleSheet.create({
   addressInput: {
     flex: 1,
     marginBottom: 0,
-    paddingLeft: theme.spacing(5),
+    paddingLeft: theme.spacing(6), // Increased from 5 to 6 to prevent icon overlap
     paddingRight: theme.spacing(5),
   },
   addressInputIcon: {
