@@ -53,6 +53,7 @@ export default function ManagerAccount() {
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState(profile?.phone_number || '');
   const [companyName, setCompanyName] = useState(userCompanyName || '');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
@@ -171,33 +172,75 @@ export default function ManagerAccount() {
   };
 
   const handleUpdatePassword = async () => {
+    if (!currentPassword) {
+      Toast.show({ 
+        type: 'error', 
+        text1: t('manager.account.errPasswordRequired'), 
+        text2: 'Please enter your current password' 
+      });
+      return;
+    }
+
     if (!newPassword) {
-      Alert.alert(t('manager.account.errPasswordRequired'), t('manager.account.errEnterNewPassword'));
+      Toast.show({ 
+        type: 'error', 
+        text1: t('manager.account.errPasswordRequired'), 
+        text2: t('manager.account.errEnterNewPassword') 
+      });
       return;
     }
 
     if (newPassword.length < 6) {
-      Alert.alert(t('manager.account.errPasswordTooShort'), t('manager.account.errPasswordLength'));
+      Toast.show({ 
+        type: 'error', 
+        text1: t('manager.account.errPasswordTooShort'), 
+        text2: t('manager.account.errPasswordLength') 
+      });
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      Alert.alert(t('manager.account.errPasswordsDoNotMatch'), t('manager.account.errPasswordMatchMsg'));
+      Toast.show({ 
+        type: 'error', 
+        text1: t('manager.account.errPasswordsDoNotMatch'), 
+        text2: t('manager.account.errPasswordMatchMsg') 
+      });
       return;
     }
 
     setIsSavingPassword(true);
     try {
+      // First verify current password by signing in
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: currentPassword,
+      });
+
+      if (signInError) {
+        Toast.show({ 
+          type: 'error', 
+          text1: 'Current Password Incorrect', 
+          text2: 'The current password you entered is wrong.' 
+        });
+        return;
+      }
+
+      // Now update to new password
       const { error } = await supabase.auth.updateUser({ password: newPassword });
 
       if (error) throw error;
 
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       Toast.show({ type: 'success', text1: t('manager.account.passwordUpdated'), text2: t('manager.account.passwordUpdatedDesc') });
     } catch (error: any) {
       console.error("Error updating password:", error);
-      Alert.alert(t('manager.account.errUpdateFailed'), error.message || t('manager.account.errFailedToUpdatePassword'));
+      Toast.show({ 
+        type: 'error', 
+        text1: t('manager.account.errUpdateFailed'), 
+        text2: error.message || t('manager.account.errFailedToUpdatePassword') 
+      });
     } finally {
       setIsSavingPassword(false);
     }
@@ -468,24 +511,35 @@ export default function ManagerAccount() {
               </View>
               <View style={styles.form}>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label} fontType="bold">{t('manager.account.newPassword')}</Text>
+                  <Text style={styles.label} fontType="bold">Current Password</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={currentPassword}
+                    onChangeText={setCurrentPassword}
+                    secureTextEntry
+                    placeholder="Enter your current password"
+                    placeholderTextColor={theme.colors.disabledText}
+                  />
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label} fontType="bold">New Password</Text>
                   <TextInput
                     style={styles.input}
                     value={newPassword}
                     onChangeText={setNewPassword}
                     secureTextEntry
-                    placeholder={t('manager.account.newPasswordPlaceholder') as string}
+                    placeholder="Enter your new password"
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label} fontType="bold">{t('manager.account.confirmPassword')}</Text>
+                  <Text style={styles.label} fontType="bold">Confirm New Password</Text>
                   <TextInput
                     style={styles.input}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry
-                    placeholder={t('manager.account.confirmPasswordPlaceholder') as string}
+                    placeholder="Confirm your new password"
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
