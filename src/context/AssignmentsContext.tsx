@@ -134,6 +134,7 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
   const [lastCompletedSortKey, setLastCompletedSortKey] = useState<string | null>(null);
   const [lastCheckoutAssignmentId, setLastCheckoutAssignmentId] = useState<string | null>(null);
   const [lastCheckoutDate, setLastCheckoutDate] = useState<string | null>(null); // YYYY-MM-DD
+  const [currentGeofenceAssignmentId, setCurrentGeofenceAssignmentId] = useState<string | null>(null); // Assignment worker is currently inside
 
   const COMMON_LOCATIONS_CACHE_KEY = 'cached_common_locations';
 
@@ -1012,6 +1013,82 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
     }
   }, [user, userCompanyId, isOffline, loadedWorkSessions, reconcileSessionGeofenceEvents]);
 
+  // Determine which assignment the worker is currently inside based on geofence events
+  useEffect(() => {
+    const checkCurrentGeofenceLocation = async () => {
+      if (!user?.id || !userCompanyId || !activeWorkSession) {
+        setCurrentGeofenceAssignmentId(null);
+        return;
+      }
+
+      const today = moment().format('YYYY-MM-DD');
+      
+      try {
+        // Fetch today's geofence events (enter/exit)
+        const { data, error } = await supabase
+          .from('location_events')
+          .select('*')
+          .eq('worker_id', user.id)
+          .eq('company_id', userCompanyId)
+          .gte('created_at', moment(today).startOf('day').toISOString())
+          .lte('created_at', moment(today).endOf('day').toISOString())
+          .in('type', ['enter_geofence', 'exit_geofence'])
+          .order('created_at', { ascending: false });
+
+        if (error || !data || data.length === 0) {
+          setCurrentGeofenceAssignmentId(null);
+          return;
+        }
+
+        // Find the most recent enter_geofence event without a matching exit
+        // Group events by assignment_id
+        const assignmentEnterExitMap = new Map<string, { lastEnter: string | null, lastExit: string | null }>();
+        
+        for (const event of data) {
+          const assignmentId = event.assignment_id;
+          if (!assignmentEnterExitMap.has(assignmentId)) {
+            assignmentEnterExitMap.set(assignmentId, { lastEnter: null, lastExit: null });
+          }
+          
+          const record = assignmentEnterExitMap.get(assignmentId)!;
+          if (event.type === 'enter_geofence' && !record.lastEnter) {
+            record.lastEnter = event.created_at;
+          } else if (event.type === 'exit_geofence' && !record.lastExit) {
+            record.lastExit = event.created_at;
+          }
+        }
+
+        // Find the assignment where last enter is more recent than last exit (worker is inside)
+        let activeAssignmentId: string | null = null;
+        let mostRecentEnterTime: string | null = null;
+
+        for (const [assignmentId, { lastEnter, lastExit }] of assignmentEnterExitMap.entries()) {
+          if (lastEnter && (!lastExit || moment(lastEnter).isAfter(moment(lastExit)))) {
+            // Worker is inside this assignment
+            if (!mostRecentEnterTime || moment(lastEnter).isAfter(moment(mostRecentEnterTime))) {
+              activeAssignmentId = assignmentId;
+              mostRecentEnterTime = lastEnter;
+            }
+          }
+        }
+
+        setCurrentGeofenceAssignmentId(activeAssignmentId);
+      } catch (err) {
+        console.error('Error checking current geofence location:', err);
+        setCurrentGeofenceAssignmentId(null);
+      }
+    };
+
+    // Check on mount and when work session changes
+    checkCurrentGeofenceLocation();
+
+    // Recheck every 10 seconds if checked in
+    const interval = activeWorkSession ? setInterval(checkCurrentGeofenceLocation, 10000) : null;
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [user?.id, userCompanyId, activeWorkSession]);
+
   const updateWorkSessionAssignment = useCallback(async (sessionId: string, newAssignmentId: string) => {
     const updatedSession = await updateWorkSessionAssignmentService(sessionId, newAssignmentId);
     if (updatedSession) {
@@ -1036,10 +1113,18 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
 
       result[workerId] = sortedAssignments.map(assignment => {
         let status: AssignmentStatus = 'pending';
-        const isActiveSession = activeWorkSession?.assignment_id === assignment.id;
+        
+        // Check if worker is currently inside this assignment's geofence (most accurate)
+        const isCurrentlyInsideGeofence = currentGeofenceAssignmentId === assignment.id;
+        
+        // Check if this assignment is part of the active work session
+        const isPartOfActiveSession = activeWorkSession?.assignment_id === assignment.id;
+        
         const isCompleted = lastCompletedSortKey && assignment.sort_key <= lastCompletedSortKey;
 
-        if (isActiveSession) {
+        // Priority: geofence location > work session assignment > completion status
+        if (isCurrentlyInsideGeofence && activeWorkSession) {
+          // Worker is physically inside this assignment right now
           status = 'active';
         } else if (isCompleted) {
           status = 'completed';
@@ -1068,7 +1153,7 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       });
     }
     return result;
-  }, [assignments, allProjects, commonLocations, activeWorkSession, lastCompletedSortKey]);
+  }, [assignments, allProjects, commonLocations, activeWorkSession, lastCompletedSortKey, currentGeofenceAssignmentId]);
 
   const value = {
     assignments,
