@@ -553,7 +553,8 @@
       "accessLinkReadyTitle": "Zugangslink bereit",
       "accessLinkReadyMessage": "Teilen Sie den Zugangslink oder Code mit {{name}}.",
       "failedToGenerateLink": "Zugangslink konnte nicht erstellt werden.",
-      "failedToEnableEmployee": "Mitarbeiter konnte nicht aktiviert werden."
+      "failedToEnableEmployee": "Mitarbeiter konnte nicht aktiviert werden.",
+      "workerFallback": "der Mitarbeiter"
     },
     "assignments": {
       "title": "Einsätze",

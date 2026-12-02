@@ -522,7 +522,8 @@
                                       "accessLinkReadyTitle":  "Lien d\u0027accÃ¨s prÃªt",
                                       "accessLinkReadyMessage":  "Partagez le lien d\u0027accÃ¨s ou le code avec {{name}}.",
                                       "failedToGenerateLink":  "Ã‰chec de la gÃ©nÃ©ration du lien d\u0027accÃ¨s.",
-                                      "failedToEnableEmployee":  "Ã‰chec de l\u0027activation de l\u0027employÃ©."
+                                      "failedToEnableEmployee":  "Ã‰chec de l\u0027activation de l\u0027employÃ©.",
+      "workerFallback": "le travailleur"
                                   },
                     "assignments":  {
                                         "title":  "Affectations",
@@ -914,3 +915,4 @@
                     "back":  "Retour Ã  l\u0027accueil"
                 }
 }
+

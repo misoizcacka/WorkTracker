@@ -522,7 +522,8 @@
                                       "accessLinkReadyTitle":  "Enlace de acceso listo",
                                       "accessLinkReadyMessage":  "Comparta el enlace de acceso o el código con {{name}}.",
                                       "failedToGenerateLink":  "Error al generar el enlace de acceso.",
-                                      "failedToEnableEmployee":  "Error al activar el empleado."
+                                      "failedToEnableEmployee":  "Error al activar el empleado.",
+      "workerFallback": "el trabajador"
                                   },
                     "assignments":  {
                                         "title":  "Asignaciones",
@@ -914,3 +915,4 @@
                     "back":  "Volver al inicio"
                 }
 }
+

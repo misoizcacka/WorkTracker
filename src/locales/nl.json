@@ -522,7 +522,8 @@
                                       "accessLinkReadyTitle":  "Toegangslink gereed",
                                       "accessLinkReadyMessage":  "Deel de toegangslink of code met {{name}}.",
                                       "failedToGenerateLink":  "Kan toegangslink niet genereren.",
-                                      "failedToEnableEmployee":  "Kan werknemer niet activeren."
+                                      "failedToEnableEmployee":  "Kan werknemer niet activeren.",
+      "workerFallback": "de medewerker"
                                   },
                     "assignments":  {
                                         "title":  "Opdrachten",
@@ -884,3 +885,4 @@
                     "back":  "Terug naar home"
                 }
 }
+

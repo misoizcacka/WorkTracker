@@ -507,7 +507,8 @@
       "accessLinkReadyTitle": "Access Link Ready",
       "accessLinkReadyMessage": "Share the access link or code with {{name}}.",
       "failedToGenerateLink": "Failed to generate access link.",
-      "failedToEnableEmployee": "Failed to enable employee."
+      "failedToEnableEmployee": "Failed to enable employee.",
+      "workerFallback": "the worker"
     },
     "assignments": {
       "title": "Assignments",

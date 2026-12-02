@@ -614,13 +614,13 @@ export default function ManagerEmployees() {
             <TouchableOpacity style={styles.modalCloseButton} onPress={() => setAccessLinkModalVisible(false)}>
               <Ionicons name="close-circle-outline" size={24} color={theme.colors.bodyText} />
             </TouchableOpacity>
-            <Text style={styles.modalTitle} fontType="bold">Access Link Ready</Text>
+            <Text style={styles.modalTitle} fontType="bold">{t('manager.employees.accessLinkTitle')}</Text>
             <Text style={styles.modalDescription} fontType="regular">
-              Share this link or invite code with {accessLinkWorkerName || 'the worker'} so they can sign in again.
+              {t('manager.employees.accessLinkDesc', { name: accessLinkWorkerName || t('manager.employees.workerFallback') })}
             </Text>
             {accessInviteCode ? (
               <View style={styles.codeCard}>
-                <Text style={styles.codeLabel} fontType="bold">Invite Code</Text>
+                <Text style={styles.codeLabel} fontType="bold">{t('manager.employees.inviteCode')}</Text>
                 <Text style={styles.codeValue} fontType="bold">{accessInviteCode}</Text>
               </View>
             ) : null}
@@ -632,13 +632,13 @@ export default function ManagerEmployees() {
             />
             <Button
               onPress={() => shareLink(accessLink)}
-              title={Platform.OS === 'web' ? 'Copy Link' : 'Share Link'}
+              title={Platform.OS === 'web' ? t('manager.employees.copyLink') : t('manager.employees.shareLink')}
               style={styles.modalPrimaryButton}
               textStyle={styles.modalPrimaryButtonText}
             />
             <Button
               onPress={() => setAccessLinkModalVisible(false)}
-              title="Done"
+              title={t('manager.employees.done')}
               type="secondary"
               style={styles.modalSecondaryButton}
               textStyle={styles.modalSecondaryButtonText}
