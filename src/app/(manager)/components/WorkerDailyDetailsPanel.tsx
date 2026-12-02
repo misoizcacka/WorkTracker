@@ -740,10 +740,6 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
                 <Text style={styles.sectionTitle} fontType="bold">Activity Timeline</Text>
             </View>
             <View style={styles.tableContainer}>
-                <View style={styles.tableHeader}>
-                    <Text style={[styles.tableHeaderText, styles.colIcon]} fontType="bold"></Text>
-                    <Text style={[styles.tableHeaderText, styles.colEventDesc]} fontType="bold">Event Details</Text>
-                </View>
                 <ScrollView 
                   showsVerticalScrollIndicator={true} 
                   style={styles.timelineScroll}
