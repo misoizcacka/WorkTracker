@@ -59,8 +59,8 @@ const WorkSessionTimeline = ({ workSessions, date, timezone }: WorkSessionTimeli
     const width = (duration / totalTimelineMs) * 100;
 
     return {
-      left: `${left}%`,
-      width: `${width}%`,
+      left: `${left}%` as any, // Web-only percentage positioning
+      width: `${width}%` as any, // Web-only percentage sizing
       backgroundColor: session.color,
     };
   };
@@ -117,7 +117,7 @@ const WorkSessionTimeline = ({ workSessions, date, timezone }: WorkSessionTimeli
           return (
             <View
               key={index}
-              style={[styles.timeMarker, { left: `${position}%` }]}
+              style={[styles.timeMarker, { left: `${position}%` as any }]}
             >
               <View style={styles.timeMarkerLine} />
               <Text style={styles.timeMarkerText}>{formatTime(marker)}</Text>
