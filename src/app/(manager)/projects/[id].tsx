@@ -116,7 +116,7 @@ export default function ProjectDetailsScreen() {
       <AnimatedScreen>
         <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
           <Text style={styles.notFoundText} fontType="bold">{t('manager.projects.projectNotFound')}</Text>
-          <TouchableOpacity onPress={() => router.back()} style={styles.goBackLink}>
+          <TouchableOpacity onPress={() => router.push('/(manager)/projects')} style={styles.goBackLink}>
             <Text style={styles.goBackLinkText}>{t('manager.projects.goBack')}</Text>
           </TouchableOpacity>
         </View>
@@ -156,7 +156,7 @@ export default function ProjectDetailsScreen() {
           )}
           <View style={[StyleSheet.absoluteFill, styles.heroScrim]} />
 
-          <TouchableOpacity onPress={() => router.back()} style={styles.heroBack}>
+          <TouchableOpacity onPress={() => router.push('/(manager)/projects')} style={styles.heroBack}>
             <Ionicons name="arrow-back" size={22} color="white" />
           </TouchableOpacity>
 

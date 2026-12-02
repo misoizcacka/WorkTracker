@@ -96,7 +96,7 @@ export default function ManageSubscriptionScreen() {
       });
 
       await refreshUser(); // Refresh user/company data
-      router.back();
+      router.push('/(manager)/dashboard');
 
     } catch (err: any) {
       console.error("Update Error:", err);
