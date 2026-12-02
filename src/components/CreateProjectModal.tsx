@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
   addressInput: {
     flex: 1,
     marginBottom: 0,
-    paddingLeft: theme.spacing(6), // Increased from 5 to 6 to prevent icon overlap
+    paddingLeft: theme.spacing(7), // Icon (20px) + left position (16px) + margin = 56px
     paddingRight: theme.spacing(5),
   },
   addressInputIcon: {
