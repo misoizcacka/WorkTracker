@@ -260,9 +260,9 @@ export default function NewManagerDashboard() {
             }
           }
 
-          const action = l.type === 'enter_geofence' ? 'entered' : 'exited';
+          const action = l.type === 'enter_geofence' ? t('manager.dashboard.entered') : t('manager.dashboard.exited');
           const employeeData = (l as any).employees;
-          const workerName = (Array.isArray(employeeData) ? employeeData[0] : employeeData)?.full_name || 'Worker';
+          const workerName = (Array.isArray(employeeData) ? employeeData[0] : employeeData)?.full_name || t('manager.dashboard.workerFallback');
 
           return {
             id: l.id,
@@ -278,7 +278,7 @@ export default function NewManagerDashboard() {
           ...visibleActiveSessions.map(s => ({
             id: `checkin-${s.id}`,
             type: 'work_session' as const,
-            event: `${(s.employees as any)?.full_name || 'Worker'} checked in`,
+            event: `${(s.employees as any)?.full_name || t('manager.dashboard.workerFallback')} ${t('manager.dashboard.checkedIn')}`,
             time: moment(s.start_time).format('hh:mm A'),
             timestamp: new Date(s.start_time),
           })),
@@ -287,7 +287,7 @@ export default function NewManagerDashboard() {
             .map(s => ({
               id: `checkout-${s.worker_id}-${s.end_time}`,
               type: 'work_session' as const,
-              event: `${workers.find(w => w.id === s.worker_id)?.full_name || 'Worker'} checked out`,
+              event: `${workers.find(w => w.id === s.worker_id)?.full_name || t('manager.dashboard.workerFallback')} ${t('manager.dashboard.checkedOut')}`,
               time: moment(s.end_time!).format('hh:mm A'),
               timestamp: new Date(s.end_time!),
             })),
@@ -520,7 +520,7 @@ export default function NewManagerDashboard() {
                     ))}
                     {notClockedIn.length > 8 && (
                       <Text style={{ fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, marginTop: 4 }}>
-                        +{notClockedIn.length - 8} more
+                        {t('manager.dashboard.moreWorkers', { count: notClockedIn.length - 8 })}
                       </Text>
                     )}
                   </View>
@@ -539,33 +539,40 @@ export default function NewManagerDashboard() {
               {activities.length === 0 ? (
                 <Text style={styles.emptyText}>{t('manager.dashboard.noActivityToday')}</Text>
               ) : (
-                activities.map(activity => (
-                  <View key={activity.id} style={styles.activityItem}>
-                    <View style={styles.activityIconContainer}>
-                      <Ionicons
-                        name={
-                          activity.event.includes('checked in') ? 'time' :
-                          activity.event.includes('checked out') ? 'time-outline' :
-                          activity.event.includes('entered') ? 'enter-outline' :
-                          activity.event.includes('exited') ? 'exit-outline' :
-                          'location-outline'
-                        }
-                        size={18}
-                        color={
-                          activity.event.includes('checked in') ? theme.colors.primary :
-                          activity.event.includes('checked out') ? theme.colors.primary :
-                          activity.event.includes('entered') ? theme.colors.success :
-                          activity.event.includes('exited') ? theme.colors.danger :
-                          theme.colors.primary
-                        }
-                      />
+                activities.map(activity => {
+                  const isCheckIn = activity.type === 'work_session' && activity.event.includes(t('manager.dashboard.checkedIn'));
+                  const isCheckOut = activity.type === 'work_session' && activity.event.includes(t('manager.dashboard.checkedOut'));
+                  const isEntered = activity.type === 'location_event' && activity.event.includes(t('manager.dashboard.entered'));
+                  const isExited = activity.type === 'location_event' && activity.event.includes(t('manager.dashboard.exited'));
+                  
+                  return (
+                    <View key={activity.id} style={styles.activityItem}>
+                      <View style={styles.activityIconContainer}>
+                        <Ionicons
+                          name={
+                            isCheckIn ? 'time' :
+                            isCheckOut ? 'time-outline' :
+                            isEntered ? 'enter-outline' :
+                            isExited ? 'exit-outline' :
+                            'location-outline'
+                          }
+                          size={18}
+                          color={
+                            isCheckIn ? theme.colors.primary :
+                            isCheckOut ? theme.colors.primary :
+                            isEntered ? theme.colors.success :
+                            isExited ? theme.colors.danger :
+                            theme.colors.primary
+                          }
+                        />
+                      </View>
+                      <View style={styles.activityContent}>
+                        <Text style={styles.activityText}>{activity.event}</Text>
+                        <Text style={styles.activityTime}>{activity.time}</Text>
+                      </View>
                     </View>
-                    <View style={styles.activityContent}>
-                      <Text style={styles.activityText}>{activity.event}</Text>
-                      <Text style={styles.activityTime}>{activity.time}</Text>
-                    </View>
-                  </View>
-                ))
+                  );
+                })
               )}
             </Card>
 

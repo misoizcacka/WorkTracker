@@ -447,6 +447,10 @@
       "missingRates": "{{count}} worker(s) missing hourly rate",
       "checkedIn": "checked in",
       "checkedOut": "checked out",
+      "entered": "entered",
+      "exited": "exited",
+      "workerFallback": "Worker",
+      "moreWorkers": "+{{count}} more",
       "noWorkers": "No workers yet."
     },
     "employees": {
