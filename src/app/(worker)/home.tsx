@@ -421,10 +421,11 @@ export default function Home() {
     const fetchAndSetLocation = async () => {
       if (!isMounted) return;
       try {
-        // Add 10 second timeout to prevent infinite hang on iOS simulator
-        const locationPromise = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+        // Use Balanced accuracy for faster location updates (UI display)
+        // High accuracy is only needed for check-in verification
+        const locationPromise = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Location timeout')), 10000)
+          setTimeout(() => reject(new Error('Location timeout')), 5000)
         );
         
         const location = await Promise.race([locationPromise, timeoutPromise]) as any;
@@ -434,8 +435,17 @@ export default function Home() {
           if (!locationReady) setLocationReady(true);
         }
       } catch (error) {
-        if (isMounted) {
-          setLocationReady(false);
+        // Try to get last known location as fallback
+        try {
+          const lastLocation = await Location.getLastKnownPositionAsync({ maxAge: 60000, requiredAccuracy: 100 });
+          if (lastLocation && isMounted) {
+            setWorkerMapLocation({ latitude: lastLocation.coords.latitude, longitude: lastLocation.coords.longitude });
+            if (!locationReady) setLocationReady(true);
+          }
+        } catch {
+          if (isMounted) {
+            setLocationReady(false);
+          }
         }
       }
     };
@@ -578,17 +588,29 @@ export default function Home() {
       let currentLocation;
       let checkInIsMock = false;
       try {
+        // Use High accuracy for check-in, but with shorter timeout and fallback
         const locPromise = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
         const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Location timeout')), 10000)
+          setTimeout(() => reject(new Error('Location timeout')), 5000)
         );
         const loc = await Promise.race([locPromise, timeoutPromise]) as any;
         currentLocation = { latitude: loc.coords.latitude, longitude: loc.coords.longitude };
         // Android flags readings from a fake GPS app. iOS doesn't expose this here (native tracking checks it).
         checkInIsMock = loc.mocked === true;
-      } catch (err) { 
-        Alert.alert(t('worker.home.locationError'), t('worker.home.locationTimeout') || 'Could not get your location. Please try again.');
-        return; 
+      } catch (err) {
+        // Fallback: try to use last known location (max 30 seconds old)
+        try {
+          const lastLoc = await Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 50 });
+          if (lastLoc) {
+            currentLocation = { latitude: lastLoc.coords.latitude, longitude: lastLoc.coords.longitude };
+            checkInIsMock = (lastLoc as any).mocked === true;
+          } else {
+            throw new Error('No location available');
+          }
+        } catch {
+          Alert.alert(t('worker.home.locationError'), t('worker.home.locationTimeout') || 'Could not get your location. Please try again.');
+          return;
+        }
       }
 
       const d = getDistance(currentLocation, { latitude: targetProjectLocation.lat, longitude: targetProjectLocation.lon });
