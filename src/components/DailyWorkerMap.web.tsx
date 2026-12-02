@@ -130,46 +130,57 @@ const DailyWorkerMapWeb: React.FC<DailyWorkerMapProps & {
   const [hoveredSiteId, setHoveredSiteId] = useState<string | null>(null);
   const [legendExpanded, setLegendExpanded] = useState(false);
 
-  // Get start and end points from trail with their session colors
-  const startPoint = useMemo(() => {
-    if (fullTrailGeoJSON.features.length > 0) {
-      const firstFeature = fullTrailGeoJSON.features[0];
-      if (firstFeature.geometry.type === 'LineString' && firstFeature.geometry.coordinates.length > 0) {
-        const [lng, lat] = firstFeature.geometry.coordinates[0];
-        const color = firstFeature.properties?.color || '#10B981'; // Fallback to green
-        return { lng, lat, color };
+  // Get start and end points for each work session
+  const sessionStartEndPoints = useMemo(() => {
+    const points: Array<{ lng: number; lat: number; color: string; type: 'start' | 'end'; sessionName: string }> = [];
+    
+    fullTrailGeoJSON.features.forEach((feature, index) => {
+      if (feature.geometry.type === 'LineString' && feature.geometry.coordinates.length > 0) {
+        const coords = feature.geometry.coordinates;
+        const color = feature.properties?.color || '#10B981';
+        const sessionName = feature.properties?.sessionName || `Session ${index + 1}`;
+        
+        // Start point of this segment
+        const [startLng, startLat] = coords[0];
+        points.push({ lng: startLng, lat: startLat, color, type: 'start', sessionName });
+        
+        // End point of this segment
+        const [endLng, endLat] = coords[coords.length - 1];
+        points.push({ lng: endLng, lat: endLat, color, type: 'end', sessionName });
       }
-    }
-    return null;
+    });
+    
+    return points;
   }, [fullTrailGeoJSON]);
 
-  const endPoint = useMemo(() => {
-    if (fullTrailGeoJSON.features.length > 0) {
-      const lastFeature = fullTrailGeoJSON.features[fullTrailGeoJSON.features.length - 1];
-      if (lastFeature.geometry.type === 'LineString' && lastFeature.geometry.coordinates.length > 0) {
-        const coords = lastFeature.geometry.coordinates;
-        const [lng, lat] = coords[coords.length - 1];
-        const color = lastFeature.properties?.color || '#EF4444'; // Fallback to red
-        return { lng, lat, color };
+  // Check if any start and end points overlap
+  const hasOverlaps = useMemo(() => {
+    const overlaps: Set<string> = new Set();
+    
+    for (let i = 0; i < sessionStartEndPoints.length; i++) {
+      for (let j = i + 1; j < sessionStartEndPoints.length; j++) {
+        const p1 = sessionStartEndPoints[i];
+        const p2 = sessionStartEndPoints[j];
+        
+        const R = 6371000; // Earth radius in meters
+        const dLat = (p2.lat - p1.lat) * Math.PI / 180;
+        const dLng = (p2.lng - p1.lng) * Math.PI / 180;
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(p1.lat * Math.PI / 180) * Math.cos(p2.lat * Math.PI / 180) *
+          Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        const distance = R * c;
+        
+        if (distance < 50) { // Less than 50 meters
+          overlaps.add(`${i}`);
+          overlaps.add(`${j}`);
+        }
       }
     }
-    return null;
-  }, [fullTrailGeoJSON]);
-
-  // Check if start and end points are very close (within ~50 meters)
-  const startEndOverlap = useMemo(() => {
-    if (!startPoint || !endPoint) return false;
-    const R = 6371000; // Earth radius in meters
-    const dLat = (endPoint.lat - startPoint.lat) * Math.PI / 180;
-    const dLng = (endPoint.lng - startPoint.lng) * Math.PI / 180;
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(startPoint.lat * Math.PI / 180) * Math.cos(endPoint.lat * Math.PI / 180) *
-      Math.sin(dLng / 2) * Math.sin(dLng / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    const distance = R * c;
-    return distance < 50; // Less than 50 meters
-  }, [startPoint, endPoint]);
+    
+    return overlaps;
+  }, [sessionStartEndPoints]);
 
   // Update viewState when region or zoom props change
   useEffect(() => {
@@ -277,14 +288,14 @@ const DailyWorkerMapWeb: React.FC<DailyWorkerMapProps & {
         {legendExpanded && (
           <View style={styles.legendContent}>
             <View style={styles.legendItem}>
-              <View style={[styles.startMarkerLegend, { backgroundColor: startPoint?.color || '#10B981' }]}>
+              <View style={[styles.startMarkerLegend, { backgroundColor: '#10B981' }]}>
                 <Ionicons name="play" size={10} color="white" />
               </View>
               <Text style={styles.legendText}>Session Start</Text>
             </View>
             
             <View style={styles.legendItem}>
-              <View style={[styles.endMarkerLegend, { backgroundColor: endPoint?.color || '#EF4444' }]}>
+              <View style={[styles.endMarkerLegend, { backgroundColor: '#EF4444' }]}>
                 <Ionicons name="flag" size={10} color="white" />
               </View>
               <Text style={styles.legendText}>Session End</Text>
@@ -371,37 +382,29 @@ const DailyWorkerMapWeb: React.FC<DailyWorkerMapProps & {
           </Marker>
         ))}
 
-        {/* Start Point Marker - High z-index */}
-        {startPoint && (
-          <Marker 
-            longitude={startPoint.lng} 
-            latitude={startPoint.lat} 
-            anchor={startEndOverlap ? "bottom-left" : "center"}
-            offset={startEndOverlap ? [-10, -10] : [0, 0]}
-            style={{ zIndex: 100 }}
-          >
-            <View style={[styles.startMarker, { backgroundColor: startPoint.color }]}>
-              <Ionicons name="play" size={16} color="white" />
-              <Text style={styles.markerLabel} fontType="bold">START</Text>
-            </View>
-          </Marker>
-        )}
-
-        {/* End Point Marker - High z-index */}
-        {endPoint && (
-          <Marker 
-            longitude={endPoint.lng} 
-            latitude={endPoint.lat} 
-            anchor={startEndOverlap ? "top-right" : "center"}
-            offset={startEndOverlap ? [10, 10] : [0, 0]}
-            style={{ zIndex: 99 }}
-          >
-            <View style={[styles.endMarker, { backgroundColor: endPoint.color }]}>
-              <Ionicons name="flag" size={16} color="white" />
-              <Text style={styles.markerLabel} fontType="bold">END</Text>
-            </View>
-          </Marker>
-        )}
+        {/* Start and End Markers for Each Work Session */}
+        {sessionStartEndPoints.map((point, index) => {
+          const isOverlapping = hasOverlaps.has(`${index}`);
+          const isStart = point.type === 'start';
+          
+          return (
+            <Marker
+              key={`session-marker-${index}`}
+              longitude={point.lng}
+              latitude={point.lat}
+              anchor={isOverlapping ? (isStart ? "bottom-left" : "top-right") : "center"}
+              offset={isOverlapping ? (isStart ? [-8, -8] : [8, 8]) : [0, 0]}
+              style={{ zIndex: 100 - index }}
+            >
+              <View style={[
+                isStart ? styles.startMarker : styles.endMarker,
+                { backgroundColor: point.color }
+              ]}>
+                <Ionicons name={isStart ? "play" : "flag"} size={12} color="white" />
+              </View>
+            </Marker>
+          );
+        })}
 
         {/* Hover Popups for project sites */}
         {hoveredSiteId && assignments && assignments.map((site, idx) => {
@@ -521,12 +524,16 @@ const styles = StyleSheet.create({
   startMarker: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 3,
+    justifyContent: 'center',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
     borderColor: 'white',
-    gap: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
   },
   startMarkerLegend: {
     width: 20,
@@ -540,12 +547,16 @@ const styles = StyleSheet.create({
   endMarker: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 3,
+    justifyContent: 'center',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
     borderColor: 'white',
-    gap: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
   },
   endMarkerLegend: {
     width: 20,
