@@ -6,6 +6,7 @@ import { Logo } from './Logo';
 import { theme } from '../theme';
 import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
+import { useSession } from '../context/AuthContext';
 
 type GuestHeaderVariant = 'landing' | 'auth' | 'content';
 
@@ -24,16 +25,25 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, userRole } = useSession()!;
 
   // Show hamburger on landing/content on narrow screens, unless noMenu is set
   const isMobile = width < MOBILE_BREAKPOINT;
   const showHamburger = !noMenu && (variant === 'landing' || variant === 'content') && isMobile;
+  
+  // If user is logged in, show dashboard button
+  const isLoggedIn = !!user;
 
   const closeMenu = () => setMenuOpen(false);
 
   const handleSignup = () => {
     closeMenu();
     router.push('/auth/signup');
+  };
+  
+  const handleDashboard = () => {
+    closeMenu();
+    router.push(userRole === 'worker' ? '/(worker)/home' : '/(manager)/dashboard');
   };
 
   return (
@@ -59,14 +69,25 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
                   <Text style={styles.navLink} fontType="medium">{t('common.pricing')}</Text>
                 </TouchableOpacity>
               </Link>
-              <Link href="/(guest)/login" asChild>
-                <TouchableOpacity style={styles.ghostBtn}>
-                  <Text style={styles.ghostBtnLabel} fontType="medium">{t('common.signIn')}</Text>
+              {isLoggedIn ? (
+                <TouchableOpacity style={styles.primaryBtn} onPress={handleDashboard}>
+                  <Ionicons name="apps-outline" size={16} color="#fff" style={{ marginRight: 6 }} />
+                  <Text style={styles.primaryBtnLabel} fontType="medium">
+                    {userRole === 'worker' ? 'Home' : 'Dashboard'}
+                  </Text>
                 </TouchableOpacity>
-              </Link>
-              <TouchableOpacity style={styles.primaryBtn} onPress={handleSignup}>
-                <Text style={styles.primaryBtnLabel} fontType="medium">{t('guestHeader.getStarted')}</Text>
-              </TouchableOpacity>
+              ) : (
+                <>
+                  <Link href="/(guest)/login" asChild>
+                    <TouchableOpacity style={styles.ghostBtn}>
+                      <Text style={styles.ghostBtnLabel} fontType="medium">{t('common.signIn')}</Text>
+                    </TouchableOpacity>
+                  </Link>
+                  <TouchableOpacity style={styles.primaryBtn} onPress={handleSignup}>
+                    <Text style={styles.primaryBtnLabel} fontType="medium">{t('guestHeader.getStarted')}</Text>
+                  </TouchableOpacity>
+                </>
+              )}
             </View>
           )}
 
@@ -147,21 +168,34 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
               </TouchableOpacity>
             </Link>
 
-            <View style={styles.menuDivider} />
+            {!isLoggedIn && (
+              <>
+                <View style={styles.menuDivider} />
 
-            <Link href="/(guest)/login" asChild>
-              <TouchableOpacity style={styles.menuItem} onPress={closeMenu}>
-                <Text style={styles.menuItemText} fontType="medium">{t('common.signIn')}</Text>
-                <Ionicons name="chevron-forward" size={18} color={theme.colors.disabledText} />
-              </TouchableOpacity>
-            </Link>
+                <Link href="/(guest)/login" asChild>
+                  <TouchableOpacity style={styles.menuItem} onPress={closeMenu}>
+                    <Text style={styles.menuItemText} fontType="medium">{t('common.signIn')}</Text>
+                    <Ionicons name="chevron-forward" size={18} color={theme.colors.disabledText} />
+                  </TouchableOpacity>
+                </Link>
+              </>
+            )}
           </View>
 
-          {/* Get Started pinned to bottom */}
+          {/* Get Started / Dashboard button pinned to bottom */}
           <View style={styles.menuFooter}>
-            <TouchableOpacity style={styles.menuPrimaryBtn} onPress={handleSignup}>
-              <Text style={styles.menuPrimaryBtnLabel} fontType="medium">{t('guestHeader.getStarted')}</Text>
-            </TouchableOpacity>
+            {isLoggedIn ? (
+              <TouchableOpacity style={styles.menuPrimaryBtn} onPress={handleDashboard}>
+                <Ionicons name="apps-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+                <Text style={styles.menuPrimaryBtnLabel} fontType="medium">
+                  {userRole === 'worker' ? 'Go to Home' : 'Go to Dashboard'}
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity style={styles.menuPrimaryBtn} onPress={handleSignup}>
+                <Text style={styles.menuPrimaryBtnLabel} fontType="medium">{t('guestHeader.getStarted')}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </SafeAreaView>
       </Modal>
@@ -214,6 +248,8 @@ const styles = StyleSheet.create({
     color: theme.colors.headingText,
   },
   primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: theme.colors.primary,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(2.5),
@@ -273,11 +309,12 @@ const styles = StyleSheet.create({
     borderTopColor: theme.colors.borderColor,
   },
   menuPrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     height: 52,
     borderRadius: theme.radius.md,
     backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   menuPrimaryBtnLabel: {
     fontSize: 16,

@@ -339,6 +339,12 @@ export default function RootLayout() {
       const onDownloadPage = segments[0] === 'download';
       const onCompanySetup = inManagerApp && segments.length > 1 && segments[1] === 'company-setup';
       
+      // Public guest pages that logged-in users can access
+      const inGuestGroup = segments[0] === '(guest)';
+      const onLoginPage = inGuestGroup && segments.includes('login');
+      const onSignupPage = inGuestGroup && (segments.includes('signup') || segments.some(s => s === 'auth' && segments.includes('signup')));
+      const onPublicGuestPage = inGuestGroup && !onLoginPage && !onSignupPage;
+      
       // Create a fingerprint of the current state to prevent unnecessary re-runs
       const stateFingerprint = `${segments.join('/')}_${userRole}_${user?.app_metadata?.subscription_status}_${isCompanyDetailsComplete}_${!!user}`;
       if (lastRouteCheckRef.current === stateFingerprint) {
@@ -368,6 +374,17 @@ export default function RootLayout() {
             params: { email: user.email ?? '' }
           });
         }
+        return;
+      }
+      
+      // 1c. Logged in users trying to access login/signup → redirect to their app
+      if (user && (onLoginPage || onSignupPage)) {
+        router.replace(userRole === 'worker' ? '/(worker)/home' : '/(manager)/dashboard');
+        return;
+      }
+      
+      // 1d. Logged in users on public guest pages → allow access (don't redirect)
+      if (user && onPublicGuestPage) {
         return;
       }
 
@@ -403,9 +420,9 @@ export default function RootLayout() {
         return;
       }
 
-      // 5. Fully set up → send to app
+      // 5. Fully set up → send to app (unless already in app or on guest pages)
       if (user && userRole) {
-        if (!inManagerApp && !inWorkerApp && !inMobileOnly) {
+        if (!inManagerApp && !inWorkerApp && !inMobileOnly && !onPublicGuestPage) {
           router.replace(userRole === 'worker' ? '/(worker)/home' : '/(manager)/dashboard');
         }
       }
