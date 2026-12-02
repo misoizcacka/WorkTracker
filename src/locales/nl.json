@@ -523,7 +523,7 @@
                                       "accessLinkReadyMessage":  "Deel de toegangslink of code met {{name}}.",
                                       "failedToGenerateLink":  "Kan toegangslink niet genereren.",
                                       "failedToEnableEmployee":  "Kan werknemer niet activeren.",
-      "workerFallback": "de medewerker"
+                                      "workerFallback":  "de medewerker"
                                   },
                     "assignments":  {
                                         "title":  "Opdrachten",
@@ -539,7 +539,26 @@
                                         "noAssignments":  "Geen opdrachten voor deze datum.",
                                         "addAssignment":  "Opdracht toevoegen",
                                         "noCurrentRate":  "Geen actueel tarief ingesteld",
-                                        "cannotAssignWithoutRate":  "Stel een uurtarief in voor toewijzing"
+                                        "cannotAssignWithoutRate":  "Stel een uurtarief in voor toewijzing",
+                                        "assignmentNotAddedTitle":  "Opdracht niet toegevoegd",
+                                        "assignmentNotAddedMessage":  "Item werd buiten een geldig gebied geplaatst.",
+                                        "assignmentExistsTitle":  "Opdracht bestaat al",
+                                        "assignmentExistsMessage":  "Dit item is al toegewezen aan deze medewerker voor deze dag.",
+                                        "assignmentAddedTitle":  "Opdracht toegevoegd",
+                                        "failedToAddTitle":  "Toevoegen mislukt",
+                                        "failedToAddMessage":  "Er is een onverwachte fout opgetreden.",
+                                        "assignmentReorderedTitle":  "Opdracht opnieuw geordend",
+                                        "failedToReorderTitle":  "Opnieuw ordenen mislukt",
+                                        "failedToReorderMessage":  "Er is een onverwachte fout opgetreden.",
+                                        "assignmentMovedTitle":  "Opdracht verplaatst",
+                                        "failedToMoveTitle":  "Verplaatsen mislukt",
+                                        "failedToMoveMessage":  "Er is een onverwachte fout opgetreden.",
+                                        "assignmentDeletedTitle":  "Opdracht verwijderd",
+                                        "failedToDeleteTitle":  "Verwijderen mislukt",
+                                        "failedToDeleteMessage":  "Er is een onverwachte fout opgetreden.",
+                                        "timeUpdatedTitle":  "Tijd bijgewerkt",
+                                        "failedToUpdateTimeTitle":  "Tijd bijwerken mislukt",
+                                        "failedToUpdateTimeMessage":  "Er is een onverwachte fout opgetreden."
                                     },
                     "corrections":  {
                                         "title":  "Correcties",
@@ -567,7 +586,13 @@
                                         "checkOut":  "Uitchecken",
                                         "searchPlaceholder":  "Medewerker zoeken...",
                                         "saveCorrection":  "Opslaan",
-                                        "cancel":  "Annuleren"
+                                        "cancel":  "Annuleren",
+                                        "errorFetchingSessions":  "Fout bij ophalen sessies",
+                                        "errorTitle":  "Fout",
+                                        "failedToCheckOut":  "Uitchecken medewerker mislukt",
+                                        "successTitle":  "Succes",
+                                        "sessionUpdated":  "Werksessie bijgewerkt.",
+                                        "errorUpdatingSession":  "Fout bij bijwerken sessie"
                                     },
                     "mapOverview":  {
                                         "title":  "Kaartoverzicht",
@@ -606,7 +631,12 @@
                                       "deleteConfirm":  "Weet u zeker dat u \"{{name}}\" wilt verwijderen?",
                                       "delete":  "Verwijderen",
                                       "projects":  "Projecten",
-                                      "commonLocations":  "Gemeenschappelijke locaties"
+                                      "commonLocations":  "Gemeenschappelijke locaties",
+                                      "errorTitle":  "Fout",
+                                      "failedToLoad":  "Locaties laden mislukt.",
+                                      "successTitle":  "Succes",
+                                      "locationDeleted":  "Locatie verwijderd.",
+                                      "failedToDelete":  "Locatie verwijderen mislukt."
                                   },
                     "reports":  {
                                     "title":  "Rapportagecentrum",
@@ -885,4 +915,3 @@
                     "back":  "Terug naar home"
                 }
 }
-
