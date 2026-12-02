@@ -472,7 +472,10 @@
       "exited": "vertrokken",
       "workerFallback": "Medewerker",
       "moreWorkers": "+{{count}} meer",
-      "noWorkers": "Nog geen medewerkers."
+      "noWorkers": "Nog geen medewerkers.",
+      "siteFallback": "Locatie",
+      "projectFallback": "Project",
+      "locationFallback": "Plaats"
     },
     "employees": {
       "title": "Team",

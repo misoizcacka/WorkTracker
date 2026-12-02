@@ -477,7 +477,10 @@
       "exited": "gick ut",
       "workerFallback": "Arbetare",
       "moreWorkers": "+{{count}} fler",
-      "noWorkers": "Inga medarbetare an."
+      "noWorkers": "Inga medarbetare an.",
+      "siteFallback": "Plats",
+      "projectFallback": "Projekt",
+      "locationFallback": "Plats"
     },
     "employees": {
       "title": "Team",

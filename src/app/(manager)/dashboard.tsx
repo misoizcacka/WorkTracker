@@ -125,7 +125,7 @@ export default function NewManagerDashboard() {
 
         const topWorkers = Object.entries(monthlyWorkersMap)
           .map(([id, mins]) => ({
-            name: workers.find(w => w.id === id)?.full_name || 'Worker',
+            name: workers.find(w => w.id === id)?.full_name || t('manager.dashboard.workerFallback'),
             hours: Math.round((mins / 60) * 10) / 10
           }))
           .sort((a, b) => b.hours - a.hours)
@@ -251,12 +251,12 @@ export default function NewManagerDashboard() {
           const assignment = (l as any).worker_assignments;
           const firstAssignment = Array.isArray(assignment) ? assignment[0] : assignment;
           
-          let siteName = 'Site';
+          let siteName = t('manager.dashboard.siteFallback');
           if (firstAssignment) {
             if (firstAssignment.ref_type === 'project') {
-              siteName = projectsMap.get(firstAssignment.ref_id) || 'Project';
+              siteName = projectsMap.get(firstAssignment.ref_id) || t('manager.dashboard.projectFallback');
             } else if (firstAssignment.ref_type === 'common_location') {
-              siteName = locationsMap.get(firstAssignment.ref_id) || 'Location';
+              siteName = locationsMap.get(firstAssignment.ref_id) || t('manager.dashboard.locationFallback');
             }
           }
 
@@ -437,7 +437,7 @@ export default function NewManagerDashboard() {
                   <View key={session.id} style={styles.workerItem}>
                     <View style={styles.workerInfo}>
                       <Text style={styles.workerName} fontType="medium">
-                        {(session.employees as any)?.full_name || 'Worker'}
+                        {(session.employees as any)?.full_name || t('manager.dashboard.workerFallback')}
                       </Text>
                       <Text style={styles.workerStatus}>
                         {(() => {

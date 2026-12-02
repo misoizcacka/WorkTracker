@@ -472,7 +472,10 @@
       "exited": "sorti",
       "workerFallback": "Travailleur",
       "moreWorkers": "+{{count}} de plus",
-      "noWorkers": "Aucun travailleur pour l'instant."
+      "noWorkers": "Aucun travailleur pour l'instant.",
+      "siteFallback": "Site",
+      "projectFallback": "Projet",
+      "locationFallback": "Emplacement"
     },
     "employees": {
       "title": "Equipe",

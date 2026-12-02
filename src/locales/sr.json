@@ -451,7 +451,10 @@
       "exited": "izašao",
       "workerFallback": "Radnik",
       "moreWorkers": "+{{count}} više",
-      "noWorkers": "Još nema radnika."
+      "noWorkers": "Još nema radnika.",
+      "siteFallback": "Lokacija",
+      "projectFallback": "Projekat",
+      "locationFallback": "Mesto"
     },
     "employees": {
       "title": "Tim",

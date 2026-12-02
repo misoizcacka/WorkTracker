@@ -472,7 +472,10 @@
       "exited": "wyszedł",
       "workerFallback": "Pracownik",
       "moreWorkers": "+{{count}} więcej",
-      "noWorkers": "Brak pracownikow."
+      "noWorkers": "Brak pracownikow.",
+      "siteFallback": "Miejsce",
+      "projectFallback": "Projekt",
+      "locationFallback": "Lokalizacja"
     },
     "employees": {
       "title": "Zespol",

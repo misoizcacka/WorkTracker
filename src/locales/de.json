@@ -492,7 +492,10 @@
       "exited": "verlassen",
       "workerFallback": "Arbeiter",
       "moreWorkers": "+{{count}} weitere",
-      "noWorkers": "Noch keine Mitarbeiter."
+      "noWorkers": "Noch keine Mitarbeiter.",
+      "siteFallback": "Standort",
+      "projectFallback": "Projekt",
+      "locationFallback": "Ort"
     },
     "employees": {
       "title": "Team",
