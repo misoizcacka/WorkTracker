@@ -141,7 +141,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     shouldTreatNextLocationAsReconcile = true
     locationManager.requestLocation()
 
-    showForegroundNotification(locationName: supabaseConfig.locationName)
+    // Notification disabled — blue location indicator shows tracking status
+    // showForegroundNotification(locationName: supabaseConfig.locationName)
     scheduleBackgroundRefresh()
 
     LocationFileLogger.shared.info("Service", "Location tracking started: \(geofenceAssignments.count) geofences registered")
@@ -325,12 +326,13 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   private func handleAppBecameActive() {
     reconcileCurrentState()
     
+    // Notification disabled — blue location indicator shows tracking status
     // Re-show notification when app comes to foreground if session is active
     // iOS dismisses local notifications when the app is opened, so we need to re-show it
-    if stateStore.isSessionActive,
-       let locationName = stateStore.supabaseConfig?.locationName {
-      showForegroundNotification(locationName: locationName)
-    }
+    // if stateStore.isSessionActive,
+    //    let locationName = stateStore.supabaseConfig?.locationName {
+    //   showForegroundNotification(locationName: locationName)
+    // }
   }
 
   // ─── Geofence registration ────────────────────────────────────────────────

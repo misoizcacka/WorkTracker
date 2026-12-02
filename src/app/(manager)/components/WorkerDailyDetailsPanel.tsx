@@ -656,7 +656,7 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
   const deletionDate = moment(date).add(90, 'days').format('MMM D, YYYY');
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <View style={styles.container}>
       {/* Fake GPS warning: the phone flagged readings from a mock location provider */}
       {mockLocationCount > 0 && (
         <View style={styles.mockBanner}>
@@ -812,7 +812,7 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
             )}
         </View>
       </View>
-    </ScrollView>
+    </View>
   );
 };
 
@@ -820,8 +820,6 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: theme.colors.cardBackground,
-    },
-    scrollContent: {
         padding: theme.spacing(3),
     },
     centerContainer: {
@@ -946,6 +944,7 @@ const styles = StyleSheet.create({
         color: theme.colors.primary,
     },
     contentLayout: {
+        flex: 1,
         flexDirection: 'row',
         gap: theme.spacing(3),
         ...Platform.select({
@@ -973,12 +972,12 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
     tableContainer: {
+        flex: 1,
         backgroundColor: theme.colors.pageBackground,
         borderRadius: theme.radius.md,
         borderWidth: 1,
         borderColor: theme.colors.borderColor,
         overflow: 'hidden',
-        minHeight: 650,
     },
     timelineScroll: {
         flex: 1,
@@ -1033,7 +1032,6 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: theme.colors.borderColor,
         overflow: 'hidden',
-        minHeight: 650,
     },
     mapViewWrapper: {
         flex: 1,
