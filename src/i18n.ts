@@ -3,6 +3,16 @@ import { initReactI18next } from 'react-i18next';
 import { Platform } from 'react-native';
 import * as Localization from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import moment from 'moment';
+
+// Import moment locales
+require('moment/locale/de');
+require('moment/locale/fr');
+require('moment/locale/es');
+require('moment/locale/nl');
+require('moment/locale/pl');
+require('moment/locale/sv');
+require('moment/locale/sr');
 
 import en from './locales/en.json';
 import de from './locales/de.json';
@@ -80,10 +90,12 @@ function persistLanguage(code: LanguageCode) {
 /**
  * Change language. Persists the choice and tells i18next to switch.
  * Components using useTranslation() / t() re-render automatically.
+ * Also updates moment.js locale for date formatting.
  */
 export function changeLanguage(code: LanguageCode) {
   persistLanguage(code);
   i18n.changeLanguage(code);
+  moment.locale(code); // Update moment.js locale to match
 }
 
 /**
@@ -96,6 +108,7 @@ export async function loadPersistedLanguage(): Promise<void> {
     const saved = await AsyncStorage.getItem(STORAGE_KEY);
     if (saved && SUPPORTED_LANGUAGES.some(l => l.code === saved)) {
       i18n.changeLanguage(saved);
+      moment.locale(saved); // Update moment.js locale
     }
   } catch (_) {}
 }
@@ -117,5 +130,8 @@ i18n.use(initReactI18next).init({
     escapeValue: false,
   },
 });
+
+// Set moment.js locale to match initial i18n language
+moment.locale(i18n.language);
 
 export default i18n;

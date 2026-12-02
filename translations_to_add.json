@@ -1,0 +1,260 @@
+{
+  "assignments": {
+    "de": {
+      "assignmentNotAddedTitle": "Zuweisung nicht hinzugefügt",
+      "assignmentNotAddedMessage": "Element wurde außerhalb eines gültigen Bereichs abgelegt.",
+      "assignmentExistsTitle": "Zuweisung existiert bereits",
+      "assignmentExistsMessage": "Dieses Element ist diesem Mitarbeiter bereits für diesen Tag zugewiesen.",
+      "assignmentAddedTitle": "Zuweisung hinzugefügt",
+      "failedToAddTitle": "Zuweisung konnte nicht hinzugefügt werden",
+      "failedToAddMessage": "Ein unerwarteter Fehler ist aufgetreten.",
+      "assignmentReorderedTitle": "Zuweisung neu angeordnet",
+      "failedToReorderTitle": "Neuanordnung fehlgeschlagen",
+      "failedToReorderMessage": "Ein unerwarteter Fehler ist aufgetreten.",
+      "assignmentMovedTitle": "Zuweisung verschoben",
+      "failedToMoveTitle": "Verschieben fehlgeschlagen",
+      "failedToMoveMessage": "Ein unerwarteter Fehler ist aufgetreten.",
+      "assignmentDeletedTitle": "Zuweisung gelöscht",
+      "failedToDeleteTitle": "Löschen fehlgeschlagen",
+      "failedToDeleteMessage": "Ein unerwarteter Fehler ist aufgetreten.",
+      "timeUpdatedTitle": "Zeit aktualisiert",
+      "failedToUpdateTimeTitle": "Zeitaktualisierung fehlgeschlagen",
+      "failedToUpdateTimeMessage": "Ein unerwarteter Fehler ist aufgetreten."
+    },
+    "fr": {
+      "assignmentNotAddedTitle": "Affectation non ajoutée",
+      "assignmentNotAddedMessage": "L'élément a été déposé en dehors de toute zone valide.",
+      "assignmentExistsTitle": "Affectation existante",
+      "assignmentExistsMessage": "Cet élément est déjà affecté à ce travailleur pour cette date.",
+      "assignmentAddedTitle": "Affectation ajoutée",
+      "failedToAddTitle": "Échec de l'ajout de l'affectation",
+      "failedToAddMessage": "Une erreur inattendue s'est produite.",
+      "assignmentReorderedTitle": "Affectation réorganisée",
+      "failedToReorderTitle": "Échec de la réorganisation",
+      "failedToReorderMessage": "Une erreur inattendue s'est produite.",
+      "assignmentMovedTitle": "Affectation déplacée",
+      "failedToMoveTitle": "Échec du déplacement",
+      "failedToMoveMessage": "Une erreur inattendue s'est produite.",
+      "assignmentDeletedTitle": "Affectation supprimée",
+      "failedToDeleteTitle": "Échec de la suppression",
+      "failedToDeleteMessage": "Une erreur inattendue s'est produite.",
+      "timeUpdatedTitle": "Heure mise à jour",
+      "failedToUpdateTimeTitle": "Échec de la mise à jour de l'heure",
+      "failedToUpdateTimeMessage": "Une erreur inattendue s'est produite."
+    },
+    "es": {
+      "assignmentNotAddedTitle": "Asignación no añadida",
+      "assignmentNotAddedMessage": "El elemento se soltó fuera de cualquier área válida.",
+      "assignmentExistsTitle": "Asignación existente",
+      "assignmentExistsMessage": "Este elemento ya está asignado a este trabajador para este día.",
+      "assignmentAddedTitle": "Asignación añadida",
+      "failedToAddTitle": "Error al añadir asignación",
+      "failedToAddMessage": "Ocurrió un error inesperado.",
+      "assignmentReorderedTitle": "Asignación reordenada",
+      "failedToReorderTitle": "Error al reordenar",
+      "failedToReorderMessage": "Ocurrió un error inesperado.",
+      "assignmentMovedTitle": "Asignación movida",
+      "failedToMoveTitle": "Error al mover",
+      "failedToMoveMessage": "Ocurrió un error inesperado.",
+      "assignmentDeletedTitle": "Asignación eliminada",
+      "failedToDeleteTitle": "Error al eliminar",
+      "failedToDeleteMessage": "Ocurrió un error inesperado.",
+      "timeUpdatedTitle": "Hora actualizada",
+      "failedToUpdateTimeTitle": "Error al actualizar hora",
+      "failedToUpdateTimeMessage": "Ocurrió un error inesperado."
+    },
+    "nl": {
+      "assignmentNotAddedTitle": "Opdracht niet toegevoegd",
+      "assignmentNotAddedMessage": "Item werd buiten een geldig gebied geplaatst.",
+      "assignmentExistsTitle": "Opdracht bestaat al",
+      "assignmentExistsMessage": "Dit item is al toegewezen aan deze medewerker voor deze dag.",
+      "assignmentAddedTitle": "Opdracht toegevoegd",
+      "failedToAddTitle": "Toevoegen mislukt",
+      "failedToAddMessage": "Er is een onverwachte fout opgetreden.",
+      "assignmentReorderedTitle": "Opdracht opnieuw geordend",
+      "failedToReorderTitle": "Opnieuw ordenen mislukt",
+      "failedToReorderMessage": "Er is een onverwachte fout opgetreden.",
+      "assignmentMovedTitle": "Opdracht verplaatst",
+      "failedToMoveTitle": "Verplaatsen mislukt",
+      "failedToMoveMessage": "Er is een onverwachte fout opgetreden.",
+      "assignmentDeletedTitle": "Opdracht verwijderd",
+      "failedToDeleteTitle": "Verwijderen mislukt",
+      "failedToDeleteMessage": "Er is een onverwachte fout opgetreden.",
+      "timeUpdatedTitle": "Tijd bijgewerkt",
+      "failedToUpdateTimeTitle": "Tijd bijwerken mislukt",
+      "failedToUpdateTimeMessage": "Er is een onverwachte fout opgetreden."
+    },
+    "pl": {
+      "assignmentNotAddedTitle": "Przydział nie dodany",
+      "assignmentNotAddedMessage": "Element został upuszczony poza prawidłowym obszarem.",
+      "assignmentExistsTitle": "Przydział już istnieje",
+      "assignmentExistsMessage": "Ten element jest już przydzielony do tego pracownika na ten dzień.",
+      "assignmentAddedTitle": "Przydział dodany",
+      "failedToAddTitle": "Nie udało się dodać przydziału",
+      "failedToAddMessage": "Wystąpił nieoczekiwany błąd.",
+      "assignmentReorderedTitle": "Przydział przestawiony",
+      "failedToReorderTitle": "Nie udało się przestawić",
+      "failedToReorderMessage": "Wystąpił nieoczekiwany błąd.",
+      "assignmentMovedTitle": "Przydział przeniesiony",
+      "failedToMoveTitle": "Nie udało się przenieść",
+      "failedToMoveMessage": "Wystąpił nieoczekiwany błąd.",
+      "assignmentDeletedTitle": "Przydział usunięty",
+      "failedToDeleteTitle": "Nie udało się usunąć",
+      "failedToDeleteMessage": "Wystąpił nieoczekiwany błąd.",
+      "timeUpdatedTitle": "Czas zaktualizowany",
+      "failedToUpdateTimeTitle": "Nie udało się zaktualizować czasu",
+      "failedToUpdateTimeMessage": "Wystąpił nieoczekiwany błąd."
+    },
+    "sv": {
+      "assignmentNotAddedTitle": "Uppdrag ej tillagt",
+      "assignmentNotAddedMessage": "Objektet släpptes utanför ett giltigt område.",
+      "assignmentExistsTitle": "Uppdrag finns redan",
+      "assignmentExistsMessage": "Detta objekt är redan tilldelat den här medarbetaren för denna dag.",
+      "assignmentAddedTitle": "Uppdrag tillagt",
+      "failedToAddTitle": "Misslyckades lägga till uppdrag",
+      "failedToAddMessage": "Ett oväntat fel inträffade.",
+      "assignmentReorderedTitle": "Uppdrag omarrangerat",
+      "failedToReorderTitle": "Misslyckades ändra ordning",
+      "failedToReorderMessage": "Ett oväntat fel inträffade.",
+      "assignmentMovedTitle": "Uppdrag flyttat",
+      "failedToMoveTitle": "Misslyckades flytta",
+      "failedToMoveMessage": "Ett oväntat fel inträffade.",
+      "assignmentDeletedTitle": "Uppdrag raderat",
+      "failedToDeleteTitle": "Misslyckades radera",
+      "failedToDeleteMessage": "Ett oväntat fel inträffade.",
+      "timeUpdatedTitle": "Tid uppdaterad",
+      "failedToUpdateTimeTitle": "Misslyckades uppdatera tid",
+      "failedToUpdateTimeMessage": "Ett oväntat fel inträffade."
+    },
+    "sr": {
+      "assignmentNotAddedTitle": "Dodeljivanje nije dodato",
+      "assignmentNotAddedMessage": "Stavka je ispuštena van važeće oblasti.",
+      "assignmentExistsTitle": "Dodeljivanje već postoji",
+      "assignmentExistsMessage": "Ova stavka je već dodeljena ovom radniku za ovaj dan.",
+      "assignmentAddedTitle": "Dodeljivanje dodato",
+      "failedToAddTitle": "Nije uspelo dodavanje dodeljivanja",
+      "failedToAddMessage": "Došlo je do neočekivane greške.",
+      "assignmentReorderedTitle": "Dodeljivanje preraspoređeno",
+      "failedToReorderTitle": "Preraspoređivanje nije uspelo",
+      "failedToReorderMessage": "Došlo je do neočekivane greške.",
+      "assignmentMovedTitle": "Dodeljivanje pomereno",
+      "failedToMoveTitle": "Pomeranje nije uspelo",
+      "failedToMoveMessage": "Došlo je do neočekivane greške.",
+      "assignmentDeletedTitle": "Dodeljivanje obrisano",
+      "failedToDeleteTitle": "Brisanje nije uspelo",
+      "failedToDeleteMessage": "Došlo je do neočekivane greške.",
+      "timeUpdatedTitle": "Vreme ažurirano",
+      "failedToUpdateTimeTitle": "Ažuriranje vremena nije uspelo",
+      "failedToUpdateTimeMessage": "Došlo je do neočekivane greške."
+    }
+  },
+  "corrections": {
+    "de": {
+      "errorFetchingSessions": "Fehler beim Abrufen der Sitzungen",
+      "errorTitle": "Fehler",
+      "failedToCheckOut": "Abmeldung des Mitarbeiters fehlgeschlagen",
+      "successTitle": "Erfolg",
+      "sessionUpdated": "Arbeitssitzung aktualisiert.",
+      "errorUpdatingSession": "Fehler beim Aktualisieren der Sitzung"
+    },
+    "fr": {
+      "errorFetchingSessions": "Erreur lors de la récupération des sessions",
+      "errorTitle": "Erreur",
+      "failedToCheckOut": "Échec de la déconnexion du travailleur",
+      "successTitle": "Succès",
+      "sessionUpdated": "Session de travail mise à jour.",
+      "errorUpdatingSession": "Erreur lors de la mise à jour de la session"
+    },
+    "es": {
+      "errorFetchingSessions": "Error al obtener sesiones",
+      "errorTitle": "Error",
+      "failedToCheckOut": "Error al cerrar sesión del trabajador",
+      "successTitle": "Éxito",
+      "sessionUpdated": "Sesión de trabajo actualizada.",
+      "errorUpdatingSession": "Error al actualizar sesión"
+    },
+    "nl": {
+      "errorFetchingSessions": "Fout bij ophalen sessies",
+      "errorTitle": "Fout",
+      "failedToCheckOut": "Uitchecken medewerker mislukt",
+      "successTitle": "Succes",
+      "sessionUpdated": "Werksessie bijgewerkt.",
+      "errorUpdatingSession": "Fout bij bijwerken sessie"
+    },
+    "pl": {
+      "errorFetchingSessions": "Błąd pobierania sesji",
+      "errorTitle": "Błąd",
+      "failedToCheckOut": "Nie udało się wymeldować pracownika",
+      "successTitle": "Sukces",
+      "sessionUpdated": "Sesja robocza zaktualizowana.",
+      "errorUpdatingSession": "Błąd aktualizacji sesji"
+    },
+    "sv": {
+      "errorFetchingSessions": "Fel vid hämtning av sessioner",
+      "errorTitle": "Fel",
+      "failedToCheckOut": "Misslyckades checka ut medarbetare",
+      "successTitle": "Framgång",
+      "sessionUpdated": "Arbetssession uppdaterad.",
+      "errorUpdatingSession": "Fel vid uppdatering av session"
+    },
+    "sr": {
+      "errorFetchingSessions": "Greška pri preuzimanju sesija",
+      "errorTitle": "Greška",
+      "failedToCheckOut": "Odjava radnika nije uspela",
+      "successTitle": "Uspeh",
+      "sessionUpdated": "Radna sesija ažurirana.",
+      "errorUpdatingSession": "Greška pri ažuriranju sesije"
+    }
+  },
+  "locations": {
+    "de": {
+      "errorTitle": "Fehler",
+      "failedToLoad": "Standorte konnten nicht geladen werden.",
+      "successTitle": "Erfolg",
+      "locationDeleted": "Standort gelöscht.",
+      "failedToDelete": "Standort konnte nicht gelöscht werden."
+    },
+    "fr": {
+      "errorTitle": "Erreur",
+      "failedToLoad": "Échec du chargement des sites.",
+      "successTitle": "Succès",
+      "locationDeleted": "Site supprimé.",
+      "failedToDelete": "Échec de la suppression du site."
+    },
+    "es": {
+      "errorTitle": "Error",
+      "failedToLoad": "Error al cargar ubicaciones.",
+      "successTitle": "Éxito",
+      "locationDeleted": "Ubicación eliminada.",
+      "failedToDelete": "Error al eliminar ubicación."
+    },
+    "nl": {
+      "errorTitle": "Fout",
+      "failedToLoad": "Locaties laden mislukt.",
+      "successTitle": "Succes",
+      "locationDeleted": "Locatie verwijderd.",
+      "failedToDelete": "Locatie verwijderen mislukt."
+    },
+    "pl": {
+      "errorTitle": "Błąd",
+      "failedToLoad": "Nie udało się załadować lokalizacji.",
+      "successTitle": "Sukces",
+      "locationDeleted": "Lokalizacja usunięta.",
+      "failedToDelete": "Nie udało się usunąć lokalizacji."
+    },
+    "sv": {
+      "errorTitle": "Fel",
+      "failedToLoad": "Misslyckades ladda platser.",
+      "successTitle": "Framgång",
+      "locationDeleted": "Plats raderad.",
+      "failedToDelete": "Misslyckades radera plats."
+    },
+    "sr": {
+      "errorTitle": "Greška",
+      "failedToLoad": "Nije uspelo učitavanje lokacija.",
+      "successTitle": "Uspeh",
+      "locationDeleted": "Lokacija obrisana.",
+      "failedToDelete": "Nije uspelo brisanje lokacije."
+    }
+  }
+}

@@ -520,7 +520,26 @@
       "projects": "Projects",
       "locations": "Locations",
       "noCurrentRate": "No current rate set",
-      "cannotAssignWithoutRate": "Set an hourly rate before assigning"
+      "cannotAssignWithoutRate": "Set an hourly rate before assigning",
+      "assignmentNotAddedTitle": "Assignment Not Added",
+      "assignmentNotAddedMessage": "Item was dropped outside any valid area.",
+      "assignmentExistsTitle": "Assignment Exists",
+      "assignmentExistsMessage": "This item is already assigned to this worker on this day.",
+      "assignmentAddedTitle": "Assignment Added",
+      "failedToAddTitle": "Failed to Add Assignment",
+      "failedToAddMessage": "An unexpected error occurred.",
+      "assignmentReorderedTitle": "Assignment Reordered",
+      "failedToReorderTitle": "Failed to Reorder Assignment",
+      "failedToReorderMessage": "An unexpected error occurred.",
+      "assignmentMovedTitle": "Assignment Moved",
+      "failedToMoveTitle": "Failed to Move Assignment",
+      "failedToMoveMessage": "An unexpected error occurred.",
+      "assignmentDeletedTitle": "Assignment Deleted",
+      "failedToDeleteTitle": "Failed to Delete Assignment",
+      "failedToDeleteMessage": "An unexpected error occurred.",
+      "timeUpdatedTitle": "Time Updated",
+      "failedToUpdateTimeTitle": "Failed to Update Time",
+      "failedToUpdateTimeMessage": "An unexpected error occurred."
     },
     "corrections": {
       "title": "Corrections",
@@ -545,7 +564,13 @@
       "saveAdjustments": "Save Adjustments",
       "remoteCheckout": "Remote Check Out",
       "remoteCheckoutConfirm": "Are you sure you want to end this worker's session right now?",
-      "checkOut": "Check Out"
+      "checkOut": "Check Out",
+      "errorFetchingSessions": "Error fetching sessions",
+      "errorTitle": "Error",
+      "failedToCheckOut": "Failed to check out worker",
+      "successTitle": "Success",
+      "sessionUpdated": "Work session updated.",
+      "errorUpdatingSession": "Error updating session"
     },
     "mapOverview": {
       "title": "Map Overview",
@@ -581,7 +606,12 @@
       "workersToday": "workers today",
       "deleteTitle": "Delete Location",
       "deleteConfirm": "Are you sure you want to delete \"{{name}}\"? This cannot be undone.",
-      "delete": "Delete"
+      "delete": "Delete",
+      "errorTitle": "Error",
+      "failedToLoad": "Failed to load locations.",
+      "successTitle": "Success",
+      "locationDeleted": "Location deleted.",
+      "failedToDelete": "Failed to delete location."
     },
     "reports": {
       "title": "Reports Hub",

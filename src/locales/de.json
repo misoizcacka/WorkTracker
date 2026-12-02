@@ -567,7 +567,28 @@
       "locations": "Standorte",
       "today": "Heute",
       "noAssignments": "Keine Einsätze für dieses Datum.",
-      "addAssignment": "Einsatz hinzufügen"
+      "addAssignment": "Einsatz hinzufügen",
+      "noCurrentRate": "Kein Stundensatz festgelegt",
+      "cannotAssignWithoutRate": "Stundensatz vor Zuweisung festlegen",
+      "assignmentNotAddedTitle": "Zuweisung nicht hinzugefügt",
+      "assignmentNotAddedMessage": "Element wurde außerhalb eines gültigen Bereichs abgelegt.",
+      "assignmentExistsTitle": "Zuweisung existiert bereits",
+      "assignmentExistsMessage": "Dieses Element ist diesem Mitarbeiter bereits für diesen Tag zugewiesen.",
+      "assignmentAddedTitle": "Zuweisung hinzugefügt",
+      "failedToAddTitle": "Zuweisung konnte nicht hinzugefügt werden",
+      "failedToAddMessage": "Ein unerwarteter Fehler ist aufgetreten.",
+      "assignmentReorderedTitle": "Zuweisung neu angeordnet",
+      "failedToReorderTitle": "Neuanordnung fehlgeschlagen",
+      "failedToReorderMessage": "Ein unerwarteter Fehler ist aufgetreten.",
+      "assignmentMovedTitle": "Zuweisung verschoben",
+      "failedToMoveTitle": "Verschieben fehlgeschlagen",
+      "failedToMoveMessage": "Ein unerwarteter Fehler ist aufgetreten.",
+      "assignmentDeletedTitle": "Zuweisung gelöscht",
+      "failedToDeleteTitle": "Löschen fehlgeschlagen",
+      "failedToDeleteMessage": "Ein unerwarteter Fehler ist aufgetreten.",
+      "timeUpdatedTitle": "Zeit aktualisiert",
+      "failedToUpdateTimeTitle": "Zeitaktualisierung fehlgeschlagen",
+      "failedToUpdateTimeMessage": "Ein unerwarteter Fehler ist aufgetreten."
     },
     "corrections": {
       "title": "Korrekturen",
@@ -595,7 +616,13 @@
       "checkOut": "Abmelden",
       "searchPlaceholder": "Mitarbeiter suchen...",
       "saveCorrection": "Speichern",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "errorFetchingSessions": "Fehler beim Abrufen der Sitzungen",
+      "errorTitle": "Fehler",
+      "failedToCheckOut": "Abmeldung des Mitarbeiters fehlgeschlagen",
+      "successTitle": "Erfolg",
+      "sessionUpdated": "Arbeitssitzung aktualisiert.",
+      "errorUpdatingSession": "Fehler beim Aktualisieren der Sitzung"
     },
     "mapOverview": {
       "title": "Kartenübersicht",
@@ -634,7 +661,12 @@
       "deleteConfirm": "Möchten Sie \"{{name}}\" wirklich löschen? Dies kann nicht rückgängig gemacht werden.",
       "delete": "Löschen",
       "projects": "Projekte",
-      "commonLocations": "Gemeinsame Standorte"
+      "commonLocations": "Gemeinsame Standorte",
+      "errorTitle": "Fehler",
+      "failedToLoad": "Standorte konnten nicht geladen werden.",
+      "successTitle": "Erfolg",
+      "locationDeleted": "Standort gelöscht.",
+      "failedToDelete": "Standort konnte nicht gelöscht werden."
     },
     "reports": {
       "title": "Berichtszentrale",

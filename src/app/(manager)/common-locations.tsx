@@ -43,7 +43,7 @@ export default function ManagerCommonLocations() {
       setLocations(data || []);
     } catch (error) {
       console.error('Error loading common locations:', error);
-      Toast.show({ type: 'error', text1: 'Error', text2: 'Failed to load locations.' });
+      Toast.show({ type: 'error', text1: t('manager.locations.errorTitle'), text2: t('manager.locations.failedToLoad') });
     } finally {
       setIsLoading(false);
     }
@@ -96,10 +96,10 @@ export default function ManagerCommonLocations() {
         { text: t('manager.locations.delete'), style: 'destructive', onPress: async () => {
           try {
             await deleteCommonLocation(id);
-            Toast.show({ type: 'success', text1: 'Success', text2: 'Location deleted.' });
+            Toast.show({ type: 'success', text1: t('manager.locations.successTitle'), text2: t('manager.locations.locationDeleted') });
             loadLocations();
           } catch {
-            Toast.show({ type: 'error', text1: 'Error', text2: 'Failed to delete location.' });
+            Toast.show({ type: 'error', text1: t('manager.locations.errorTitle'), text2: t('manager.locations.failedToDelete') });
           }
         }},
         { text: t('common.cancel'), style: 'cancel' },
@@ -373,3 +373,4 @@ const styles = StyleSheet.create({
     color: theme.colors.disabledText,
   },
 });
+

@@ -81,7 +81,7 @@ const CorrectionsPage = () => {
             .order('start_time', { ascending: true });
         
         if (error) {
-            Alert.alert('Error fetching sessions', error.message);
+            Alert.alert(t('manager.corrections.errorFetchingSessions'), error.message);
             setSessions([]);
         } else {
             setSessions(data || []);
@@ -131,7 +131,7 @@ const CorrectionsPage = () => {
             await fetchSessions();
         } catch (err: any) {
             console.error('Checkout error:', err);
-            Alert.alert("Error", err.message || 'Failed to check out worker');
+            Alert.alert(t('manager.corrections.errorTitle'), err.message || t('manager.corrections.failedToCheckOut'));
         } finally {
             setCheckOutLoading(null);
             setSessionToCheckOut(null);
@@ -155,11 +155,11 @@ const CorrectionsPage = () => {
 
             if (error) throw error;
             
-            Alert.alert('Success', 'Work session updated.');
+            Alert.alert(t('manager.corrections.successTitle'), t('manager.corrections.sessionUpdated'));
             setModalVisible(false);
             fetchSessions();
         } catch (error: any) {
-            Alert.alert('Error updating session', error.message);
+            Alert.alert(t('manager.corrections.errorUpdatingSession'), error.message);
         } finally {
             setIsSaving(false);
         }
@@ -856,3 +856,4 @@ const styles = StyleSheet.create({
 });
 
 export default CorrectionsPage;
+

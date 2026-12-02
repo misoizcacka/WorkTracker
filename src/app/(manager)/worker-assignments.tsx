@@ -223,7 +223,11 @@ export default function ProjectAssignmentScreen() {
     if (!destination) {
       // Show toast only if dragging from sidebar and dropped outside
       if (source.droppableId === 'project-list' || source.droppableId === 'location-list') {
-        Toast.show({ type: 'info', text1: 'Assignment Not Added', text2: 'Item was dropped outside any valid area.' });
+        Toast.show({ 
+          type: 'info', 
+          text1: t('manager.assignments.assignmentNotAddedTitle'), 
+          text2: t('manager.assignments.assignmentNotAddedMessage')
+        });
       }
       return;
     }
@@ -264,7 +268,11 @@ export default function ProjectAssignmentScreen() {
       const currentWorkerAssignments = getWorkerAssignments(workerId);
       
       if (currentWorkerAssignments.some((assign: ProcessedAssignmentStep) => assign.ref_id === draggedItemRefId)) { 
-        Toast.show({ type: 'info', text1: 'Assignment Exists', text2: 'This item is already assigned to this worker on this day.' });
+        Toast.show({ 
+          type: 'info', 
+          text1: t('manager.assignments.assignmentExistsTitle'), 
+          text2: t('manager.assignments.assignmentExistsMessage')
+        });
         return;
       }
 
@@ -279,9 +287,13 @@ export default function ProjectAssignmentScreen() {
           ref_type: draggedItemType as 'project' | 'common_location',
           start_time: null,
         });
-        Toast.show({ type: 'success', text1: 'Assignment Added' });
+        Toast.show({ type: 'success', text1: t('manager.assignments.assignmentAddedTitle') });
       } catch (err: any) {
-        Toast.show({ type: 'error', text1: 'Failed to Add Assignment', text2: err.message || 'An unexpected error occurred.' });
+        Toast.show({ 
+          type: 'error', 
+          text1: t('manager.assignments.failedToAddTitle'), 
+          text2: err.message || t('manager.assignments.failedToAddMessage')
+        });
         console.error("Error adding assignment:", err);
       }
       return;
@@ -306,9 +318,9 @@ export default function ProjectAssignmentScreen() {
 
       try {
         await updateAssignmentSortKey(movedAssignment.id, newSortKey);
-        Toast.show({ type: 'success', text1: 'Assignment Reordered' });
+        Toast.show({ type: 'success', text1: t('manager.assignments.assignmentReorderedTitle') });
       } catch (err: any) {
-        Toast.show({ type: 'error', text1: 'Failed to Reorder Assignment', text2: err.message || 'An unexpected error occurred.' });
+        Toast.show({ type: 'error', text1: t('manager.assignments.failedToReorderTitle'), text2: err.message || t('manager.assignments.failedToReorderMessage') });
         console.error("Error reordering assignment:", err);
       }
       return;
@@ -326,7 +338,7 @@ export default function ProjectAssignmentScreen() {
       if (!movedAssignment) return;
 
       if (destWorkerAssignments.some((assign: ProcessedAssignmentStep) => assign.ref_id === movedAssignment.ref_id)) {
-        Toast.show({ type: 'info', text1: 'Assignment Exists', text2: 'This item is already assigned to this worker on this day.' });
+        Toast.show({ type: 'info', text1: t('manager.assignments.assignmentExistsTitle'), text2: t('manager.assignments.assignmentExistsMessage') });
         return;
       }
 
@@ -334,9 +346,9 @@ export default function ProjectAssignmentScreen() {
 
       try {
         await moveAssignmentBetweenWorkers(movedAssignment.id, destWorkerId, newSortKey);
-        Toast.show({ type: 'success', text1: 'Assignment Moved' });
+        Toast.show({ type: 'success', text1: t('manager.assignments.assignmentMovedTitle') });
       } catch (err: any) {
-        Toast.show({ type: 'error', text1: 'Failed to Move Assignment', text2: err.message || 'An unexpected error occurred.' });
+        Toast.show({ type: 'error', text1: t('manager.assignments.failedToMoveTitle'), text2: err.message || t('manager.assignments.failedToMoveMessage') });
         console.error("Error moving assignment:", err);
       }
       return;
@@ -346,9 +358,9 @@ export default function ProjectAssignmentScreen() {
   const handleDeleteAssignment = useCallback(async (workerId: string, stepId: string) => {
     try {
       await deleteAssignmentStep(stepId);
-      Toast.show({ type: 'success', text1: 'Assignment Deleted' });
+      Toast.show({ type: 'success', text1: t('manager.assignments.assignmentDeletedTitle') });
     } catch (err: any) {
-      Toast.show({ type: 'error', text1: 'Failed to Delete Assignment', text2: err.message || 'An unexpected error occurred.' });
+      Toast.show({ type: 'error', text1: t('manager.assignments.failedToDeleteTitle'), text2: err.message || t('manager.assignments.failedToDeleteMessage') });
       console.error("Error deleting assignment:", err);
     }
   }, [deleteAssignmentStep]);
@@ -363,9 +375,9 @@ export default function ProjectAssignmentScreen() {
       const { stepId } = editingStep;
       try {
         await updateAssignmentStartTime(stepId, newStartTime);
-        Toast.show({ type: 'success', text1: 'Time Updated' });
+        Toast.show({ type: 'success', text1: t('manager.assignments.timeUpdatedTitle') });
       } catch (err: any) {
-        Toast.show({ type: 'error', text1: 'Failed to Update Time', text2: err.message || 'An unexpected error occurred.' });
+        Toast.show({ type: 'error', text1: t('manager.assignments.failedToUpdateTimeTitle'), text2: err.message || t('manager.assignments.failedToUpdateTimeMessage') });
         console.error("Error updating assignment time:", err);
       } finally {
         setIsSetTimeModalVisible(false);
@@ -789,3 +801,4 @@ const styles = StyleSheet.create({
     left: '5%',
   },
 });
+
