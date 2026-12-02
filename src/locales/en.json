@@ -721,6 +721,8 @@
       "password": "Password",
       "passwordLabel": "Password",
       "passwordSubtitle": "Choose a new password for this account",
+      "currentPassword": "Current Password",
+      "currentPasswordPlaceholder": "Enter your current password",
       "newPassword": "New Password",
       "newPasswordPlaceholder": "Enter new password",
       "confirmPassword": "Confirm Password",

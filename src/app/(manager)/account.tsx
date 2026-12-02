@@ -511,35 +511,35 @@ export default function ManagerAccount() {
               </View>
               <View style={styles.form}>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label} fontType="bold">Current Password</Text>
+                  <Text style={styles.label} fontType="bold">{t('manager.account.currentPassword')}</Text>
                   <TextInput
                     style={styles.input}
                     value={currentPassword}
                     onChangeText={setCurrentPassword}
                     secureTextEntry
-                    placeholder="Enter your current password"
+                    placeholder={t('manager.account.currentPasswordPlaceholder') as string}
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label} fontType="bold">New Password</Text>
+                  <Text style={styles.label} fontType="bold">{t('manager.account.newPassword')}</Text>
                   <TextInput
                     style={styles.input}
                     value={newPassword}
                     onChangeText={setNewPassword}
                     secureTextEntry
-                    placeholder="Enter your new password"
+                    placeholder={t('manager.account.newPasswordPlaceholder') as string}
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label} fontType="bold">Confirm New Password</Text>
+                  <Text style={styles.label} fontType="bold">{t('manager.account.confirmPassword')}</Text>
                   <TextInput
                     style={styles.input}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry
-                    placeholder="Confirm your new password"
+                    placeholder={t('manager.account.confirmPasswordPlaceholder') as string}
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
