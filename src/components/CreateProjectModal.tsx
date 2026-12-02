@@ -580,8 +580,9 @@ const styles = StyleSheet.create({
   addressInput: {
     flex: 1,
     marginBottom: 0,
+    paddingHorizontal: 0, // Reset default horizontal padding
     paddingLeft: theme.spacing(7), // Icon (20px) + left position (16px) + margin = 56px
-    paddingRight: theme.spacing(5),
+    paddingRight: theme.spacing(5), // Space for checkmark icon
   },
   addressInputIcon: {
     position: 'absolute',
