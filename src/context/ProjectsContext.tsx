@@ -119,7 +119,11 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
           .from('project-images')
           .upload(filePath, decode(base64), { contentType: 'image/jpeg' });
 
-        if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
+        if (uploadError) {
+          // Hide technical RLS errors from users
+          console.error('Image upload error:', uploadError);
+          throw new Error('Failed to upload image. Please try again.');
+        }
 
         const { data: urlData } = supabase.storage.from('project-images').getPublicUrl(data.path);
         return urlData.publicUrl;

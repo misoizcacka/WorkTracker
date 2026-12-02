@@ -13,6 +13,7 @@ import { debounce, fetchGeoapifySuggestions, GeoapifyFeature } from '~/utils/geo
 import * as ImagePicker from 'expo-image-picker';
 import { MediaType } from 'expo-image-picker';
 import { MapPreview } from './MapPreview';
+import Toast from 'react-native-toast-message';
 import { Text } from './Themed';
 
 interface CreateProjectModalProps {
@@ -230,8 +231,16 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
       photos: selectedImages.map(img => img.uri),
       check_in_radius: checkInRadius,
     }));
+    
     if (savedProject) {
       onClose();
+    } else if (contextError) {
+      // Show generic toast for backend errors (hide technical details like RLS violations)
+      Toast.show({
+        type: 'error',
+        text1: isEditMode ? 'Failed to update project' : 'Failed to create project',
+        text2: 'Please try again later',
+      });
     }
   };
 
@@ -239,7 +248,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
     !isNaN(parseFloat(coordLat)) && !isNaN(parseFloat(coordLng));
   const isCreateButtonDisabled = isLoading || !name.trim() ||
     (locationMode === 'address' ? (!address.trim() || !selectedAddressLocation) : !coordsValid);
-  const displayError = formError || contextError;
+  // Only show form validation errors inline, not backend errors
+  const displayError = formError;
 
   return (
     <Modal
