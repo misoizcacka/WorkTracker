@@ -468,6 +468,10 @@
       "missingRates": "{{count}} trabajador(es) sin tarifa por hora",
       "checkedIn": "se registro a la entrada",
       "checkedOut": "se registro a la salida",
+      "entered": "entró",
+      "exited": "salió",
+      "workerFallback": "Trabajador",
+      "moreWorkers": "+{{count}} más",
       "noWorkers": "Aun no hay trabajadores."
     },
     "employees": {
@@ -502,7 +506,20 @@
       "inviteCode": "Codigo de invitacion",
       "copyLink": "Copiar enlace",
       "shareLink": "Compartir enlace",
-      "done": "Hecho"
+      "done": "Hecho",
+      "linkCopiedTitle": "Enlace copiado",
+      "linkCopiedMessage": "Enlace de invitación copiado al portapapeles.",
+      "inviteCancelledTitle": "Invitación cancelada",
+      "inviteCancelledMessage": "La invitación para {{name}} ha sido cancelada.",
+      "errorTitle": "Error",
+      "failedToCancelInvite": "Error al cancelar la invitación.",
+      "failedToShareLink": "Error al compartir el enlace de invitación.",
+      "notAvailableTitle": "No disponible",
+      "cannotInviteSelf": "No puede generar un enlace de invitación para usted mismo.",
+      "accessLinkReadyTitle": "Enlace de acceso listo",
+      "accessLinkReadyMessage": "Comparta el enlace de acceso o el código con {{name}}.",
+      "failedToGenerateLink": "Error al generar el enlace de acceso.",
+      "failedToEnableEmployee": "Error al activar el empleado."
     },
     "assignments": {
       "title": "Asignaciones",

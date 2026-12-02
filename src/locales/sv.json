@@ -450,7 +450,11 @@
       "noWorkers": "Inga medarbetare an.",
       "missingRates": "{{count}} medarbetare saknar timtaxa",
       "checkedIn": "checkade in",
-      "checkedOut": "checkade ut"
+      "checkedOut": "checkade ut",
+      "entered": "kom in",
+      "exited": "gick ut",
+      "workerFallback": "Arbetare",
+      "moreWorkers": "+{{count}} fler"
     },
     "employees": {
       "title": "Team",
@@ -484,7 +488,20 @@
       "inviteCode": "Inbjudningskod",
       "copyLink": "Kopiera lank",
       "shareLink": "Dela lank",
-      "done": "Klar"
+      "done": "Klar",
+      "linkCopiedTitle": "Länk kopierad",
+      "linkCopiedMessage": "Inbjudningslänk kopierad till urklipp.",
+      "inviteCancelledTitle": "Inbjudan avbruten",
+      "inviteCancelledMessage": "Inbjudan för {{name}} har avbrutits.",
+      "errorTitle": "Fel",
+      "failedToCancelInvite": "Misslyckades med att avbryta inbjudan.",
+      "failedToShareLink": "Misslyckades med att dela inbjudningslänk.",
+      "notAvailableTitle": "Inte tillgänglig",
+      "cannotInviteSelf": "Du kan inte skapa en inbjudningslänk för dig själv.",
+      "accessLinkReadyTitle": "Åtkomstlänk klar",
+      "accessLinkReadyMessage": "Dela åtkomstlänken eller koden med {{name}}.",
+      "failedToGenerateLink": "Misslyckades med att generera åtkomstlänk.",
+      "failedToEnableEmployee": "Misslyckades med att aktivera medarbetare."
     },
     "assignments": {
       "title": "Uppdrag",

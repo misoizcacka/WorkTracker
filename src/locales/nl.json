@@ -445,7 +445,11 @@
       "noWorkers": "Nog geen medewerkers.",
       "missingRates": "{{count}} medewerker(s) zonder uurtarief",
       "checkedIn": "ingecheckt",
-      "checkedOut": "uitgecheckt"
+      "checkedOut": "uitgecheckt",
+      "entered": "binnengekomen",
+      "exited": "vertrokken",
+      "workerFallback": "Medewerker",
+      "moreWorkers": "+{{count}} meer"
     },
     "employees": {
       "title": "Team",
@@ -479,7 +483,20 @@
       "inviteCode": "Uitnodigingscode",
       "copyLink": "Link kopieren",
       "shareLink": "Link delen",
-      "done": "Klaar"
+      "done": "Klaar",
+      "linkCopiedTitle": "Link gekopieerd",
+      "linkCopiedMessage": "Uitnodigingslink gekopieerd naar klembord.",
+      "inviteCancelledTitle": "Uitnodiging geannuleerd",
+      "inviteCancelledMessage": "Uitnodiging voor {{name}} is geannuleerd.",
+      "errorTitle": "Fout",
+      "failedToCancelInvite": "Kan uitnodiging niet annuleren.",
+      "failedToShareLink": "Kan uitnodigingslink niet delen.",
+      "notAvailableTitle": "Niet beschikbaar",
+      "cannotInviteSelf": "U kunt geen uitnodigingslink voor uzelf genereren.",
+      "accessLinkReadyTitle": "Toegangslink gereed",
+      "accessLinkReadyMessage": "Deel de toegangslink of code met {{name}}.",
+      "failedToGenerateLink": "Kan toegangslink niet genereren.",
+      "failedToEnableEmployee": "Kan werknemer niet activeren."
     },
     "assignments": {
       "title": "Opdrachten",

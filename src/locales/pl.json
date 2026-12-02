@@ -445,7 +445,11 @@
       "noWorkers": "Brak pracownikow.",
       "missingRates": "{{count}} pracownik(ow) bez stawki godzinowej",
       "checkedIn": "zamelowal sie",
-      "checkedOut": "wymeldowal sie"
+      "checkedOut": "wymeldowal sie",
+      "entered": "wszedł",
+      "exited": "wyszedł",
+      "workerFallback": "Pracownik",
+      "moreWorkers": "+{{count}} więcej"
     },
     "employees": {
       "title": "Zespol",
@@ -479,7 +483,20 @@
       "inviteCode": "Kod zaproszenia",
       "copyLink": "Kopiuj link",
       "shareLink": "Udostepnij link",
-      "done": "Gotowe"
+      "done": "Gotowe",
+      "linkCopiedTitle": "Link skopiowany",
+      "linkCopiedMessage": "Link zaproszenia skopiowano do schowka.",
+      "inviteCancelledTitle": "Zaproszenie anulowane",
+      "inviteCancelledMessage": "Zaproszenie dla {{name}} zostało anulowane.",
+      "errorTitle": "Błąd",
+      "failedToCancelInvite": "Nie udało się anulować zaproszenia.",
+      "failedToShareLink": "Nie udało się udostępnić linku zaproszenia.",
+      "notAvailableTitle": "Niedostępne",
+      "cannotInviteSelf": "Nie możesz wygenerować linku zaproszenia dla siebie.",
+      "accessLinkReadyTitle": "Link dostępu gotowy",
+      "accessLinkReadyMessage": "Udostępnij link dostępu lub kod z {{name}}.",
+      "failedToGenerateLink": "Nie udało się wygenerować linku dostępu.",
+      "failedToEnableEmployee": "Nie udało się aktywować pracownika."
     },
     "assignments": {
       "title": "Przydzialy",

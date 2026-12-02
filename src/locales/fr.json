@@ -468,6 +468,10 @@
       "missingRates": "{{count}} travailleur(s) sans taux horaire",
       "checkedIn": "pointe à l'entree",
       "checkedOut": "pointe à la sortie",
+      "entered": "entré",
+      "exited": "sorti",
+      "workerFallback": "Travailleur",
+      "moreWorkers": "+{{count}} de plus",
       "noWorkers": "Aucun travailleur pour l'instant."
     },
     "employees": {
@@ -502,7 +506,20 @@
       "inviteCode": "Code d'invitation",
       "copyLink": "Copier le lien",
       "shareLink": "Partager le lien",
-      "done": "Termine"
+      "done": "Termine",
+      "linkCopiedTitle": "Lien copié",
+      "linkCopiedMessage": "Lien d'invitation copié dans le presse-papiers.",
+      "inviteCancelledTitle": "Invitation annulée",
+      "inviteCancelledMessage": "L'invitation pour {{name}} a été annulée.",
+      "errorTitle": "Erreur",
+      "failedToCancelInvite": "Échec de l'annulation de l'invitation.",
+      "failedToShareLink": "Échec du partage du lien d'invitation.",
+      "notAvailableTitle": "Non disponible",
+      "cannotInviteSelf": "Vous ne pouvez pas générer un lien d'invitation pour vous-même.",
+      "accessLinkReadyTitle": "Lien d'accès prêt",
+      "accessLinkReadyMessage": "Partagez le lien d'accès ou le code avec {{name}}.",
+      "failedToGenerateLink": "Échec de la génération du lien d'accès.",
+      "failedToEnableEmployee": "Échec de l'activation de l'employé."
     },
     "assignments": {
       "title": "Affectations",
@@ -696,7 +713,7 @@
       "newPassword": "Nouveau mot de passe",
       "newPasswordPlaceholder": "Entrez le nouveau mot de passe",
       "confirmPassword": "Confirmer le mot de passe",
-      "confirmPasswordPlaceholder": "Saisir � nouveau le mot de passe",
+      "confirmPasswordPlaceholder": "Saisir � nouveau le mot de passe",
       "updatePassword": "Mettre à jour le mot de passe",
       "preferences": "Preferences",
       "language": "Langue",

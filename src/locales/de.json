@@ -488,6 +488,10 @@
       "missingRates": "{{count}} Mitarbeiter ohne Stundensatz",
       "checkedIn": "eingecheckt",
       "checkedOut": "ausgecheckt",
+      "entered": "betreten",
+      "exited": "verlassen",
+      "workerFallback": "Arbeiter",
+      "moreWorkers": "+{{count}} weitere",
       "noWorkers": "Noch keine Mitarbeiter."
     },
     "employees": {
@@ -533,7 +537,20 @@
       "scheduledDowngradeOnDate": "am {{date}}",
       "scheduledDowngradeAtRenewal": "zur nächsten Verlängerung",
       "shareLink": "Link teilen",
-      "done": "Fertig"
+      "done": "Fertig",
+      "linkCopiedTitle": "Link kopiert",
+      "linkCopiedMessage": "Einladungslink in die Zwischenablage kopiert.",
+      "inviteCancelledTitle": "Einladung storniert",
+      "inviteCancelledMessage": "Einladung für {{name}} wurde storniert.",
+      "errorTitle": "Fehler",
+      "failedToCancelInvite": "Einladung konnte nicht storniert werden.",
+      "failedToShareLink": "Einladungslink konnte nicht geteilt werden.",
+      "notAvailableTitle": "Nicht verfügbar",
+      "cannotInviteSelf": "Sie können keinen Einladungslink für sich selbst erstellen.",
+      "accessLinkReadyTitle": "Zugangslink bereit",
+      "accessLinkReadyMessage": "Teilen Sie den Zugangslink oder Code mit {{name}}.",
+      "failedToGenerateLink": "Zugangslink konnte nicht erstellt werden.",
+      "failedToEnableEmployee": "Mitarbeiter konnte nicht aktiviert werden."
     },
     "assignments": {
       "title": "Einsätze",
