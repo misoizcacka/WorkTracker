@@ -14,8 +14,8 @@ import moment from 'moment';
 import Toast from 'react-native-toast-message';
 import { useTranslation } from 'react-i18next';
 
-const BASE_MONTHLY_FEE = 20;
-const PRICE_PER_WORKER = 7;
+const BASE_MONTHLY_FEE = 10;
+const PRICE_PER_WORKER = 6;
 
 export default function ManageSubscriptionScreen() {
   const router = useRouter();

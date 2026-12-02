@@ -12,8 +12,8 @@ import { GuestHeader } from '~/components/GuestHeader';
 import { GuestFooter } from '~/components/GuestFooter';
 import { Ionicons } from '@expo/vector-icons';
 
-const BASE_MONTHLY_FEE = 20;
-const PRICE_PER_WORKER = 7;
+const BASE_MONTHLY_FEE = 10;
+const PRICE_PER_WORKER = 6;
 
 const FAQItem: React.FC<{ question: string; answer: string }> = ({ question, answer }) => {
   const [isExpanded, setIsExpanded] = useState(false);
