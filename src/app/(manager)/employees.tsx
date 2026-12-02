@@ -442,7 +442,7 @@ export default function ManagerEmployees() {
                 {t('manager.employees.scheduledDowngradeMessage', {
                   when: employeesContext.scheduledSeatEffectiveAt
                     ? t('manager.employees.scheduledDowngradeOnDate', {
-                        date: new Date(employeesContext.scheduledSeatEffectiveAt).toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' }),
+                        date: new Date(employeesContext.scheduledSeatEffectiveAt).toLocaleDateString('sr-Latn', { year: 'numeric', month: 'short', day: 'numeric' }),
                       })
                     : t('manager.employees.scheduledDowngradeAtRenewal'),
                   limit: employeesContext.scheduledSeatLimit,

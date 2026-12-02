@@ -491,7 +491,7 @@
       "upgradeSeats": "Nadogradi mesta",
       "seatLimitInviteToast": "Svih {{limit}} mesta je u upotrebi. Nadogradite u Nalogu.",
       "seatLimitEnableToast": "Ne može se omogućiti radnik: sva mesta su u upotrebi.",
-      "scheduledDowngradeTitle": "Zakazano smanjenje: {{current}} â†’ {{scheduled}} mesta",
+      "scheduledDowngradeTitle": "Zakazano smanjenje: {{current}} → {{scheduled}} mesta",
       "scheduledDowngradeMessage": "Vaš plan će biti smanjen {{when}}. Ne možete aktivirati ili pozvati više od {{limit}} radnika dok ne otkažete smanjenje.",
       "scheduledDowngradeOnDate": "{{date}}",
       "scheduledDowngradeAtRenewal": "pri sledećem obnavljanju",
