@@ -256,6 +256,15 @@
     "verificationError": "Ett oväntat fel inträffade vid verifieringen.",
     "genericVerificationError": "Betalningsverifieringen misslyckades på grund av ett internt fel. Försök igen eller kontakta support."
   },
+  "guestHeader": {
+    "getStarted": "Kom igång",
+    "alreadyHaveAccount": "Har du redan ett konto?",
+    "noAccountYet": "Inget konto än?",
+    "dashboard": "Instrumentpanel",
+    "home": "Hem",
+    "goToDashboard": "Gå till instrumentpanelen",
+    "goToHome": "Gå till hem"
+  },
   "worker": {
     "home": {
       "checkIn": "Checka in",

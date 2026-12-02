@@ -8,7 +8,7 @@ import { Text } from './Themed';
 import { theme } from '../theme';
 import { SUPPORTED_LANGUAGES, changeLanguage, type LanguageCode } from '../i18n';
 
-const FLAG_CODES: Record<LanguageCode, string> = { en: 'GB', de: 'DE', fr: 'FR', es: 'ES', nl: 'NL', pl: 'PL', sv: 'SE' };
+const FLAG_CODES: Record<LanguageCode, string> = { en: 'GB', de: 'DE', fr: 'FR', es: 'ES', nl: 'NL', pl: 'PL', sr: 'RS', sv: 'SE' };
 
 interface LanguagePickerProps {
   variant?: 'default' | 'row';

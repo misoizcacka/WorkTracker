@@ -235,7 +235,11 @@
   "guestHeader": {
     "getStarted": "Rozpocznij",
     "alreadyHaveAccount": "Masz już konto?",
-    "noAccountYet": "Nie masz jeszcze konta?"
+    "noAccountYet": "Nie masz jeszcze konta?",
+    "dashboard": "Panel",
+    "home": "Start",
+    "goToDashboard": "Przejdź do panelu",
+    "goToHome": "Przejdź do startu"
   },
   "guestFooter": {
     "tagline": "Zarządzanie pracownikami dla zespołów terenowych.",

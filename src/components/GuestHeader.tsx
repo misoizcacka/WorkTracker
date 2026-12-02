@@ -73,7 +73,7 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
                 <TouchableOpacity style={styles.primaryBtn} onPress={handleDashboard}>
                   <Ionicons name="apps-outline" size={16} color="#fff" style={{ marginRight: 6 }} />
                   <Text style={styles.primaryBtnLabel} fontType="medium">
-                    {userRole === 'worker' ? 'Home' : 'Dashboard'}
+                    {t(userRole === 'worker' ? 'guestHeader.home' : 'guestHeader.dashboard')}
                   </Text>
                 </TouchableOpacity>
               ) : (
@@ -188,7 +188,7 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
               <TouchableOpacity style={styles.menuPrimaryBtn} onPress={handleDashboard}>
                 <Ionicons name="apps-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
                 <Text style={styles.menuPrimaryBtnLabel} fontType="medium">
-                  {userRole === 'worker' ? 'Go to Home' : 'Go to Dashboard'}
+                  {t(userRole === 'worker' ? 'guestHeader.goToHome' : 'guestHeader.goToDashboard')}
                 </Text>
               </TouchableOpacity>
             ) : (

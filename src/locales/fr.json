@@ -235,7 +235,11 @@
   "guestHeader": {
     "getStarted": "Commencer",
     "alreadyHaveAccount": "Vous avez déjà un compte ?",
-    "noAccountYet": "Pas encore de compte ?"
+    "noAccountYet": "Pas encore de compte ?",
+    "dashboard": "Tableau de bord",
+    "home": "Accueil",
+    "goToDashboard": "Aller au tableau de bord",
+    "goToHome": "Aller à l'accueil"
   },
   "guestFooter": {
     "tagline": "Gestion du personnel pour les équipes terrain.",

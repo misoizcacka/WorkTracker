@@ -235,7 +235,11 @@
   "guestHeader": {
     "getStarted": "Aan de slag",
     "alreadyHaveAccount": "Heeft u al een account?",
-    "noAccountYet": "Nog geen account?"
+    "noAccountYet": "Nog geen account?",
+    "dashboard": "Dashboard",
+    "home": "Home",
+    "goToDashboard": "Naar dashboard",
+    "goToHome": "Naar home"
   },
   "guestFooter": {
     "tagline": "Personeelsbeheer voor buitendienstteams.",

@@ -235,7 +235,11 @@
   "guestHeader": {
     "getStarted": "Comenzar",
     "alreadyHaveAccount": "¿Ya tiene una cuenta?",
-    "noAccountYet": "¿Aún no tiene cuenta?"
+    "noAccountYet": "¿Aún no tiene cuenta?",
+    "dashboard": "Panel",
+    "home": "Inicio",
+    "goToDashboard": "Ir al Panel",
+    "goToHome": "Ir a Inicio"
   },
   "guestFooter": {
     "tagline": "Gestión de personal para equipos en campo.",

@@ -234,7 +234,11 @@
   "guestHeader": {
     "getStarted": "Get Started",
     "alreadyHaveAccount": "Already have an account?",
-    "noAccountYet": "No account yet?"
+    "noAccountYet": "No account yet?",
+    "dashboard": "Dashboard",
+    "home": "Home",
+    "goToDashboard": "Go to Dashboard",
+    "goToHome": "Go to Home"
   },
   "guestFooter": {
     "tagline": "Workforce management for field teams.",

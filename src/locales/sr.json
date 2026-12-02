@@ -96,6 +96,15 @@
     "genericVerificationError": "Verifikacija plaćanja nije uspela zbog interne greške. Molimo pokušajte ponovo ili kontaktirajte podršku.",
     "goToLoginButton": "Idi na prijavu"
   },
+  "guestHeader": {
+    "getStarted": "Započni",
+    "alreadyHaveAccount": "Već imaš nalog?",
+    "noAccountYet": "Još nemaš nalog?",
+    "dashboard": "Kontrolna tabla",
+    "home": "Početna",
+    "goToDashboard": "Idi na kontrolnu tablu",
+    "goToHome": "Idi na početnu"
+  },
   "worker": {
     "home": {
       "timeElapsed": "proteklo vreme"

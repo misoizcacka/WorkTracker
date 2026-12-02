@@ -235,7 +235,11 @@
   "guestHeader": {
     "getStarted": "Jetzt starten",
     "alreadyHaveAccount": "Bereits ein Konto?",
-    "noAccountYet": "Noch kein Konto?"
+    "noAccountYet": "Noch kein Konto?",
+    "dashboard": "Dashboard",
+    "home": "Startseite",
+    "goToDashboard": "Zum Dashboard",
+    "goToHome": "Zur Startseite"
   },
   "guestFooter": {
     "tagline": "Personalmanagement für Außendienstteams.",

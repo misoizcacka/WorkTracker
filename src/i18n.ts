@@ -20,6 +20,7 @@ export const SUPPORTED_LANGUAGES = [
   { code: 'es', label: 'Español' },
   { code: 'nl', label: 'Nederlands' },
   { code: 'pl', label: 'Polski' },
+  { code: 'sr', label: 'Srpski' },
   { code: 'sv', label: 'Svenska' },
 ] as const;
 

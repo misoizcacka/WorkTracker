@@ -11,6 +11,7 @@ import AnimatedScreen from '../../components/AnimatedScreen';
 import { GuestHeader } from '~/components/GuestHeader';
 import { GuestFooter } from '~/components/GuestFooter';
 import { Ionicons } from '@expo/vector-icons';
+import { useSession } from '../../context/AuthContext';
 
 const BASE_MONTHLY_FEE = 20;
 const PRICE_PER_WORKER = 7;
@@ -38,6 +39,8 @@ export default function PricingPage() {
   const [numWorkers, setNumWorkers] = useState('1');
   const { width } = useWindowDimensions();
   const isLargeScreen = width > 900;
+  const { user, userRole } = useSession()!;
+  const isLoggedIn = !!user;
 
   const estimatedCost = BASE_MONTHLY_FEE + (parseInt(numWorkers || '0') * PRICE_PER_WORKER);
 
@@ -47,6 +50,14 @@ export default function PricingPage() {
 
   const handleIncrementWorkers = () => {
     setNumWorkers(prev => (parseInt(prev || '0') + 1).toString());
+  };
+  
+  const handleCTA = () => {
+    if (isLoggedIn) {
+      router.push(userRole === 'worker' ? '/(worker)/home' : '/(manager)/dashboard');
+    } else {
+      router.push('/auth/signup');
+    }
   };
 
   return (
@@ -101,8 +112,8 @@ export default function PricingPage() {
               </View>
 
               <Button size="lg"
-                title={t('pricing.getStarted') as string}
-                onPress={() => router.push('/auth/signup')}
+                title={isLoggedIn ? t(userRole === 'worker' ? 'guestHeader.goToHome' : 'guestHeader.goToDashboard') as string : t('pricing.getStarted') as string}
+                onPress={handleCTA}
                 style={styles.ctaButton}
               />
             </Card>
