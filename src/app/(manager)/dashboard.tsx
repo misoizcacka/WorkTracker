@@ -468,18 +468,18 @@ export default function NewManagerDashboard() {
             <Card style={styles.sectionCard}>
               <Text style={styles.sectionTitle} fontType="bold">{t('manager.dashboard.financialTitle')}</Text>
               <View style={styles.financialRow}>
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.financialLabel}>{t('manager.dashboard.totalPayableHours')}</Text>
                   <Text style={styles.financialValue} fontType="bold">{stats.monthToDateHours}h</Text>
                 </View>
-                <View style={{ alignItems: 'flex-end' }}>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
                   <Text style={styles.financialLabel}>{t('manager.dashboard.estPayroll')}</Text>
                   {stats.monthToDatePay !== null ? (
                     <Text style={[styles.financialValue, { color: theme.colors.success }]} fontType="bold">
                       {currency}{stats.monthToDatePay.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </Text>
                   ) : (
-                    <Text style={[styles.financialValue, { color: theme.colors.disabledText, fontSize: theme.fontSizes.md }]} fontType="regular">
+                    <Text style={[styles.financialValue, { color: theme.colors.disabledText, fontSize: theme.fontSizes.md, textAlign: 'right' }]} fontType="regular">
                       {t('manager.dashboard.setRatesHint')}
                     </Text>
                   )}
@@ -865,6 +865,7 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.xs,
     color: theme.colors.disabledText,
     marginTop: theme.spacing(1),
+    paddingRight: theme.spacing(1),
     fontStyle: 'italic',
   },
   mapPreviewPlaceholder: {

@@ -487,7 +487,20 @@
       "scheduledDowngradeTitle": "Scheduled Downgrade: {{current}} → {{scheduled}} seats",
       "scheduledDowngradeMessage": "Your plan will downgrade {{when}}. You cannot activate or invite more than {{limit}} workers until you cancel the downgrade.",
       "scheduledDowngradeOnDate": "on {{date}}",
-      "scheduledDowngradeAtRenewal": "at the next renewal"
+      "scheduledDowngradeAtRenewal": "at the next renewal",
+      "linkCopiedTitle": "Link Copied",
+      "linkCopiedMessage": "Invite link copied to clipboard.",
+      "inviteCancelledTitle": "Invite Cancelled",
+      "inviteCancelledMessage": "Invitation for {{name}} has been cancelled.",
+      "errorTitle": "Error",
+      "failedToCancelInvite": "Failed to cancel invitation.",
+      "failedToShareLink": "Failed to share invite link.",
+      "notAvailableTitle": "Not Available",
+      "cannotInviteSelf": "You cannot generate an invite link for yourself.",
+      "accessLinkReadyTitle": "Access Link Ready",
+      "accessLinkReadyMessage": "Share the access link or code with {{name}}.",
+      "failedToGenerateLink": "Failed to generate access link.",
+      "failedToEnableEmployee": "Failed to enable employee."
     },
     "assignments": {
       "title": "Assignments",

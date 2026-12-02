@@ -118,7 +118,11 @@ export default function ManagerEmployees() {
   const shareLink = async (link: string) => {
     if (Platform.OS === 'web' && navigator?.clipboard?.writeText) {
       await navigator.clipboard.writeText(link);
-      Toast.show({ type: 'success', text1: 'Link Copied', text2: 'Invite link copied to clipboard.' });
+      Toast.show({ 
+        type: 'success', 
+        text1: t('manager.employees.linkCopiedTitle'), 
+        text2: t('manager.employees.linkCopiedMessage')
+      });
       return;
     }
 
@@ -133,10 +137,18 @@ export default function ManagerEmployees() {
       setIsCancellingInvite(item.id);
       try {
         await deleteInvite(item.id); // Call deleteInvite from InvitesContext
-        Toast.show({ type: 'success', text1: 'Invite Cancelled', text2: `Invitation for ${item.full_name} has been cancelled.` });
+        Toast.show({ 
+          type: 'success', 
+          text1: t('manager.employees.inviteCancelledTitle'), 
+          text2: t('manager.employees.inviteCancelledMessage', { name: item.full_name })
+        });
       } catch (error) {
         console.error("Failed to cancel pending invite", error);
-        Toast.show({ type: 'error', text1: 'Error', text2: 'Failed to cancel invitation.' });
+        Toast.show({ 
+          type: 'error', 
+          text1: t('manager.employees.errorTitle'), 
+          text2: t('manager.employees.failedToCancelInvite')
+        });
       } finally {
         setIsCancellingInvite(null);
       }
@@ -151,13 +163,21 @@ export default function ManagerEmployees() {
     try {
       await shareLink(getInviteLink({ token: item.token }));
     } catch (error) {
-      Toast.show({ type: 'error', text1: 'Error', text2: 'Failed to share invite link.' });
+      Toast.show({ 
+        type: 'error', 
+        text1: t('manager.employees.errorTitle'), 
+        text2: t('manager.employees.failedToShareLink')
+      });
     }
   };
 
   const handleGenerateAccessLink = async (employee: Employee) => {
     if (employee.id === user?.id) {
-      Toast.show({ type: 'info', text1: 'Not Available', text2: 'You cannot generate an invite link for yourself.' });
+      Toast.show({ 
+        type: 'info', 
+        text1: t('manager.employees.notAvailableTitle'), 
+        text2: t('manager.employees.cannotInviteSelf')
+      });
       return;
     }
 
@@ -174,12 +194,16 @@ export default function ManagerEmployees() {
       setAccessLinkModalVisible(true);
       Toast.show({
         type: 'success',
-        text1: 'Access Link Ready',
-        text2: `Share the access link or code with ${employee.full_name}.`
+        text1: t('manager.employees.accessLinkReadyTitle'),
+        text2: t('manager.employees.accessLinkReadyMessage', { name: employee.full_name })
       });
     } catch (error) {
       console.error("Failed to generate access link", error);
-      Toast.show({ type: 'error', text1: 'Error', text2: 'Failed to generate access link.' });
+      Toast.show({ 
+        type: 'error', 
+        text1: t('manager.employees.errorTitle'), 
+        text2: t('manager.employees.failedToGenerateLink')
+      });
     } finally {
       setLoading(false);
     }
@@ -312,7 +336,11 @@ export default function ManagerEmployees() {
                   return;
                 }
                 enableEmployee((item as Employee).id).catch(err => {
-                  Toast.show({ type: 'error', text1: 'Error', text2: err.message || 'Failed to enable employee.' });
+                  Toast.show({ 
+                    type: 'error', 
+                    text1: t('manager.employees.errorTitle'), 
+                    text2: err.message || t('manager.employees.failedToEnableEmployee')
+                  });
                 });
               } else {
                 handleDelete(item as Employee);
