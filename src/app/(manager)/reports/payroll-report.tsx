@@ -577,18 +577,15 @@ const PayrollReport = () => {
 
           {/* Center: Date Selector */}
           {dateMode === 'month' ? (
-            <View style={[styles.unifiedSelector, { height: scale.md.height, borderRadius: scale.radius, paddingVertical: 0, minHeight: 0 }]}>
-              <TouchableOpacity onPress={handlePrevMonth} style={styles.arrowButton}>
-                <Ionicons name="chevron-back" size={18} color={theme.colors.primary} />
+            <View style={styles.monthNavigator}>
+              <TouchableOpacity style={styles.monthNavButton} onPress={handlePrevMonth}>
+                <Ionicons name="chevron-back" size={24} color={theme.colors.primary} />
               </TouchableOpacity>
-              <View style={styles.selectorContent}>
-                <Ionicons name="calendar" size={14} color={theme.colors.primary} />
-                <Text style={styles.selectorText} fontType="medium">
-                  {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={handleNextMonth} style={styles.arrowButton}>
-                <Ionicons name="chevron-forward" size={18} color={theme.colors.primary} />
+              <Text style={styles.monthDisplayText} fontType="bold">
+                {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
+              </Text>
+              <TouchableOpacity style={styles.monthNavButton} onPress={handleNextMonth}>
+                <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
               </TouchableOpacity>
             </View>
           ) : (
@@ -876,17 +873,24 @@ const styles = StyleSheet.create({
   segmentedControl: {
     width: 280,
   },
-  unifiedSelector: {
+  monthNavigator: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.md,
-    paddingVertical: theme.spacing(1),
-    paddingHorizontal: theme.spacing(2),
+    justifyContent: 'center',
+    backgroundColor: theme.colors.pageBackground,
+    borderRadius: theme.radius.lg,
+    paddingVertical: theme.spacing(0.5),
+    paddingHorizontal: theme.spacing(1.5),
     borderWidth: 1,
     borderColor: theme.colors.borderColor,
-    gap: theme.spacing(1.5),
-    minHeight: 44,
+  },
+  monthNavButton: {
+    padding: theme.spacing(1),
+  },
+  monthDisplayText: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+    marginHorizontal: theme.spacing(1.5),
   },
   unifiedSelectorPlain: {
     flexDirection: 'row',
