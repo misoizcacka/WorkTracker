@@ -37,7 +37,6 @@ const TimeOffPage = () => {
     hours: '8',
     reason: '',
     notes: '',
-    status: 'approved' as TimeOffStatus,
   });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -84,7 +83,6 @@ const TimeOffPage = () => {
       hours: '8',
       reason: '',
       notes: '',
-      status: 'approved',
     });
     setModalVisible(true);
   };
@@ -97,20 +95,19 @@ const TimeOffPage = () => {
       hours: record.hours.toString(),
       reason: record.reason || '',
       notes: record.notes || '',
-      status: record.status,
     });
     setModalVisible(true);
   };
 
   const handleSave = async () => {
     if (!selectedWorker && !editingRecord) {
-      Alert.alert(t('manager.timeOff.error'), 'Please select a worker');
+      Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.selectWorkerError'));
       return;
     }
 
     const hours = parseFloat(formData.hours);
     if (isNaN(hours) || hours <= 0 || hours > 24) {
-      Alert.alert(t('manager.timeOff.error'), 'Hours must be between 0 and 24');
+      Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.invalidHours'));
       return;
     }
 
@@ -124,13 +121,13 @@ const TimeOffPage = () => {
           hours: hours,
           reason: formData.reason || null,
           notes: formData.notes || null,
-          status: formData.status,
+          status: 'approved', // Always approved when manager edits
           reviewed_by: user?.id || null,
           reviewed_at: new Date().toISOString(),
         });
 
         if (success) {
-          Alert.alert(t('manager.timeOff.updated', { defaultValue: 'Success' }), t('manager.timeOff.updated', { defaultValue: 'Time off record updated' }));
+          Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordUpdated'));
           setModalVisible(false);
           fetchRecords();
         }
@@ -143,19 +140,19 @@ const TimeOffPage = () => {
           hours: hours,
           reason: formData.reason || null,
           notes: formData.notes || null,
-          status: formData.status,
+          status: 'approved', // Always approved when manager creates
           reviewed_by: user?.id || null,
           reviewed_at: new Date().toISOString(),
         });
 
         if (newRecord) {
-          Alert.alert(t('manager.timeOff.created', { defaultValue: 'Success' }), t('manager.timeOff.created', { defaultValue: 'Time off record created' }));
+          Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordCreated'));
           setModalVisible(false);
           fetchRecords();
         }
       }
     } catch (error: any) {
-      Alert.alert(t('manager.timeOff.error'), error.message);
+      Alert.alert(t('manager.timeOff.errorTitle'), error.message);
     } finally {
       setIsSaving(false);
     }
@@ -163,17 +160,17 @@ const TimeOffPage = () => {
 
   const handleDelete = (record: TimeOffRecord) => {
     Alert.alert(
-      t('manager.timeOff.confirmDelete', { defaultValue: 'Delete Time Off Record?' }),
-      t('manager.timeOff.confirmDeleteMessage', { defaultValue: 'This will permanently remove this time off record. The worker will not be paid for these hours.' }),
+      t('manager.timeOff.deleteTitle'),
+      t('manager.timeOff.deleteConfirm'),
       [
-        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: t('common.delete', { defaultValue: 'Delete' }),
+          text: t('manager.timeOff.delete'),
           style: 'destructive',
           onPress: async () => {
             const success = await deleteTimeOffRecord(record.id);
             if (success) {
-              Alert.alert(t('manager.timeOff.deleted', { defaultValue: 'Success' }), t('manager.timeOff.deleted', { defaultValue: 'Time off record deleted' }));
+              Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordDeleted'));
               fetchRecords();
             }
           },
@@ -183,14 +180,14 @@ const TimeOffPage = () => {
   };
 
   const getTypeLabel = (type: TimeOffType) => {
-    const labels = {
-      sick_leave: t('manager.timeOff.types.sickLeave', { defaultValue: 'Sick Leave' }),
-      vacation: t('manager.timeOff.types.vacation', { defaultValue: 'Vacation' }),
-      public_holiday: t('manager.timeOff.types.publicHoliday', { defaultValue: 'Public Holiday' }),
-      parental_leave: t('manager.timeOff.types.parentalLeave', { defaultValue: 'Parental Leave' }),
-      medical_appointment: t('manager.timeOff.types.medicalAppointment', { defaultValue: 'Medical Appointment' }),
-      unpaid_leave: t('manager.timeOff.types.unpaidLeave', { defaultValue: 'Unpaid Leave' }),
-      other: t('manager.timeOff.types.other', { defaultValue: 'Other' }),
+    const labels: Record<TimeOffType, string> = {
+      sick_leave: t('manager.timeOff.typeLabels.sick_leave'),
+      vacation: t('manager.timeOff.typeLabels.vacation'),
+      public_holiday: t('manager.timeOff.typeLabels.public_holiday'),
+      parental_leave: t('manager.timeOff.typeLabels.parental_leave'),
+      medical_appointment: t('manager.timeOff.typeLabels.medical_appointment'),
+      unpaid_leave: t('manager.timeOff.typeLabels.unpaid_leave'),
+      other: t('manager.timeOff.typeLabels.other'),
     };
     return labels[type] || type;
   };
@@ -241,7 +238,7 @@ const TimeOffPage = () => {
         { label: t('manager.navigation.employees'), href: '/(manager)/employees' },
         { label: t('manager.navigation.assignments'), href: '/(manager)/worker-assignments' },
         { label: t('manager.navigation.corrections'), href: '/(manager)/corrections' },
-        { label: t('manager.navigation.timeOff', { defaultValue: 'Time Off' }), href: '/(manager)/time-off' },
+        { label: t('manager.navigation.timeOff'), href: '/(manager)/time-off' },
       ]} />
       <AnimatedScreen>
         <View style={localStyles.pageHeader}>
@@ -251,10 +248,10 @@ const TimeOffPage = () => {
         <View style={localStyles.mainContentCard}>
           <View style={localStyles.mainLayout}>
             <View style={localStyles.leftPanel}>
-              <Text style={localStyles.panelTitle} fontType="medium">{t('manager.timeOff.workers', { defaultValue: 'Workers' })}</Text>
+              <Text style={localStyles.panelTitle} fontType="medium">{t('manager.timeOff.workers')}</Text>
               <TextInput
                 style={localStyles.searchInput}
-                placeholder={t('manager.timeOff.searchWorkers', { defaultValue: 'Search workers...' })}
+                placeholder={t('manager.timeOff.searchWorkers')}
                 value={searchTerm}
                 onChangeText={setSearchTerm}
                 placeholderTextColor="#999"
@@ -280,9 +277,9 @@ const TimeOffPage = () => {
                     <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
                   </TouchableOpacity>
                 </View>
-                {selectedWorker && (
+                  {selectedWorker ? (
                   <Button
-                    title={t('manager.timeOff.addTimeOff', { defaultValue: '+ Add Time Off' })}
+                    title={t('manager.timeOff.addTimeOff')}
                     onPress={openCreateModal}
                     style={localStyles.addButton}
                   />
@@ -293,23 +290,22 @@ const TimeOffPage = () => {
                 {selectedWorker === null ? (
                   <View style={localStyles.noRecordsContainer}>
                     <Ionicons name="calendar-outline" size={48} color={theme.colors.disabledText} />
-                    <Text style={localStyles.noRecordsText} fontType="regular">{t('manager.timeOff.selectWorker', { defaultValue: 'Select a worker to view their time off records' })}</Text>
+                    <Text style={localStyles.noRecordsText} fontType="regular">{t('manager.timeOff.selectWorker')}</Text>
                   </View>
                 ) : isLoading ? (
                   <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 50 }}/>
                 ) : filteredRecords.length === 0 ? (
                   <View style={localStyles.noRecordsContainer}>
                     <Ionicons name="calendar-clear-outline" size={48} color={theme.colors.disabledText} />
-                    <Text style={localStyles.noRecordsText} fontType="regular">{t('manager.timeOff.noRecords', { defaultValue: 'No time off records for this month' })}</Text>
+                    <Text style={localStyles.noRecordsText} fontType="regular">{t('manager.timeOff.noRecords')}</Text>
                   </View>
                 ) : (
                   <>
                     <View style={localStyles.tableHeaderRow}>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">Date</Text>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">Type</Text>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">Hours</Text>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">Reason</Text>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">Status</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colDate')}</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colType')}</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colHours')}</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colReason')}</Text>
                       <Text style={localStyles.tableHeaderCellActions}></Text>
                     </View>
                     <ScrollView contentContainerStyle={localStyles.recordsListContent}>
@@ -328,9 +324,6 @@ const TimeOffPage = () => {
                             <Text style={localStyles.tableCellText} fontType="regular" numberOfLines={1}>
                               {record.reason || '—'}
                             </Text>
-                          </View>
-                          <View style={localStyles.tableCell}>
-                            {getStatusBadge(record.status)}
                           </View>
                           <View style={localStyles.tableCellActions}>
                             <TouchableOpacity onPress={() => openEditModal(record)} style={localStyles.actionButton}>
@@ -360,7 +353,7 @@ const TimeOffPage = () => {
               <Card style={localStyles.modalCard}>
                 <View style={localStyles.modalHeader}>
                   <Text style={localStyles.modalTitle} fontType="bold">
-                    {editingRecord ? t('manager.timeOff.editTimeOff', { defaultValue: 'Edit Time Off' }) : t('manager.timeOff.addTimeOff', { defaultValue: 'Add Time Off' })}
+                    {editingRecord ? t('manager.timeOff.editTimeOff') : t('manager.timeOff.addTimeOff')}
                   </Text>
                   <TouchableOpacity onPress={() => setModalVisible(false)}>
                     <Ionicons name="close" size={24} color={theme.colors.bodyText} />
@@ -381,7 +374,7 @@ const TimeOffPage = () => {
                   )}
 
                   <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.date', { defaultValue: 'Date' })}</Text>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.date')}</Text>
                     <CrossPlatformDatePicker
                       value={formData.date}
                       onChange={(date) => setFormData({ ...formData, date })}
@@ -390,7 +383,7 @@ const TimeOffPage = () => {
                   </View>
 
                   <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.type', { defaultValue: 'Type' })}</Text>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.type')}</Text>
                     <View style={localStyles.typeSelector}>
                       {(['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'unpaid_leave', 'other'] as TimeOffType[]).map((type) => (
                         <TouchableOpacity
@@ -407,7 +400,7 @@ const TimeOffPage = () => {
                   </View>
 
                   <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.hours', { defaultValue: 'Hours' })}</Text>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.hours')}</Text>
                     <View style={localStyles.hoursRow}>
                       <ThemedInput
                         style={localStyles.hoursInput}
@@ -426,50 +419,33 @@ const TimeOffPage = () => {
                   </View>
 
                   <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.reason', { defaultValue: 'Reason' })}</Text>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.reason')}</Text>
                     <ThemedInput
                       style={localStyles.textArea}
                       value={formData.reason}
                       onChangeText={(text) => setFormData({ ...formData, reason: text })}
-                      placeholder={t('manager.timeOff.reasonPlaceholder', { defaultValue: 'e.g., Doctor appointment, Flu, Family event' })}
+                      placeholder={t('manager.timeOff.reasonPlaceholder')}
                       multiline
                       numberOfLines={2}
                     />
                   </View>
 
                   <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.notes', { defaultValue: 'Manager Notes (Internal)' })}</Text>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.notes')}</Text>
                     <ThemedInput
                       style={localStyles.textArea}
                       value={formData.notes}
                       onChangeText={(text) => setFormData({ ...formData, notes: text })}
-                      placeholder={t('manager.timeOff.notesPlaceholder', { defaultValue: 'Internal notes (not visible to worker)' })}
+                      placeholder={t('manager.timeOff.notesPlaceholder')}
                       multiline
                       numberOfLines={2}
                     />
-                  </View>
-
-                  <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.status', { defaultValue: 'Status' })}</Text>
-                    <View style={localStyles.statusSelector}>
-                      {(['approved', 'pending'] as TimeOffStatus[]).map((status) => (
-                        <TouchableOpacity
-                          key={status}
-                          style={[localStyles.statusOption, formData.status === status && localStyles.statusOptionSelected]}
-                          onPress={() => setFormData({ ...formData, status })}
-                        >
-                          <Text style={[localStyles.statusOptionText, formData.status === status && localStyles.statusOptionTextSelected]} fontType="medium">
-                            {status.charAt(0).toUpperCase() + status.slice(1)}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
                   </View>
                 </ScrollView>
 
                 <View style={localStyles.modalFooter}>
                   <Button
-                    title={t('common.cancel', { defaultValue: 'Cancel' })}
+                    title={t('common.cancel')}
                     onPress={() => setModalVisible(false)}
                     style={localStyles.cancelButton}
                     textStyle={localStyles.cancelButtonText}
