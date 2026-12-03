@@ -335,7 +335,7 @@ const WorkerTimesheetReport = () => {
         <View style={styles.timeOffTypeCell}>
           <View style={[styles.timeOffTypeBadge, { backgroundColor: theme.colors.primary + '20' }]}>
             <Text style={[styles.timeOffTypeText, { color: theme.colors.primary }]} fontType="medium">
-              {t(`manager.timeOff.types.${record.time_off_type}`)}
+              {t(`manager.timeOff.typeLabels.${record.time_off_type}`)}
             </Text>
           </View>
         </View>
