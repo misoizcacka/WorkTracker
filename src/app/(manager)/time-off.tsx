@@ -370,7 +370,12 @@ const TimeOffPage = () => {
                       <Text style={localStyles.tableHeaderCellActions}></Text>
                     </View>
                     <ScrollView contentContainerStyle={localStyles.recordsListContent}>
-                      {filteredRecords.map((record: TimeOffRecord) => (
+                      {filteredRecords.map((record: TimeOffRecord) => {
+                        const recordDate = moment(record.date);
+                        const startOfLastMonth = moment().subtract(1, 'month').startOf('month');
+                        const isEditable = recordDate.isSameOrAfter(startOfLastMonth);
+                        
+                        return (
                         <View key={record.id} style={localStyles.tableRow}>
                           <View style={localStyles.tableCell}>
                             <Text style={localStyles.tableCellText} fontType="regular">{moment(record.date).format('MMM D, YYYY')}</Text>
@@ -392,15 +397,22 @@ const TimeOffPage = () => {
                             </Text>
                           </View>
                           <View style={localStyles.tableCellActions}>
-                            <TouchableOpacity onPress={() => openEditModal(record)} style={localStyles.actionButton}>
-                              <Ionicons name="pencil-outline" size={16} color={theme.colors.iconColor} />
-                            </TouchableOpacity>
-                            <TouchableOpacity onPress={() => handleDelete(record)} style={[localStyles.actionButton, { marginLeft: 8 }]}>
-                              <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
-                            </TouchableOpacity>
+                            {isEditable ? (
+                              <>
+                                <TouchableOpacity onPress={() => openEditModal(record)} style={localStyles.actionButton}>
+                                  <Ionicons name="pencil-outline" size={16} color={theme.colors.iconColor} />
+                                </TouchableOpacity>
+                                <TouchableOpacity onPress={() => handleDelete(record)} style={[localStyles.actionButton, { marginLeft: 8 }]}>
+                                  <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
+                                </TouchableOpacity>
+                              </>
+                            ) : (
+                              <Ionicons name="lock-closed" size={16} color={theme.colors.disabledText} />
+                            )}
                           </View>
                         </View>
-                      ))}
+                        );
+                      })}
                     </ScrollView>
                   </>
                 )}
