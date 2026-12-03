@@ -430,15 +430,18 @@ export default function Home() {
         
         const location = await Promise.race([locationPromise, timeoutPromise]) as any;
         const { latitude, longitude } = location.coords;
+        console.log('[Home] Worker location updated:', latitude, longitude);
         if (isMounted) {
           setWorkerMapLocation({ latitude, longitude });
           if (!locationReady) setLocationReady(true);
         }
       } catch (error) {
+        console.log('[Home] Location fetch failed, trying last known:', error);
         // Try to get last known location as fallback
         try {
           const lastLocation = await Location.getLastKnownPositionAsync({ maxAge: 60000, requiredAccuracy: 100 });
           if (lastLocation && isMounted) {
+            console.log('[Home] Using last known location:', lastLocation.coords.latitude, lastLocation.coords.longitude);
             setWorkerMapLocation({ latitude: lastLocation.coords.latitude, longitude: lastLocation.coords.longitude });
             if (!locationReady) setLocationReady(true);
           }
@@ -460,10 +463,12 @@ export default function Home() {
   // Calculate distance whenever worker location OR target project changes
   useEffect(() => {
     if (workerMapLocation && targetProjectLocation) {
-      setDistance(getDistance(
+      const dist = getDistance(
         { latitude: workerMapLocation.latitude, longitude: workerMapLocation.longitude },
         { latitude: targetProjectLocation.lat, longitude: targetProjectLocation.lon }
-      ));
+      );
+      console.log('[Home] Distance calculated:', dist, 'm | Worker:', workerMapLocation, '| Target:', targetProjectLocation);
+      setDistance(dist);
     } else {
       setDistance(null);
     }
