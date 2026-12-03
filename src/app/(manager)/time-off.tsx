@@ -414,27 +414,13 @@ const TimeOffPage = () => {
           >
             <View style={localStyles.centeredView}>
               <Card style={localStyles.deleteModalCard}>
-                <View style={localStyles.deleteModalHeader}>
-                  <Ionicons name="trash-outline" size={32} color={theme.colors.danger} />
+                <View style={localStyles.deleteModalContent}>
                   <Text style={localStyles.deleteModalTitle} fontType="bold">
                     {t('manager.timeOff.deleteTitle')}
                   </Text>
-                </View>
-                
-                <View style={localStyles.deleteModalContent}>
                   <Text style={localStyles.deleteModalText} fontType="regular">
                     {t('manager.timeOff.deleteConfirm')}
                   </Text>
-                  {recordToDelete && (
-                    <View style={localStyles.deleteRecordInfo}>
-                      <Text style={localStyles.deleteRecordDate} fontType="medium">
-                        {moment(recordToDelete.date).format('MMMM D, YYYY')}
-                      </Text>
-                      <Text style={localStyles.deleteRecordType} fontType="regular">
-                        {getTypeLabel(recordToDelete.time_off_type)} • {recordToDelete.hours}h
-                      </Text>
-                    </View>
-                  )}
                 </View>
 
                 <View style={localStyles.deleteModalFooter}>
@@ -801,43 +787,21 @@ const localStyles = StyleSheet.create({
   },
   deleteModalCard: {
     width: '100%',
-    maxWidth: 450,
+    maxWidth: 400,
     padding: 0,
-  },
-  deleteModalHeader: {
-    alignItems: 'center',
-    padding: theme.spacing(3),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-  },
-  deleteModalTitle: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.danger,
-    marginTop: theme.spacing(1),
   },
   deleteModalContent: {
     padding: theme.spacing(3),
   },
+  deleteModalTitle: {
+    fontSize: theme.fontSizes.xl,
+    color: theme.colors.headingText,
+    marginBottom: theme.spacing(2),
+  },
   deleteModalText: {
     fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
-    textAlign: 'center',
-    marginBottom: theme.spacing(2),
-  },
-  deleteRecordInfo: {
-    backgroundColor: theme.colors.background,
-    padding: theme.spacing(2),
-    borderRadius: theme.radius.md,
-    alignItems: 'center',
-  },
-  deleteRecordDate: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-  },
-  deleteRecordType: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    marginTop: theme.spacing(0.5),
+    lineHeight: 22,
   },
   deleteModalFooter: {
     flexDirection: 'row',
