@@ -221,28 +221,50 @@ const TimeOffPage = () => {
 
   const handleDelete = (record: TimeOffRecord) => {
     console.log('Delete clicked for record:', record.id);
-    Alert.alert(
-      t('manager.timeOff.deleteTitle'),
-      t('manager.timeOff.deleteConfirm'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('manager.timeOff.delete'),
-          style: 'destructive',
-          onPress: async () => {
-            console.log('Deleting record:', record.id);
-            const success = await deleteTimeOffRecord(record.id);
-            console.log('Delete result:', success);
-            if (success) {
-              Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordDeleted'));
-              await fetchRecords(); // Refresh the list
-            } else {
-              Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.failedToDelete'));
-            }
+    
+    if (Platform.OS === 'web') {
+      // Web browser confirm dialog
+      const confirmed = window.confirm(
+        `${t('manager.timeOff.deleteTitle')}\n\n${t('manager.timeOff.deleteConfirm')}`
+      );
+      
+      if (confirmed) {
+        (async () => {
+          console.log('Deleting record:', record.id);
+          const success = await deleteTimeOffRecord(record.id);
+          console.log('Delete result:', success);
+          if (success) {
+            await fetchRecords();
+          } else {
+            window.alert(`${t('manager.timeOff.errorTitle')}: ${t('manager.timeOff.failedToDelete')}`);
+          }
+        })();
+      }
+    } else {
+      // Mobile Alert.alert
+      Alert.alert(
+        t('manager.timeOff.deleteTitle'),
+        t('manager.timeOff.deleteConfirm'),
+        [
+          { text: t('common.cancel'), style: 'cancel' },
+          {
+            text: t('manager.timeOff.delete'),
+            style: 'destructive',
+            onPress: async () => {
+              console.log('Deleting record:', record.id);
+              const success = await deleteTimeOffRecord(record.id);
+              console.log('Delete result:', success);
+              if (success) {
+                Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordDeleted'));
+                await fetchRecords();
+              } else {
+                Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.failedToDelete'));
+              }
+            },
           },
-        },
-      ]
-    );
+        ]
+      );
+    }
   };
 
   const getTypeLabel = (type: TimeOffType) => {
