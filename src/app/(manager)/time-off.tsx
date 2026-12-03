@@ -220,6 +220,7 @@ const TimeOffPage = () => {
   };
 
   const handleDelete = (record: TimeOffRecord) => {
+    console.log('Delete clicked for record:', record.id);
     Alert.alert(
       t('manager.timeOff.deleteTitle'),
       t('manager.timeOff.deleteConfirm'),
@@ -229,7 +230,9 @@ const TimeOffPage = () => {
           text: t('manager.timeOff.delete'),
           style: 'destructive',
           onPress: async () => {
+            console.log('Deleting record:', record.id);
             const success = await deleteTimeOffRecord(record.id);
+            console.log('Delete result:', success);
             if (success) {
               Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordDeleted'));
               await fetchRecords(); // Refresh the list
