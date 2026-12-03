@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "ok": "U redu",
     "pricing": "Cenovnik",
@@ -345,7 +345,7 @@
       "autoCheckinEnabled": "Automatska prijava je omogućena",
       "autoCheckinDisabled": "Automatska prijava je onemogućena",
       "autoCheckinConsentTitle": "Omogućiti automatsku prijavu?",
-      "autoCheckinConsentMessage": "Kada je omogućeno, Koordinate će vas automatski prijaviti kada uđete u geofence lokacije rada.\n\nBićete:\n• Prijavljeni bez pritiskanja dugmeta\n• Obavešteni kada se to desi\n• Imaćete 30 sekundi da poništite\n• I dalje morate ručno da se odjavite\n\nPraćenje lokacije radi na isti način kao ručna prijava. Možete onemogućiti ovu funkciju u bilo kom trenutku.",
+      "autoCheckinConsentMessage": "Kada uđete na lokaciju rada, biće te automatski prijavljeni.\n\nDobićete obaveštenje sa 30 sekundi da poništite. Možete onemogućiti ovo u bilo kom trenutku.",
       "autoCheckinConsentAgree": "Omogući automatsku prijavu",
       "autoCheckinConsentCancel": "Ne sada"
     },

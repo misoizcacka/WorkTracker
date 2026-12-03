@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "ok": "OK",
     "pricing": "Pricing",
@@ -345,7 +345,7 @@
       "autoCheckinEnabled": "Auto check-in is enabled",
       "autoCheckinDisabled": "Auto check-in is disabled",
       "autoCheckinConsentTitle": "Enable Automatic Check-In?",
-      "autoCheckinConsentMessage": "When enabled, Koordinate will automatically check you in when you enter a work site geofence.\n\nYou will:\n• Be checked in without pressing a button\n• Get a notification when it happens\n• Have 30 seconds to undo it\n• Still need to check out manually\n\nLocation tracking works the same way as manual check-in. You can disable this feature at any time.",
+      "autoCheckinConsentMessage": "When you enter a work site, you'll be checked in automatically.\n\nYou'll get a notification with 30 seconds to undo it. You can disable this anytime.",
       "autoCheckinConsentAgree": "Enable Auto Check-In",
       "autoCheckinConsentCancel": "Not Now"
     },
