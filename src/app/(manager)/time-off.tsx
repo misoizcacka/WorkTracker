@@ -529,17 +529,27 @@ const TimeOffPage = () => {
                   <View style={localStyles.fieldRow}>
                     <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.type')}</Text>
                     <View style={localStyles.typeSelector}>
-                      {(['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'unpaid_leave', 'other'] as TimeOffType[]).map((type) => (
-                        <TouchableOpacity
-                          key={type}
-                          style={[localStyles.typeOption, formData.type === type && localStyles.typeOptionSelected]}
-                          onPress={() => setFormData({ ...formData, type })}
-                        >
-                          <Text style={[localStyles.typeOptionText, formData.type === type && localStyles.typeOptionTextSelected]} fontType="medium">
-                            {getTypeLabel(type)}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
+                      {(['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'unpaid_leave', 'other'] as TimeOffType[]).map((type) => {
+                        const isPaid = type !== 'unpaid_leave';
+                        return (
+                          <TouchableOpacity
+                            key={type}
+                            style={[localStyles.typeOption, formData.type === type && localStyles.typeOptionSelected]}
+                            onPress={() => setFormData({ ...formData, type })}
+                          >
+                            <View style={localStyles.typeOptionContent}>
+                              <Text style={[localStyles.typeOptionText, formData.type === type && localStyles.typeOptionTextSelected]} fontType="medium">
+                                {getTypeLabel(type)}
+                              </Text>
+                              <View style={[localStyles.paidBadge, isPaid ? localStyles.paidBadgeGreen : localStyles.paidBadgeGray]}>
+                                <Text style={localStyles.paidBadgeText} fontType="medium">
+                                  {isPaid ? t('manager.timeOff.paid') : t('manager.timeOff.unpaid')}
+                                </Text>
+                              </View>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
                     </View>
                   </View>
 
@@ -913,7 +923,7 @@ const localStyles = StyleSheet.create({
   },
   typeOption: {
     paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1),
+    paddingVertical: theme.spacing(1.5),
     borderRadius: theme.radius.md,
     backgroundColor: theme.colors.background,
     borderWidth: 1,
@@ -923,12 +933,32 @@ const localStyles = StyleSheet.create({
     backgroundColor: theme.colors.primary,
     borderColor: theme.colors.primary,
   },
+  typeOptionContent: {
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: theme.spacing(0.5),
+  },
   typeOptionText: {
     fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
   },
   typeOptionTextSelected: {
     color: '#fff',
+  },
+  paidBadge: {
+    paddingHorizontal: theme.spacing(1),
+    paddingVertical: 2,
+    borderRadius: theme.radius.sm,
+  },
+  paidBadgeGreen: {
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+  },
+  paidBadgeGray: {
+    backgroundColor: 'rgba(107, 114, 128, 0.15)',
+  },
+  paidBadgeText: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
   },
   hoursRow: {
     flexDirection: 'row',

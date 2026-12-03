@@ -675,6 +675,8 @@
       "hours": "Hours",
       "reason": "Reason (Optional)",
       "notes": "Manager Notes (Optional)",
+      "paid": "Paid",
+      "unpaid": "Unpaid",
       "reasonPlaceholder": "e.g., Doctor appointment, Flu, Family event",
       "notesPlaceholder": "Internal notes (not visible to worker)",
       "saveRecord": "Save Record",

@@ -675,6 +675,8 @@
       "hours": "Sati",
       "reason": "Razlog (opciono)",
       "notes": "Napomene menadžera (opciono)",
+      "paid": "Plaćeno",
+      "unpaid": "Neplaćeno",
       "reasonPlaceholder": "npr. Lekar, grip, porodični događaj",
       "notesPlaceholder": "Interne napomene (radnik ne vidi)",
       "saveRecord": "Sačuvaj zapis",
