@@ -366,6 +366,7 @@ const TimeOffPage = () => {
                       <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colType')}</Text>
                       <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colHours')}</Text>
                       <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colReason')}</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colNotes')}</Text>
                       <Text style={localStyles.tableHeaderCellActions}></Text>
                     </View>
                     <ScrollView contentContainerStyle={localStyles.recordsListContent}>
@@ -383,6 +384,11 @@ const TimeOffPage = () => {
                           <View style={localStyles.tableCell}>
                             <Text style={localStyles.tableCellText} fontType="regular" numberOfLines={1}>
                               {record.reason || '—'}
+                            </Text>
+                          </View>
+                          <View style={localStyles.tableCell}>
+                            <Text style={localStyles.tableCellText} fontType="regular" numberOfLines={1}>
+                              {record.notes || '—'}
                             </Text>
                           </View>
                           <View style={localStyles.tableCellActions}>

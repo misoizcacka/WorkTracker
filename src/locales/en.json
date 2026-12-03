@@ -655,6 +655,7 @@
       "colHours": "Hours",
       "colStatus": "Status",
       "colReason": "Reason",
+      "colNotes": "Manager Notes",
       "typeLabels": {
         "sick_leave": "Sick Leave",
         "vacation": "Vacation",
