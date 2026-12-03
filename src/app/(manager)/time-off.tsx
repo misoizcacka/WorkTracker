@@ -754,8 +754,9 @@ const localStyles = StyleSheet.create({
     padding: theme.spacing(1),
   },
   monthDisplayText: {
-    fontSize: theme.fontSizes.lg,
+    fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
+    marginHorizontal: theme.spacing(1.5),
   },
   addButton: {
     paddingHorizontal: theme.spacing(2),
