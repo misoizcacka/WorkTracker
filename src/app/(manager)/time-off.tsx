@@ -17,6 +17,7 @@ import UserAvatar from '~/components/UserAvatar';
 import CrossPlatformDatePicker from '../../components/CrossPlatformDatePicker';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '~/context/AuthContext';
+import Toast from 'react-native-toast-message';
 
 const TimeOffPage = () => {
   const { employees } = useContext(EmployeesContext)!;
@@ -185,12 +186,17 @@ const TimeOffPage = () => {
           }
 
           if (successCount > 0) {
-            Alert.alert(
-              t('manager.timeOff.successTitle'), 
-              `${successCount} record(s) created${failCount > 0 ? `, ${failCount} failed (may already exist)` : ''}`
-            );
+            Toast.show({
+              type: 'success',
+              text1: 'Time Off Created',
+              text2: `${successCount} day(s) created${failCount > 0 ? `, ${failCount} skipped (already exist)` : ''}`,
+            });
           } else {
-            Alert.alert(t('manager.timeOff.errorTitle'), 'Failed to create records. They may already exist for these dates.');
+            Toast.show({
+              type: 'error',
+              text1: 'Failed to Create',
+              text2: 'All selected dates already have time off records.',
+            });
           }
         } else {
           // Create single record
@@ -207,7 +213,11 @@ const TimeOffPage = () => {
           });
 
           if (newRecord) {
-            Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordCreated'));
+            Toast.show({
+              type: 'success',
+              text1: 'Time Off Created',
+              text2: 'Time off record has been created successfully.',
+            });
           }
         }
         
@@ -528,28 +538,48 @@ const TimeOffPage = () => {
 
                   <View style={localStyles.fieldRow}>
                     <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.type')}</Text>
-                    <View style={localStyles.typeSelector}>
-                      {(['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'unpaid_leave', 'other'] as TimeOffType[]).map((type) => {
-                        const isPaid = type !== 'unpaid_leave';
-                        return (
+                    
+                    {/* Paid Time Off Section */}
+                    <View style={localStyles.typeCategory}>
+                      <View style={localStyles.categoryHeader}>
+                        <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                        <Text style={localStyles.categoryTitle} fontType="medium">
+                          {t('manager.timeOff.paidTimeOff')}
+                        </Text>
+                      </View>
+                      <View style={localStyles.typeSelector}>
+                        {(['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'other'] as TimeOffType[]).map((type) => (
                           <TouchableOpacity
                             key={type}
                             style={[localStyles.typeOption, formData.type === type && localStyles.typeOptionSelected]}
                             onPress={() => setFormData({ ...formData, type })}
                           >
-                            <View style={localStyles.typeOptionContent}>
-                              <Text style={[localStyles.typeOptionText, formData.type === type && localStyles.typeOptionTextSelected]} fontType="medium">
-                                {getTypeLabel(type)}
-                              </Text>
-                              <View style={[localStyles.paidBadge, isPaid ? localStyles.paidBadgeGreen : localStyles.paidBadgeGray]}>
-                                <Text style={localStyles.paidBadgeText} fontType="medium">
-                                  {isPaid ? t('manager.timeOff.paid') : t('manager.timeOff.unpaid')}
-                                </Text>
-                              </View>
-                            </View>
+                            <Text style={[localStyles.typeOptionText, formData.type === type && localStyles.typeOptionTextSelected]} fontType="medium">
+                              {getTypeLabel(type)}
+                            </Text>
                           </TouchableOpacity>
-                        );
-                      })}
+                        ))}
+                      </View>
+                    </View>
+
+                    {/* Unpaid Time Off Section */}
+                    <View style={localStyles.typeCategory}>
+                      <View style={localStyles.categoryHeader}>
+                        <Ionicons name="close-circle" size={16} color="#6B7280" />
+                        <Text style={localStyles.categoryTitle} fontType="medium">
+                          {t('manager.timeOff.unpaidTimeOff')}
+                        </Text>
+                      </View>
+                      <View style={localStyles.typeSelector}>
+                        <TouchableOpacity
+                          style={[localStyles.typeOption, formData.type === 'unpaid_leave' && localStyles.typeOptionSelected]}
+                          onPress={() => setFormData({ ...formData, type: 'unpaid_leave' })}
+                        >
+                          <Text style={[localStyles.typeOptionText, formData.type === 'unpaid_leave' && localStyles.typeOptionTextSelected]} fontType="medium">
+                            {getTypeLabel('unpaid_leave')}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   </View>
 
@@ -916,6 +946,20 @@ const localStyles = StyleSheet.create({
     color: theme.colors.headingText,
     marginBottom: theme.spacing(1),
   },
+  typeCategory: {
+    marginBottom: theme.spacing(2),
+  },
+  categoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    marginBottom: theme.spacing(1),
+    paddingHorizontal: theme.spacing(0.5),
+  },
+  categoryTitle: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+  },
   typeSelector: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -933,32 +977,12 @@ const localStyles = StyleSheet.create({
     backgroundColor: theme.colors.primary,
     borderColor: theme.colors.primary,
   },
-  typeOptionContent: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: theme.spacing(0.5),
-  },
   typeOptionText: {
     fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
   },
   typeOptionTextSelected: {
     color: '#fff',
-  },
-  paidBadge: {
-    paddingHorizontal: theme.spacing(1),
-    paddingVertical: 2,
-    borderRadius: theme.radius.sm,
-  },
-  paidBadgeGreen: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-  },
-  paidBadgeGray: {
-    backgroundColor: 'rgba(107, 114, 128, 0.15)',
-  },
-  paidBadgeText: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
   },
   hoursRow: {
     flexDirection: 'row',

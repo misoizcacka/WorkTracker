@@ -677,6 +677,8 @@
       "notes": "Napomene menadžera (opciono)",
       "paid": "Plaćeno",
       "unpaid": "Neplaćeno",
+      "paidTimeOff": "Plaćeno odsustvo",
+      "unpaidTimeOff": "Neplaćeno odsustvo",
       "reasonPlaceholder": "npr. Lekar, grip, porodični događaj",
       "notesPlaceholder": "Interne napomene (radnik ne vidi)",
       "saveRecord": "Sačuvaj zapis",

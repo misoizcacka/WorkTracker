@@ -3,6 +3,7 @@ import { supabase } from '../utils/supabase';
 import { TimeOffRecord } from '../types';
 import { useSession } from './AuthContext';
 import { Alert } from 'react-native';
+import Toast from 'react-native-toast-message';
 
 interface TimeOffContextType {
   timeOffRecords: TimeOffRecord[];
@@ -99,7 +100,21 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
       return data;
     } catch (error: any) {
       console.error('Error creating time off record:', error);
-      Alert.alert('Error', error.message || 'Failed to create time off record');
+      
+      // Handle duplicate date error specifically
+      if (error.code === '23505' && error.message?.includes('idx_time_off_records_unique_worker_date')) {
+        Toast.show({
+          type: 'error',
+          text1: 'Time Off Already Exists',
+          text2: 'A time off record for this date already exists for this worker.',
+        });
+      } else {
+        Toast.show({
+          type: 'error',
+          text1: 'Failed to Create Time Off',
+          text2: error.message || 'An unexpected error occurred.',
+        });
+      }
       return null;
     }
   }, [userCompanyId]);
