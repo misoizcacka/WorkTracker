@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from "react";
-import { StyleSheet, View, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
 import { Image } from '../../components/SecureImage';
 import { Text } from "../../components/Themed";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,8 @@ import { useAssignments } from "../../context/AssignmentsContext";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import AnimatedToggleSwitch from "../../components/AnimatedToggleSwitch";
 import { supabase } from "../../utils/supabase";
+import Toast from 'react-native-toast-message';
+import ConfirmationModal from "../../components/ConfirmationModal";
 
 export default function WorkerAccountScreen() {
   const { bottom: tabBarHeight } = useSafeAreaInsets();
@@ -27,6 +29,7 @@ export default function WorkerAccountScreen() {
   const { t } = useTranslation();
   const [autoCheckinEnabled, setAutoCheckinEnabled] = useState(false);
   const [isLoadingAutoCheckin, setIsLoadingAutoCheckin] = useState(true);
+  const [showConsentModal, setShowConsentModal] = useState(false);
 
   // Load auto check-in preference on mount
   useEffect(() => {
@@ -65,23 +68,8 @@ export default function WorkerAccountScreen() {
     if (!profile?.id) return;
 
     if (newValue) {
-      // Show consent dialog when enabling
-      Alert.alert(
-        t('worker.account.autoCheckinConsentTitle'),
-        t('worker.account.autoCheckinConsentMessage'),
-        [
-          {
-            text: t('worker.account.autoCheckinConsentCancel'),
-            style: 'cancel',
-          },
-          {
-            text: t('worker.account.autoCheckinConsentAgree'),
-            onPress: async () => {
-              await saveAutoCheckinPreference(newValue);
-            },
-          },
-        ]
-      );
+      // Show custom consent modal when enabling
+      setShowConsentModal(true);
     } else {
       // No consent dialog needed when disabling
       await saveAutoCheckinPreference(newValue);
@@ -124,20 +112,21 @@ export default function WorkerAccountScreen() {
       setAutoCheckinEnabled(enabled);
       await AsyncStorage.setItem('auto_checkin_enabled', JSON.stringify(enabled));
 
-      // Show success message
-      Alert.alert(
-        t('common.success'),
-        enabled ? t('worker.account.autoCheckinEnabled') : t('worker.account.autoCheckinDisabled')
-      );
+      // Show toast on success (industry standard for settings changes)
+      Toast.show({
+        type: 'success',
+        text1: enabled ? t('worker.account.autoCheckinEnabled') : t('worker.account.autoCheckinDisabled'),
+      });
 
       // Refetch profile to ensure sync
       refetchProfile();
     } catch (err: any) {
       console.error('Failed to save auto check-in preference:', err);
-      Alert.alert(
-        t('common.error'),
-        t('common.somethingWentWrong')
-      );
+      Toast.show({
+        type: 'error',
+        text1: t('common.error'),
+        text2: t('common.somethingWentWrong'),
+      });
     }
   };
 
@@ -344,6 +333,21 @@ export default function WorkerAccountScreen() {
             )}
           </View>
         </ScrollView>
+
+        {/* Auto Check-In Consent Modal */}
+        <ConfirmationModal
+          visible={showConsentModal}
+          onClose={() => setShowConsentModal(false)}
+          onConfirm={async () => {
+            setShowConsentModal(false);
+            await saveAutoCheckinPreference(true);
+          }}
+          title={t('worker.account.autoCheckinConsentTitle')}
+          message={t('worker.account.autoCheckinConsentMessage')}
+          confirmText={t('worker.account.autoCheckinConsentAgree')}
+          cancelText={t('worker.account.autoCheckinConsentCancel')}
+          type="info"
+        />
       </View>
     </AnimatedScreen>
   );
