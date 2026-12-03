@@ -63,12 +63,14 @@ export default function ConfirmationModal({
               onPress={onClose}
               type="outline"
               style={styles.cancelButton}
+              textStyle={styles.buttonText}
             />
             <Button
               title={confirmText}
               onPress={onConfirm}
               type={type === 'danger' ? 'danger' : 'primary'}
               style={styles.confirmButton}
+              textStyle={styles.buttonText}
             />
           </View>
         </Card>
@@ -144,5 +146,8 @@ const styles = StyleSheet.create({
   },
   confirmButton: {
     flex: 1,
+  },
+  buttonText: {
+    fontSize: theme.fontSizes.sm,
   },
 });
