@@ -759,6 +759,18 @@ const localStyles = StyleSheet.create({
     color: theme.colors.bodyText,
     marginTop: 2,
   },
+  checkboxRow: {
+    marginBottom: theme.spacing(2),
+  },
+  checkbox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  checkboxLabel: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.bodyText,
+    marginLeft: theme.spacing(1),
+  },
   fieldRow: {
     marginBottom: theme.spacing(2),
   },
