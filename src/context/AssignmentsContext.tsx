@@ -137,7 +137,7 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
   const [currentGeofenceAssignmentId, setCurrentGeofenceAssignmentId] = useState<string | null>(null); // Assignment worker is currently inside
   
   // Auto check-in state
-  const [autoCheckInTimer, setAutoCheckInTimer] = useState<NodeJS.Timeout | null>(null);
+  const [autoCheckInTimer, setAutoCheckInTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
   const [autoCheckInAssignmentId, setAutoCheckInAssignmentId] = useState<string | null>(null);
   const [lastProcessedEventId, setLastProcessedEventId] = useState<string | null>(null);
 
