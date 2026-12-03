@@ -33,6 +33,8 @@ const TimeOffPage = () => {
   const [editingRecord, setEditingRecord] = useState<TimeOffRecord | null>(null);
   const [formData, setFormData] = useState({
     date: new Date(),
+    endDate: new Date(), // For range selection
+    isRange: false, // Toggle for single day vs range
     type: 'sick_leave' as TimeOffType,
     hours: '8',
     reason: '',
@@ -79,6 +81,8 @@ const TimeOffPage = () => {
     setEditingRecord(null);
     setFormData({
       date: new Date(),
+      endDate: new Date(),
+      isRange: false,
       type: 'sick_leave',
       hours: '8',
       reason: '',
@@ -91,6 +95,8 @@ const TimeOffPage = () => {
     setEditingRecord(record);
     setFormData({
       date: new Date(record.date),
+      endDate: new Date(record.date),
+      isRange: false,
       type: record.time_off_type,
       hours: record.hours.toString(),
       reason: record.reason || '',
@@ -114,14 +120,14 @@ const TimeOffPage = () => {
     setIsSaving(true);
     try {
       if (editingRecord) {
-        // Update existing record
+        // Update existing record (single day only)
         const success = await updateTimeOffRecord(editingRecord.id, {
           date: moment(formData.date).format('YYYY-MM-DD'),
           time_off_type: formData.type,
           hours: hours,
           reason: formData.reason || null,
           notes: formData.notes || null,
-          status: 'approved', // Always approved when manager edits
+          status: 'approved',
           reviewed_by: user?.id || null,
           reviewed_at: new Date().toISOString(),
         });
@@ -132,24 +138,65 @@ const TimeOffPage = () => {
           fetchRecords();
         }
       } else {
-        // Create new record
-        const newRecord = await createTimeOffRecord({
-          worker_id: selectedWorker!.id,
-          date: moment(formData.date).format('YYYY-MM-DD'),
-          time_off_type: formData.type,
-          hours: hours,
-          reason: formData.reason || null,
-          notes: formData.notes || null,
-          status: 'approved', // Always approved when manager creates
-          reviewed_by: user?.id || null,
-          reviewed_at: new Date().toISOString(),
-        });
+        // Create new record(s) - handle range if selected
+        if (formData.isRange) {
+          // Create multiple records for date range
+          const startDate = moment(formData.date);
+          const endDate = moment(formData.endDate);
+          
+          if (endDate.isBefore(startDate)) {
+            Alert.alert(t('manager.timeOff.errorTitle'), 'End date must be after start date');
+            return;
+          }
 
-        if (newRecord) {
-          Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordCreated'));
-          setModalVisible(false);
-          fetchRecords();
+          const daysCount = endDate.diff(startDate, 'days') + 1;
+          if (daysCount > 30) {
+            Alert.alert(t('manager.timeOff.errorTitle'), 'Cannot create more than 30 days at once');
+            return;
+          }
+
+          // Create records for each day in range
+          const promises = [];
+          for (let i = 0; i < daysCount; i++) {
+            const currentDate = moment(startDate).add(i, 'days');
+            promises.push(
+              createTimeOffRecord({
+                worker_id: selectedWorker!.id,
+                date: currentDate.format('YYYY-MM-DD'),
+                time_off_type: formData.type,
+                hours: hours,
+                reason: formData.reason || null,
+                notes: formData.notes || null,
+                status: 'approved',
+                reviewed_by: user?.id || null,
+                reviewed_at: new Date().toISOString(),
+              })
+            );
+          }
+
+          await Promise.all(promises);
+          Alert.alert(t('manager.timeOff.successTitle'), `${daysCount} records created`);
+        } else {
+          // Create single record
+          const newRecord = await createTimeOffRecord({
+            worker_id: selectedWorker!.id,
+            date: moment(formData.date).format('YYYY-MM-DD'),
+            time_off_type: formData.type,
+            hours: hours,
+            reason: formData.reason || null,
+            notes: formData.notes || null,
+            status: 'approved',
+            reviewed_by: user?.id || null,
+            reviewed_at: new Date().toISOString(),
+          });
+
+          if (newRecord) {
+            Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordCreated'));
+          }
         }
+        
+        setModalVisible(false);
+        fetchRecords();
       }
     } catch (error: any) {
       Alert.alert(t('manager.timeOff.errorTitle'), error.message);
@@ -374,13 +421,44 @@ const TimeOffPage = () => {
                   )}
 
                   <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.date')}</Text>
+                    <View style={localStyles.checkboxRow}>
+                      <TouchableOpacity 
+                        style={localStyles.checkbox} 
+                        onPress={() => setFormData({ ...formData, isRange: !formData.isRange, endDate: formData.date })}
+                      >
+                        <Ionicons 
+                          name={formData.isRange ? "checkbox" : "square-outline"} 
+                          size={24} 
+                          color={formData.isRange ? theme.colors.primary : theme.colors.bodyText} 
+                        />
+                        <Text style={localStyles.checkboxLabel} fontType="medium">
+                          {t('manager.timeOff.multipleDays')}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <View style={localStyles.fieldRow}>
+                    <Text style={localStyles.label} fontType="bold">
+                      {formData.isRange ? t('manager.timeOff.startDate') : t('manager.timeOff.date')}
+                    </Text>
                     <CrossPlatformDatePicker
                       value={formData.date}
-                      onDateChange={(date) => setFormData({ ...formData, date })}
+                      onDateChange={(date) => setFormData({ ...formData, date, endDate: formData.isRange ? formData.endDate : date })}
                       mode="date"
                     />
                   </View>
+
+                  {formData.isRange && (
+                    <View style={localStyles.fieldRow}>
+                      <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.endDate')}</Text>
+                      <CrossPlatformDatePicker
+                        value={formData.endDate}
+                        onDateChange={(date) => setFormData({ ...formData, endDate: date })}
+                        mode="date"
+                      />
+                    </View>
+                  )}
 
                   <View style={localStyles.fieldRow}>
                     <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.type')}</Text>

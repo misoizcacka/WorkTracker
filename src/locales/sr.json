@@ -693,7 +693,10 @@
       "dateExists": "Zapis o odsustvu za ovog radnika na ovaj datum već postoji.",
       "invalidHours": "Sati moraju biti između 0 i 24.",
       "invalidDate": "Izaberite važeći datum.",
-      "selectWorkerError": "Izaberite radnika."
+      "selectWorkerError": "Izaberite radnika.",
+      "multipleDays": "Više dana (raspon datuma)",
+      "startDate": "Početni datum",
+      "endDate": "Krajnji datum"
     },
     "reports": {
       "title": "Centar izveštaja",

@@ -693,7 +693,10 @@
       "dateExists": "A time off record already exists for this worker on this date.",
       "invalidHours": "Hours must be between 0 and 24.",
       "invalidDate": "Please select a valid date.",
-      "selectWorkerError": "Please select a worker."
+      "selectWorkerError": "Please select a worker.",
+      "multipleDays": "Multiple days (date range)",
+      "startDate": "Start Date",
+      "endDate": "End Date"
     },
     "reports": {
       "title": "Reports Hub",
