@@ -377,7 +377,7 @@ const TimeOffPage = () => {
                     <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.date')}</Text>
                     <CrossPlatformDatePicker
                       value={formData.date}
-                      onChange={(date) => setFormData({ ...formData, date })}
+                      onDateChange={(date) => setFormData({ ...formData, date })}
                       mode="date"
                     />
                   </View>
