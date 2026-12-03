@@ -421,14 +421,15 @@ export default function Home() {
     const fetchAndSetLocation = async () => {
       if (!isMounted) return;
       try {
-        // Android emulator is slow - use Lowest accuracy and longer timeout for UI display
+        // Use Balanced accuracy for faster location updates (UI display)
         // High accuracy is only needed for check-in verification
-        const accuracy = Platform.OS === 'android' ? Location.Accuracy.Lowest : Location.Accuracy.Balanced;
-        const timeoutMs = Platform.OS === 'android' ? 15000 : 5000; // Longer timeout for Android emulator
-        
-        const locationPromise = Location.getCurrentPositionAsync({ accuracy });
+        const locationPromise = Location.getCurrentPositionAsync({ 
+          accuracy: Location.Accuracy.Balanced,
+          // Android emulator needs longer timeout, but real devices are fast
+          timeoutMs: Platform.OS === 'android' ? 10000 : 5000,
+        });
         const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Location timeout')), timeoutMs)
+          setTimeout(() => reject(new Error('Location timeout')), Platform.OS === 'android' ? 10000 : 5000)
         );
         
         const location = await Promise.race([locationPromise, timeoutPromise]) as any;
