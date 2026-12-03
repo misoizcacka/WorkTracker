@@ -1021,7 +1021,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
           longitude: location.coordinate.longitude,
           notes: "Passive monitoring \(type) - awaiting auto check-in"
         )
-        LocationDbHelper.shared.insertEvent(event)
+        LocationDbHelper.shared.insertLocationEvent(event)
         LocationFileLogger.shared.info("Service", "Event queued locally (no Supabase config yet)")
         return
       }
