@@ -4,7 +4,6 @@ import React, { useEffect, useState, useCallback, useRef } from 'react'; // Adde
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { SessionProvider, useSession } from '../context/AuthContext';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { EmployeesProvider } from '../context/EmployeesContext';
 import { ProjectsProvider } from '../context/ProjectsContext';
 import { AssignmentsProvider } from '../context/AssignmentsContext';
@@ -12,6 +11,17 @@ import { InvitesProvider } from '../context/InvitesContext';
 import { TimeOffProvider } from '../context/TimeOffContext';
 import { Platform, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+
+// Conditionally import KeyboardProvider only for native
+let KeyboardProvider: React.ComponentType<{ children: React.ReactNode }> | null = null;
+if (Platform.OS !== 'web') {
+  try {
+    const { KeyboardProvider: NativeKeyboardProvider } = require('react-native-keyboard-controller');
+    KeyboardProvider = NativeKeyboardProvider;
+  } catch (e) {
+    console.warn('KeyboardProvider not available:', e);
+  }
+}
 
 import { I18nextProvider } from 'react-i18next';
 import i18n, { loadPersistedLanguage } from '../i18n';
@@ -227,24 +237,45 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <KeyboardProvider>
-        <SessionProvider>
-          <I18nextProvider i18n={i18n} key={langKey}>
-            <EmployeesProvider>
-              <ProjectsProvider>
-                <AssignmentsProvider>
-                  <InvitesProvider>
-                    <TimeOffProvider>
-                      <Main />
-                    </TimeOffProvider>
-                  </InvitesProvider>
-                </AssignmentsProvider>
-              </ProjectsProvider>
-            </EmployeesProvider>
-          </I18nextProvider>
-        </SessionProvider>
-        <AppToast />
-      </KeyboardProvider>
+      {KeyboardProvider ? (
+        <KeyboardProvider>
+          <SessionProvider>
+            <I18nextProvider i18n={i18n} key={langKey}>
+              <EmployeesProvider>
+                <ProjectsProvider>
+                  <AssignmentsProvider>
+                    <InvitesProvider>
+                      <TimeOffProvider>
+                        <Main />
+                      </TimeOffProvider>
+                    </InvitesProvider>
+                  </AssignmentsProvider>
+                </ProjectsProvider>
+              </EmployeesProvider>
+            </I18nextProvider>
+          </SessionProvider>
+          <AppToast />
+        </KeyboardProvider>
+      ) : (
+        <>
+          <SessionProvider>
+            <I18nextProvider i18n={i18n} key={langKey}>
+              <EmployeesProvider>
+                <ProjectsProvider>
+                  <AssignmentsProvider>
+                    <InvitesProvider>
+                      <TimeOffProvider>
+                        <Main />
+                      </TimeOffProvider>
+                    </InvitesProvider>
+                  </AssignmentsProvider>
+                </ProjectsProvider>
+              </EmployeesProvider>
+            </I18nextProvider>
+          </SessionProvider>
+          <AppToast />
+        </>
+      )}
     </SafeAreaProvider>
   );
 }
