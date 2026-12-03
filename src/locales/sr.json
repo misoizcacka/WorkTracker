@@ -752,6 +752,8 @@
       "noActivity": "Nema aktivnosti",
       "selectWorkerHint": "Izaberite jednog ili više radnika sa liste da vidite rezime njihovih radnih sati.",
       "totalWorkHours": "Ukupno radnih sati",
+      "workedHours": "Radilo",
+      "timeOffHours": "Odsustvo",
       "totalBreakTime": "Ukupno vreme pauze",
       "totalCorrection": "Ukupno korekcija",
       "totalPayableHours": "Ukupno za isplatu",

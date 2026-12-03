@@ -752,6 +752,8 @@
       "noActivity": "No activity",
       "selectWorkerHint": "Select one or more workers from the list to view their work hours summary.",
       "totalWorkHours": "Total Work Hours",
+      "workedHours": "Worked",
+      "timeOffHours": "Time Off",
       "totalBreakTime": "Total Break Time",
       "totalCorrection": "Total Correction",
       "totalPayableHours": "Total Payable",

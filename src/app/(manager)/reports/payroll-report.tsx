@@ -546,7 +546,7 @@ const PayrollReport = () => {
     await exportWorkbookToExcel(wb, fileName);
   };
 
-  const tableMinWidth = 1200;
+  const tableMinWidth = 1300; // Increased from 1200 for extra time_off column
 
   return (
     <AnimatedScreen>
@@ -722,9 +722,10 @@ const PayrollReport = () => {
             <View style={{ minWidth: tableMinWidth, flex: 1 }}>
                 <View style={styles.tableHeader}>
                 <Text style={[styles.tableHeaderText, styles.colEmployee]} fontType="bold">{t('manager.reports.employeeName')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.totalWorkHours')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.break')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.correction')}</Text>
+                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.workedHours')}</Text>
+                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.timeOffHours')}</Text>
+                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.breakMin')}</Text>
+                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.correctionMin')}</Text>
                 <Text style={[styles.tableHeaderText, styles.colPayable]} fontType="bold">{t('manager.reports.payableHours')}</Text>
                 <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.hourlyRate')}</Text>
                 <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.totalPay')}</Text>
@@ -743,6 +744,7 @@ const PayrollReport = () => {
                     <View key={item.worker_id} style={styles.tableRow}>
                         <Text style={[styles.tableCell, styles.colEmployee]} fontType="medium">{item.worker_name}</Text>
                         <Text style={[styles.tableCell, styles.colNumeric]} fontType="regular">{item.total_work_hours.toFixed(2)}</Text>
+                        <Text style={[styles.tableCell, styles.colNumeric]} fontType="regular">{(item.time_off_hours || 0).toFixed(2)}</Text>
                         <Text style={[styles.tableCell, styles.colNumeric]} fontType="regular">{item.total_break_minutes}</Text>
                         <Text style={[styles.tableCell, styles.colNumeric, { color: item.total_correction_minutes >= 0 ? theme.colors.success : theme.colors.danger }]} fontType="medium">
                             {item.total_correction_minutes >= 0 ? '+' : ''}{item.total_correction_minutes}
