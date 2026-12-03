@@ -427,14 +427,14 @@ const TimeOffPage = () => {
                   <Button
                     title={t('common.cancel')}
                     onPress={() => setDeleteModalVisible(false)}
-                    variant="secondary"
+                    type="outline"
                     disabled={isSaving}
                     style={localStyles.deleteFooterButton}
                   />
                   <Button
                     title={t('manager.timeOff.delete')}
                     onPress={confirmDelete}
-                    variant="danger"
+                    type="danger"
                     loading={isSaving}
                     disabled={isSaving}
                     style={localStyles.deleteFooterButton}
