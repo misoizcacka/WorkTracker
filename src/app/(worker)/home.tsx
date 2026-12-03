@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { StyleSheet, Alert, ScrollView, ActivityIndicator, Linking, TouchableOpacity, RefreshControl, Platform, Image, AppState } from "react-native";
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import * as BackgroundLocation from '../../../modules/background-location';
