@@ -106,6 +106,10 @@ export default function WorkerAccountScreen() {
           console.error('Failed to log consent:', consentError);
           // Don't block the toggle if consent logging fails
         }
+
+        // Trigger immediate check: if worker is already inside a geofence, start auto check-in flow
+        // This allows enabling auto check-in while already at the site
+        router.push('/(worker)/home?triggerAutoCheckIn=true');
       }
 
       // Update local state and AsyncStorage

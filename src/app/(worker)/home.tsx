@@ -37,6 +37,8 @@ export default function Home() {
   const { profile } = useEmployeeProfile();
   const { loadInitialProjects, isLoading: projectsLoading, projects } = useProjects();
   const { t } = useTranslation();
+  const router = useRouter();
+  const params = useLocalSearchParams();
   
   const isDisabled = profile?.status === 'disabled';
   const [currentDate, setCurrentDate] = useState(moment().format('YYYY-MM-DD'));
@@ -479,6 +481,34 @@ export default function Home() {
   }, [workerMapLocation, targetProjectLocation]);
 
   const passiveMonitoringStarted = useRef(false);
+
+  // Check if already inside geofence when auto check-in is enabled from settings
+  useEffect(() => {
+    const checkImmediateAutoCheckIn = async () => {
+      if (params.triggerAutoCheckIn !== 'true' || checkedIn || !assignmentAtCurrentLocation || !user?.id || !workerMapLocation) {
+        return;
+      }
+
+      console.log('[Home] Auto check-in enabled while inside geofence:', assignmentAtCurrentLocation.id);
+      
+      // Clear the parameter
+      router.replace('/(worker)/home');
+      
+      // Manually insert an enter_geofence event so the polling system picks it up
+      await saveLocalTransitionEvent({
+        timestamp: new Date().toISOString(),
+        type: 'enter_geofence',
+        assignmentId: assignmentAtCurrentLocation.id,
+        latitude: workerMapLocation.latitude,
+        longitude: workerMapLocation.longitude,
+        notes: 'Auto check-in enabled while already inside geofence',
+      });
+      
+      console.log('[Home] Inserted synthetic enter_geofence event - polling will trigger auto check-in');
+    };
+
+    checkImmediateAutoCheckIn();
+  }, [params.triggerAutoCheckIn, checkedIn, assignmentAtCurrentLocation, user?.id, workerMapLocation]);
 
   // Passive geofence monitoring for auto check-in (Phase 2A)
   // Starts OS-level geofence monitoring when auto check-in is enabled and worker is NOT checked in
