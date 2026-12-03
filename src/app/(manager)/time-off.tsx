@@ -582,18 +582,6 @@ const TimeOffPage = () => {
                       )}
                     </View>
                   </View>
-                      <View style={localStyles.typeSelector}>
-                        <TouchableOpacity
-                          style={[localStyles.typeOption, formData.type === 'unpaid_leave' && localStyles.typeOptionSelected]}
-                          onPress={() => setFormData({ ...formData, type: 'unpaid_leave' })}
-                        >
-                          <Text style={[localStyles.typeOptionText, formData.type === 'unpaid_leave' && localStyles.typeOptionTextSelected]} fontType="medium">
-                            {getTypeLabel('unpaid_leave')}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  </View>
 
                   <View style={localStyles.fieldRow}>
                     <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.hours')}</Text>
