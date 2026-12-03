@@ -309,7 +309,10 @@
       "sessionStarted": "Started {{time}}",
       "timeElapsed": "time elapsed",
       "sessionDuration": "{{hours}}h {{minutes}}m",
-      "checkInRadius": "Check-in zone"
+      "checkInRadius": "Check-in zone",
+      "autoCheckedIn": "Automatically checked in",
+      "autoCheckInUndo": "Undo",
+      "autoCheckInUndone": "Auto check-in cancelled"
     },
     "account": {
       "title": "Account Settings",
@@ -326,7 +329,16 @@
       "legalNotice": "Legal Notice (Impressum)",
       "language": "Language",
       "locationDiagnostics": "Location Diagnostics",
-      "support": "Help & Support"
+      "support": "Help & Support",
+      "autoCheckin": "Automatic Check-In",
+      "autoCheckinDescription": "Automatically check in when you enter a work site",
+      "autoCheckinNotice": "When enabled, you'll be automatically checked in as soon as you enter a geofence. You can still check out manually.",
+      "autoCheckinEnabled": "Auto check-in is enabled",
+      "autoCheckinDisabled": "Auto check-in is disabled",
+      "autoCheckinConsentTitle": "Enable Automatic Check-In?",
+      "autoCheckinConsentMessage": "When enabled, Koordinate will automatically check you in when you enter a work site geofence.\n\nYou will:\n• Be checked in without pressing a button\n• Get a notification when it happens\n• Have 30 seconds to undo it\n• Still need to check out manually\n\nLocation tracking works the same way as manual check-in. You can disable this feature at any time.",
+      "autoCheckinConsentAgree": "Enable Auto Check-In",
+      "autoCheckinConsentCancel": "Not Now"
     },
     "dashboard": {
       "title": "Personal Dashboard",

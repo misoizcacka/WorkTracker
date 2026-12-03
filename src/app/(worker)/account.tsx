@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { StyleSheet, View, ScrollView, TouchableOpacity, Linking, Alert } from 'react-native';
 import { Image } from '../../components/SecureImage';
 import { Text } from "../../components/Themed";
@@ -14,14 +14,131 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "../../components/LanguagePicker";
 import { useAssignments } from "../../context/AssignmentsContext";
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import AnimatedToggleSwitch from "../../components/AnimatedToggleSwitch";
+import { supabase } from "../../utils/supabase";
 
 export default function WorkerAccountScreen() {
   const { bottom: tabBarHeight } = useSafeAreaInsets();
   const { signOut, user, userRole, userCompanyName } = useSession()!;
-  const { profile } = useEmployeeProfile();
+  const { profile, refetch: refetchProfile } = useEmployeeProfile();
   const { activeWorkSession } = useAssignments();
   const router = useRouter();
   const { t } = useTranslation();
+  const [autoCheckinEnabled, setAutoCheckinEnabled] = useState(false);
+  const [isLoadingAutoCheckin, setIsLoadingAutoCheckin] = useState(true);
+
+  // Load auto check-in preference on mount
+  useEffect(() => {
+    loadAutoCheckinPreference();
+  }, [profile]);
+
+  const loadAutoCheckinPreference = async () => {
+    if (!profile?.id) {
+      setIsLoadingAutoCheckin(false);
+      return;
+    }
+
+    try {
+      // Load from database
+      const { data, error } = await supabase
+        .from('employees')
+        .select('auto_checkin_enabled')
+        .eq('id', profile.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error('Error loading auto check-in preference:', error);
+      } else if (data) {
+        setAutoCheckinEnabled(data.auto_checkin_enabled || false);
+        // Also save to AsyncStorage for quick access
+        await AsyncStorage.setItem('auto_checkin_enabled', JSON.stringify(data.auto_checkin_enabled || false));
+      }
+    } catch (err) {
+      console.error('Failed to load auto check-in preference:', err);
+    } finally {
+      setIsLoadingAutoCheckin(false);
+    }
+  };
+
+  const handleAutoCheckinToggle = async (newValue: boolean) => {
+    if (!profile?.id) return;
+
+    if (newValue) {
+      // Show consent dialog when enabling
+      Alert.alert(
+        t('worker.account.autoCheckinConsentTitle'),
+        t('worker.account.autoCheckinConsentMessage'),
+        [
+          {
+            text: t('worker.account.autoCheckinConsentCancel'),
+            style: 'cancel',
+          },
+          {
+            text: t('worker.account.autoCheckinConsentAgree'),
+            onPress: async () => {
+              await saveAutoCheckinPreference(newValue);
+            },
+          },
+        ]
+      );
+    } else {
+      // No consent dialog needed when disabling
+      await saveAutoCheckinPreference(newValue);
+    }
+  };
+
+  const saveAutoCheckinPreference = async (enabled: boolean) => {
+    if (!profile?.id) return;
+
+    try {
+      // Update database
+      const { error: updateError } = await supabase
+        .from('employees')
+        .update({ auto_checkin_enabled: enabled })
+        .eq('id', profile.id);
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      // Log consent for GDPR compliance
+      if (enabled) {
+        const { error: consentError } = await supabase
+          .from('auto_checkin_consents')
+          .insert({
+            employee_id: profile.id,
+            company_id: profile.company_id,
+            consent_given: true,
+            consent_timestamp: new Date().toISOString(),
+          });
+
+        if (consentError) {
+          console.error('Failed to log consent:', consentError);
+          // Don't block the toggle if consent logging fails
+        }
+      }
+
+      // Update local state and AsyncStorage
+      setAutoCheckinEnabled(enabled);
+      await AsyncStorage.setItem('auto_checkin_enabled', JSON.stringify(enabled));
+
+      // Show success message
+      Alert.alert(
+        t('common.success'),
+        enabled ? t('worker.account.autoCheckinEnabled') : t('worker.account.autoCheckinDisabled')
+      );
+
+      // Refetch profile to ensure sync
+      refetchProfile();
+    } catch (err: any) {
+      console.error('Failed to save auto check-in preference:', err);
+      Alert.alert(
+        t('common.error'),
+        t('common.somethingWentWrong')
+      );
+    }
+  };
 
   const handleSignOut = () => {
     if (activeWorkSession) {
@@ -119,6 +236,40 @@ export default function WorkerAccountScreen() {
                   <Text style={styles.settingsLabel} fontType="medium">{t('worker.account.language')}</Text>
                 </View>
                 <LanguagePicker />
+              </View>
+            </Card>
+
+            {/* Auto Check-In Toggle */}
+            <Card style={styles.settingsCard}>
+              <View style={styles.autoCheckinContainer}>
+                <View style={styles.autoCheckinHeader}>
+                  <View style={styles.autoCheckinLeft}>
+                    <View style={styles.autoCheckinIcon}>
+                      <Ionicons name="enter-outline" size={18} color={theme.colors.primary} />
+                    </View>
+                    <View style={styles.autoCheckinText}>
+                      <Text style={styles.autoCheckinLabel} fontType="medium">
+                        {t('worker.account.autoCheckin')}
+                      </Text>
+                      <Text style={styles.autoCheckinDescription}>
+                        {t('worker.account.autoCheckinDescription')}
+                      </Text>
+                    </View>
+                  </View>
+                  <AnimatedToggleSwitch
+                    isOn={autoCheckinEnabled}
+                    onToggle={handleAutoCheckinToggle}
+                    disabled={isLoadingAutoCheckin}
+                  />
+                </View>
+                {autoCheckinEnabled && (
+                  <View style={styles.autoCheckinNotice}>
+                    <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary} />
+                    <Text style={styles.autoCheckinNoticeText}>
+                      {t('worker.account.autoCheckinNotice')}
+                    </Text>
+                  </View>
+                )}
               </View>
             </Card>
 
@@ -368,5 +519,57 @@ const styles = StyleSheet.create({
   diagnosticsButtonText: {
     fontSize: theme.fontSizes.sm,
     color: theme.colors.primary,
+  },
+  autoCheckinContainer: {
+    paddingVertical: theme.spacing(1),
+    paddingHorizontal: theme.spacing(1),
+  },
+  autoCheckinHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  autoCheckinLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginRight: theme.spacing(2),
+  },
+  autoCheckinIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.primary + '10',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: theme.spacing(1.5),
+  },
+  autoCheckinText: {
+    flex: 1,
+  },
+  autoCheckinLabel: {
+    fontSize: 14,
+    color: theme.colors.headingText,
+    marginBottom: 2,
+  },
+  autoCheckinDescription: {
+    fontSize: 12,
+    color: theme.colors.disabledText,
+    lineHeight: 16,
+  },
+  autoCheckinNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing(1),
+    marginTop: theme.spacing(2),
+    paddingTop: theme.spacing(2),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderColor,
+  },
+  autoCheckinNoticeText: {
+    flex: 1,
+    fontSize: 12,
+    color: theme.colors.bodyText,
+    lineHeight: 16,
   },
 });

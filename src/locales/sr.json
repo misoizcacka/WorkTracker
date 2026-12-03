@@ -309,7 +309,10 @@
       "sessionStarted": "Započeto {{time}}",
       "timeElapsed": "proteklo vreme",
       "sessionDuration": "{{hours}}h {{minutes}}m",
-      "checkInRadius": "Zona prijave"
+      "checkInRadius": "Zona prijave",
+      "autoCheckedIn": "Automatski prijavljeni",
+      "autoCheckInUndo": "Poništi",
+      "autoCheckInUndone": "Automatska prijava poništena"
     },
     "account": {
       "title": "Podešavanja naloga",
@@ -326,7 +329,16 @@
       "legalNotice": "Pravno obaveštenje (Impressum)",
       "language": "Jezik",
       "locationDiagnostics": "Dijagnostika lokacije",
-      "support": "Pomoć i podrška"
+      "support": "Pomoć i podrška",
+      "autoCheckin": "Automatska prijava",
+      "autoCheckinDescription": "Automatski se prijavite kada uđete na lokaciju rada",
+      "autoCheckinNotice": "Kada je omogućeno, bićete automatski prijavljeni čim uđete u geofence. I dalje možete ručno da se odjavite.",
+      "autoCheckinEnabled": "Automatska prijava je omogućena",
+      "autoCheckinDisabled": "Automatska prijava je onemogućena",
+      "autoCheckinConsentTitle": "Omogućiti automatsku prijavu?",
+      "autoCheckinConsentMessage": "Kada je omogućeno, Koordinate će vas automatski prijaviti kada uđete u geofence lokacije rada.\n\nBićete:\n• Prijavljeni bez pritiskanja dugmeta\n• Obavešteni kada se to desi\n• Imaćete 30 sekundi da poništite\n• I dalje morate ručno da se odjavite\n\nPraćenje lokacije radi na isti način kao ručna prijava. Možete onemogućiti ovu funkciju u bilo kom trenutku.",
+      "autoCheckinConsentAgree": "Omogući automatsku prijavu",
+      "autoCheckinConsentCancel": "Ne sada"
     },
     "dashboard": {
       "title": "Lična kontrolna tabla",
