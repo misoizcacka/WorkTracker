@@ -970,6 +970,14 @@
       "difference": "Difference:",
       "confirmChanges": "Confirm Changes",
       "cancelScheduled": "Cancel Scheduled Downgrade",
+      "cancelSubscription": "Cancel Subscription",
+      "cancelTitle": "Cancel Subscription?",
+      "cancelMessage": "Your subscription will remain active until {{date}}, then it will be canceled. You can reactivate anytime.",
+      "cancelConfirm": "Yes, Cancel Subscription",
+      "cancelSuccess": "Subscription Canceled",
+      "cancelSuccessMessage": "Your subscription will end at the current period. You can reactivate anytime.",
+      "cancelError": "Cancellation Failed",
+      "cancelErrorMessage": "Could not cancel subscription. Please contact support.",
       "footerNote": "All prices include VAT where applicable. Stripe prorates upgrades immediately, while downgrades apply on the next renewal."
     },
     "companySetup": {
