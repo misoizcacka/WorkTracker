@@ -30,6 +30,8 @@ const TimeOffPage = () => {
   const [selectedYear, setSelectedYear] = useState(moment().year());
   
   const [isModalVisible, setModalVisible] = useState(false);
+  const [isDeleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [recordToDelete, setRecordToDelete] = useState<TimeOffRecord | null>(null);
   const [editingRecord, setEditingRecord] = useState<TimeOffRecord | null>(null);
   const [formData, setFormData] = useState({
     date: new Date(),
@@ -220,50 +222,23 @@ const TimeOffPage = () => {
   };
 
   const handleDelete = (record: TimeOffRecord) => {
-    console.log('Delete clicked for record:', record.id);
+    setRecordToDelete(record);
+    setDeleteModalVisible(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!recordToDelete) return;
     
-    if (Platform.OS === 'web') {
-      // Web browser confirm dialog
-      const confirmed = window.confirm(
-        `${t('manager.timeOff.deleteTitle')}\n\n${t('manager.timeOff.deleteConfirm')}`
-      );
-      
-      if (confirmed) {
-        (async () => {
-          console.log('Deleting record:', record.id);
-          const success = await deleteTimeOffRecord(record.id);
-          console.log('Delete result:', success);
-          if (success) {
-            await fetchRecords();
-          } else {
-            window.alert(`${t('manager.timeOff.errorTitle')}: ${t('manager.timeOff.failedToDelete')}`);
-          }
-        })();
-      }
+    setIsSaving(true);
+    const success = await deleteTimeOffRecord(recordToDelete.id);
+    setIsSaving(false);
+    
+    if (success) {
+      setDeleteModalVisible(false);
+      setRecordToDelete(null);
+      await fetchRecords();
     } else {
-      // Mobile Alert.alert
-      Alert.alert(
-        t('manager.timeOff.deleteTitle'),
-        t('manager.timeOff.deleteConfirm'),
-        [
-          { text: t('common.cancel'), style: 'cancel' },
-          {
-            text: t('manager.timeOff.delete'),
-            style: 'destructive',
-            onPress: async () => {
-              console.log('Deleting record:', record.id);
-              const success = await deleteTimeOffRecord(record.id);
-              console.log('Delete result:', success);
-              if (success) {
-                Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordDeleted'));
-                await fetchRecords();
-              } else {
-                Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.failedToDelete'));
-              }
-            },
-          },
-        ]
-      );
+      Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.failedToDelete'));
     }
   };
 
@@ -429,6 +404,66 @@ const TimeOffPage = () => {
               </Card>
             </View>
           </View>
+
+          {/* Delete Confirmation Modal */}
+          <Modal
+            animationType="fade"
+            transparent={true}
+            visible={isDeleteModalVisible}
+            onRequestClose={() => setDeleteModalVisible(false)}
+          >
+            <View style={localStyles.centeredView}>
+              <Card style={localStyles.deleteModalCard}>
+                <View style={localStyles.deleteModalHeader}>
+                  <Ionicons name="trash-outline" size={32} color={theme.colors.danger} />
+                  <Text style={localStyles.deleteModalTitle} fontType="bold">
+                    {t('manager.timeOff.deleteTitle')}
+                  </Text>
+                </View>
+                
+                <View style={localStyles.deleteModalContent}>
+                  <Text style={localStyles.deleteModalText} fontType="regular">
+                    {t('manager.timeOff.deleteConfirm')}
+                  </Text>
+                  {recordToDelete && (
+                    <View style={localStyles.deleteRecordInfo}>
+                      <Text style={localStyles.deleteRecordDate} fontType="medium">
+                        {moment(recordToDelete.date).format('MMMM D, YYYY')}
+                      </Text>
+                      <Text style={localStyles.deleteRecordType} fontType="regular">
+                        {getTypeLabel(recordToDelete.time_off_type)} • {recordToDelete.hours}h
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={localStyles.deleteModalFooter}>
+                  <TouchableOpacity
+                    style={localStyles.deleteCancelButton}
+                    onPress={() => setDeleteModalVisible(false)}
+                    disabled={isSaving}
+                  >
+                    <Text style={localStyles.deleteCancelButtonText} fontType="medium">
+                      {t('common.cancel')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[localStyles.deleteConfirmButton, isSaving && localStyles.deleteConfirmButtonDisabled]}
+                    onPress={confirmDelete}
+                    disabled={isSaving}
+                  >
+                    {isSaving ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={localStyles.deleteConfirmButtonText} fontType="bold">
+                        {t('manager.timeOff.delete')}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </Card>
+            </View>
+          </Modal>
 
           {/* Modal for creating/editing time off */}
           <Modal
@@ -763,6 +798,80 @@ const localStyles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.5)',
     padding: theme.spacing(2),
+  },
+  deleteModalCard: {
+    width: '100%',
+    maxWidth: 450,
+    padding: 0,
+  },
+  deleteModalHeader: {
+    alignItems: 'center',
+    padding: theme.spacing(3),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderColor,
+  },
+  deleteModalTitle: {
+    fontSize: theme.fontSizes.xl,
+    color: theme.colors.danger,
+    marginTop: theme.spacing(1),
+  },
+  deleteModalContent: {
+    padding: theme.spacing(3),
+  },
+  deleteModalText: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.bodyText,
+    textAlign: 'center',
+    marginBottom: theme.spacing(2),
+  },
+  deleteRecordInfo: {
+    backgroundColor: theme.colors.background,
+    padding: theme.spacing(2),
+    borderRadius: theme.radius.md,
+    alignItems: 'center',
+  },
+  deleteRecordDate: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+  },
+  deleteRecordType: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+    marginTop: theme.spacing(0.5),
+  },
+  deleteModalFooter: {
+    flexDirection: 'row',
+    padding: theme.spacing(2),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderColor,
+    gap: theme.spacing(2),
+  },
+  deleteCancelButton: {
+    flex: 1,
+    paddingVertical: theme.spacing(1.5),
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+    alignItems: 'center',
+  },
+  deleteCancelButtonText: {
+    color: theme.colors.bodyText,
+    fontSize: theme.fontSizes.md,
+  },
+  deleteConfirmButton: {
+    flex: 1,
+    paddingVertical: theme.spacing(1.5),
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.danger,
+    alignItems: 'center',
+  },
+  deleteConfirmButtonDisabled: {
+    opacity: 0.6,
+  },
+  deleteConfirmButtonText: {
+    color: '#fff',
+    fontSize: theme.fontSizes.md,
   },
   modalCard: {
     width: '100%',
