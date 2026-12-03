@@ -134,7 +134,10 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
         .delete()
         .eq('id', id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Delete error:', error);
+        throw error;
+      }
 
       // Remove from local state
       setTimeOffRecords(prev => prev.filter(record => record.id !== id));

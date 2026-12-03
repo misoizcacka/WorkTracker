@@ -146,36 +146,50 @@ const TimeOffPage = () => {
           
           if (endDate.isBefore(startDate)) {
             Alert.alert(t('manager.timeOff.errorTitle'), 'End date must be after start date');
+            setIsSaving(false);
             return;
           }
 
           const daysCount = endDate.diff(startDate, 'days') + 1;
-          if (daysCount > 30) {
-            Alert.alert(t('manager.timeOff.errorTitle'), 'Cannot create more than 30 days at once');
+          if (daysCount > 90) {
+            Alert.alert(t('manager.timeOff.errorTitle'), 'Cannot create more than 90 days at once. Please use shorter ranges.');
+            setIsSaving(false);
             return;
           }
 
           // Create records for each day in range
-          const promises = [];
+          let successCount = 0;
+          let failCount = 0;
+          
           for (let i = 0; i < daysCount; i++) {
             const currentDate = moment(startDate).add(i, 'days');
-            promises.push(
-              createTimeOffRecord({
-                worker_id: selectedWorker!.id,
-                date: currentDate.format('YYYY-MM-DD'),
-                time_off_type: formData.type,
-                hours: hours,
-                reason: formData.reason || null,
-                notes: formData.notes || null,
-                status: 'approved',
-                reviewed_by: user?.id || null,
-                reviewed_at: new Date().toISOString(),
-              })
-            );
+            const result = await createTimeOffRecord({
+              worker_id: selectedWorker!.id,
+              date: currentDate.format('YYYY-MM-DD'),
+              time_off_type: formData.type,
+              hours: hours,
+              reason: formData.reason || null,
+              notes: formData.notes || null,
+              status: 'approved',
+              reviewed_by: user?.id || null,
+              reviewed_at: new Date().toISOString(),
+            });
+            
+            if (result) {
+              successCount++;
+            } else {
+              failCount++;
+            }
           }
 
-          await Promise.all(promises);
-          Alert.alert(t('manager.timeOff.successTitle'), `${daysCount} records created`);
+          if (successCount > 0) {
+            Alert.alert(
+              t('manager.timeOff.successTitle'), 
+              `${successCount} record(s) created${failCount > 0 ? `, ${failCount} failed (may already exist)` : ''}`
+            );
+          } else {
+            Alert.alert(t('manager.timeOff.errorTitle'), 'Failed to create records. They may already exist for these dates.');
+          }
         } else {
           // Create single record
           const newRecord = await createTimeOffRecord({
@@ -218,7 +232,9 @@ const TimeOffPage = () => {
             const success = await deleteTimeOffRecord(record.id);
             if (success) {
               Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordDeleted'));
-              fetchRecords();
+              await fetchRecords(); // Refresh the list
+            } else {
+              Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.failedToDelete'));
             }
           },
         },
