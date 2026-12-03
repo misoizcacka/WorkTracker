@@ -289,8 +289,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
             <Ionicons name="close-circle-outline" size={24} color={theme.colors.bodyText} />
           </TouchableOpacity>
           <Text style={styles.modalTitle}>{isEditMode ? 'Edit Project' : 'Create New Project'}</Text>
-          <ScrollView 
-            style={styles.scrollContainer} 
+          <ScrollView
+            style={styles.scrollContainer}
             contentContainerStyle={styles.scrollContentContainer}
             keyboardShouldPersistTaps="handled"
           >
