@@ -1,4 +1,4 @@
-{
+﻿{
   "common": {
     "ok": "OK",
     "pricing": "Preise",
@@ -317,6 +317,15 @@
       "accessDescription": "Verwenden Sie einen Einladungscode Ihres Vorgesetzten, um sich auf einem anderen Gerät anzumelden.",
       "company": "Unternehmen",
       "logOut": "Abmelden",
+      "autoCheckin": "Automatisches Einchecken",
+      "autoCheckinDescription": "Automatisch einchecken, wenn Sie eine Baustelle betreten",
+      "autoCheckinNotice": "Wenn aktiviert, werden Sie automatisch eingecheckt, sobald Sie einen Geofence betreten. Sie können sich weiterhin manuell auschecken.",
+      "autoCheckinEnabled": "Auto-Check-in ist aktiviert",
+      "autoCheckinDisabled": "Auto-Check-in ist deaktiviert",
+      "autoCheckinConsentTitle": "Automatisches Einchecken aktivieren?",
+      "autoCheckinConsentMessage": "Wenn Sie eine Baustelle betreten, werden Sie automatisch eingecheckt.\n\nSie erhalten eine Benachrichtigung mit 30 Sekunden zum Rückgängig machen. Sie können dies jederzeit deaktivieren.",
+      "autoCheckinConsentAgree": "Auto-Check-in aktivieren",
+      "autoCheckinConsentCancel": "Nicht jetzt",
       "cannotSignOut": "Abmeldung nicht möglich",
       "checkOutFirst": "Bitte beenden Sie zuerst Ihre aktuelle Arbeitssitzung.",
       "dataRights": "Datenschutzrechte (privacy@koordinate.app)",
