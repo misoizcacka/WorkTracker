@@ -22,7 +22,7 @@
   },
   "pricing": {
     "simpleTransparentPricingTitle": "Jednostavno i transparentno",
-    "simpleTransparentPricingDescription": "Jedan plan, bez iznenađenja. Plaćate fiksnu osnovnu naknadu plus mali iznos po aktivnom radniku €” ništa više.",
+    "simpleTransparentPricingDescription": "Jedan plan, bez iznenađenja. Plaćate fiksnu osnovnu naknadu plus mali iznos po aktivnom radniku — ništa više.",
     "singlePlanTitle": "Jedinstveni plan",
     "workerPerMonth": "radnik/mesec",
     "howManyWorkers": "Koliko radnika?",
@@ -38,7 +38,7 @@
     "faq4Q": "Ima li skrivenih troškova ili dugoročnih ugovora?",
     "faq4A": "Nema skrivenih troškova i ugovora. Plaćate mesečno i možete otkazati u bilo kom trenutku iz podešavanja naloga. Vaš pristup se nastavlja do kraja plaćenog perioda.",
     "faq5Q": "Šta je potrebno radnicima da koriste aplikaciju?",
-    "faq5A": "Radnici instaliraju besplatnu Koordinate aplikaciju na svoj Android ili iOS telefon. Vi ih pozivate kodom €” nije potrebna email adresa. Oni nikada ne vide informacije o naplati.",
+    "faq5A": "Radnici instaliraju besplatnu Koordinate aplikaciju na svoj Android ili iOS telefon. Vi ih pozivate kodom — nije potrebna email adresa. Oni nikada ne vide informacije o naplati.",
     "faq6Q": "Kako praćenje lokacije funkcioniše za radnike?",
     "faq6A": "Kada se radnik prijavi na zadatak, aplikacija prati njihovu GPS lokaciju u pozadini i šalje periodična ažuriranja. Praćenje se automatski zaustavlja kada se odjave. Radnici su obavešteni o praćenju u aplikaciji."
   },
