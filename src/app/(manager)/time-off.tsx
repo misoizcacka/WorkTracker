@@ -82,7 +82,7 @@ const TimeOffPage = () => {
     setFormData({
       date: new Date(),
       endDate: new Date(),
-      isRange: false,
+      isRange: true, // Default to range
       type: 'sick_leave',
       hours: '8',
       reason: '',
@@ -443,7 +443,7 @@ const TimeOffPage = () => {
                       {formData.isRange ? t('manager.timeOff.startDate') : t('manager.timeOff.date')}
                     </Text>
                     <CrossPlatformDatePicker
-                      value={formData.date}
+                      date={formData.date}
                       onDateChange={(date) => setFormData({ ...formData, date, endDate: formData.isRange ? formData.endDate : date })}
                       mode="date"
                     />
@@ -453,9 +453,10 @@ const TimeOffPage = () => {
                     <View style={localStyles.fieldRow}>
                       <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.endDate')}</Text>
                       <CrossPlatformDatePicker
-                        value={formData.endDate}
+                        date={formData.endDate}
                         onDateChange={(date) => setFormData({ ...formData, endDate: date })}
                         mode="date"
+                        minDate={formData.date}
                       />
                     </View>
                   )}
