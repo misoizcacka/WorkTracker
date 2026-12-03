@@ -5,7 +5,7 @@ import { Text } from '../../../components/Themed';
 import AnimatedScreen from '../../../components/AnimatedScreen';
 import { Card } from '../../../components/Card';
 import { supabase } from '../../../utils/supabase';
-import { WorkSession } from '~/types';
+import { WorkSession, TimeOffRecord } from '~/types';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../../theme';
@@ -22,9 +22,11 @@ interface WorkerTimesheetData {
   employee_number: string | null;
   worker_name: string;
   sessions: WorkSession[];
+  timeOffRecords: TimeOffRecord[];
   total_work_hours: number;
   total_break_minutes: number;
   total_correction_minutes: number;
+  total_time_off_hours: number;
   payable_hours: number;
   effective_hourly_rate: number | null;
   total_pay: number | null;
@@ -61,6 +63,7 @@ const WorkerTimesheetReport = () => {
   const [selectedMonth, setSelectedMonth] = useState(initialMonth.month);
   const [selectedYear, setSelectedYear] = useState(initialMonth.year);
   const [allSessions, setAllSessions] = useState<WorkSession[]>([]);
+  const [allTimeOffRecords, setAllTimeOffRecords] = useState<TimeOffRecord[]>([]);
   const [hourlyRate, setHourlyRate] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -80,6 +83,7 @@ const WorkerTimesheetReport = () => {
   useEffect(() => {
     if (!selectedWorkerId) {
       setAllSessions([]);
+      setAllTimeOffRecords([]);
       setHourlyRate(null);
       return;
     }
@@ -99,6 +103,18 @@ const WorkerTimesheetReport = () => {
           .lte('start_time', endOfYear)
           .order('start_time', { ascending: true });
 
+        // Fetch time off records for the entire year
+        const startOfYearDate = moment().year(selectedYear).startOf('year').format('YYYY-MM-DD');
+        const endOfYearDate = moment().year(selectedYear).endOf('year').format('YYYY-MM-DD');
+
+        const timeOffPromise = supabase
+          .from('time_off_records')
+          .select('*')
+          .eq('worker_id', selectedWorkerId)
+          .gte('date', startOfYearDate)
+          .lte('date', endOfYearDate)
+          .order('date', { ascending: true });
+
         // Fetch the effective hourly rate for the selected month
         const monthStart = moment().year(selectedYear).month(selectedMonth - 1).startOf('month').toISOString();
         const ratePromise = supabase
@@ -110,10 +126,17 @@ const WorkerTimesheetReport = () => {
           .limit(1)
           .maybeSingle();
 
-        const [sessionsResult, rateResult] = await Promise.all([sessionsPromise, ratePromise]);
+        const [sessionsResult, timeOffResult, rateResult] = await Promise.all([sessionsPromise, timeOffPromise, ratePromise]);
 
         if (sessionsResult.error) throw sessionsResult.error;
         setAllSessions(sessionsResult.data || []);
+
+        if (timeOffResult.error) throw timeOffResult.error;
+        // Filter only paid time off types
+        const paidTimeOff = (timeOffResult.data || []).filter(
+          record => record.time_off_type !== 'unpaid_leave'
+        );
+        setAllTimeOffRecords(paidTimeOff);
 
         if (rateResult.error && rateResult.error.code !== 'PGRST116') {
           console.error('Error fetching hourly rate:', rateResult.error);
@@ -122,6 +145,7 @@ const WorkerTimesheetReport = () => {
       } catch (error) {
         console.error('Error fetching data:', error);
         setAllSessions([]);
+        setAllTimeOffRecords([]);
         setHourlyRate(null);
       } finally {
         setLoading(false);
@@ -144,6 +168,12 @@ const WorkerTimesheetReport = () => {
       return sessionDate.isSameOrAfter(startOfMonth) && sessionDate.isSameOrBefore(endOfMonth);
     });
 
+    // Filter time off records for the selected month
+    const monthTimeOff = allTimeOffRecords.filter(record => {
+      const recordDate = moment(record.date);
+      return recordDate.isSameOrAfter(startOfMonth) && recordDate.isSameOrBefore(endOfMonth);
+    });
+
     // Calculate totals locally
     let total_work_hours = 0;
     let total_break_minutes = 0;
@@ -158,7 +188,11 @@ const WorkerTimesheetReport = () => {
       }
     });
 
-    const payable_hours = total_work_hours - (total_break_minutes / 60) + (total_correction_minutes / 60);
+    // Calculate total time off hours
+    const total_time_off_hours = monthTimeOff.reduce((sum, record) => sum + record.hours, 0);
+
+    const worked_hours = total_work_hours - (total_break_minutes / 60) + (total_correction_minutes / 60);
+    const payable_hours = worked_hours + total_time_off_hours;
     const total_pay = hourlyRate ? payable_hours * hourlyRate : null;
 
     return {
@@ -166,14 +200,16 @@ const WorkerTimesheetReport = () => {
       employee_number: selectedWorker.employee_number || null,
       worker_name: selectedWorker.full_name,
       sessions: monthSessions,
+      timeOffRecords: monthTimeOff,
       total_work_hours,
       total_break_minutes,
       total_correction_minutes,
+      total_time_off_hours,
       payable_hours,
       effective_hourly_rate: hourlyRate,
       total_pay,
     };
-  }, [selectedWorkerId, selectedWorker, selectedMonth, selectedYear, allSessions, hourlyRate]);
+  }, [selectedWorkerId, selectedWorker, selectedMonth, selectedYear, allSessions, allTimeOffRecords, hourlyRate]);
 
   const handlePrevMonth = () => {
     const newDate = moment({ year: selectedYear, month: selectedMonth - 1 }).subtract(1, 'month');
@@ -285,6 +321,38 @@ const WorkerTimesheetReport = () => {
     );
   };
 
+  const renderTimeOffRow = (record: TimeOffRecord) => {
+    return (
+      <View key={record.id} style={styles.timeOffRow}>
+        <View style={styles.timeOffDateCell}>
+          <Text style={styles.sessionDateText} fontType="medium">
+            {moment(record.date).format('MMM D')}
+          </Text>
+          <Text style={styles.sessionDayText} fontType="regular">
+            {moment(record.date).format('ddd')}
+          </Text>
+        </View>
+        <View style={styles.timeOffTypeCell}>
+          <View style={[styles.timeOffTypeBadge, { backgroundColor: theme.colors.primary + '20' }]}>
+            <Text style={[styles.timeOffTypeText, { color: theme.colors.primary }]} fontType="medium">
+              {t(`manager.timeOff.types.${record.time_off_type}`)}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.timeOffHoursCell}>
+          <Text style={styles.sessionDurationText} fontType="medium">
+            {record.hours}h
+          </Text>
+        </View>
+        <View style={styles.timeOffReasonCell}>
+          <Text style={styles.timeOffReasonText} fontType="regular" numberOfLines={2}>
+            {record.reason || '—'}
+          </Text>
+        </View>
+      </View>
+    );
+  };
+
   return (
     <AnimatedScreen>
       <View style={styles.pageHeader}>
@@ -371,6 +439,14 @@ const WorkerTimesheetReport = () => {
                   <SummaryStatsPanel
                     stats={[
                       {
+                        label: t('manager.reports.workedHours'),
+                        value: `${(timesheetData.total_work_hours - (timesheetData.total_break_minutes / 60) + (timesheetData.total_correction_minutes / 60)).toFixed(1)}h`,
+                      },
+                      {
+                        label: t('manager.reports.timeOffHours'),
+                        value: `${timesheetData.total_time_off_hours.toFixed(1)}h`,
+                      },
+                      {
                         label: t('manager.reports.payableHours'),
                         value: `${timesheetData.payable_hours.toFixed(1)}h`,
                         highlight: true,
@@ -404,6 +480,7 @@ const WorkerTimesheetReport = () => {
 
                 {/* Sessions Table */}
                 <Card style={styles.sessionsCard}>
+                  <Text style={styles.sectionTitle} fontType="bold">{t('manager.reports.workSessions')}</Text>
                   {timesheetData.sessions.length === 0 ? (
                     <View style={styles.noSessionsContainer}>
                       <Ionicons name="calendar-outline" size={48} color={theme.colors.borderColor} />
@@ -440,6 +517,30 @@ const WorkerTimesheetReport = () => {
                     </>
                   )}
                 </Card>
+
+                {/* Time Off Table */}
+                {timesheetData.timeOffRecords.length > 0 && (
+                  <Card style={[styles.sessionsCard, styles.timeOffCard]}>
+                    <Text style={styles.sectionTitle} fontType="bold">{t('manager.reports.paidTimeOff')}</Text>
+                    <View style={styles.timeOffTableHeader}>
+                      <View style={styles.timeOffDateCell}>
+                        <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.date')}</Text>
+                      </View>
+                      <View style={styles.timeOffTypeCell}>
+                        <Text style={styles.tableHeaderText} fontType="bold">{t('manager.timeOff.type')}</Text>
+                      </View>
+                      <View style={styles.timeOffHoursCell}>
+                        <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.hours')}</Text>
+                      </View>
+                      <View style={styles.timeOffReasonCell}>
+                        <Text style={styles.tableHeaderText} fontType="bold">{t('manager.timeOff.reason')}</Text>
+                      </View>
+                    </View>
+                    <ScrollView style={styles.timeOffScrollView} contentContainerStyle={styles.timeOffContent}>
+                      {timesheetData.timeOffRecords.map(renderTimeOffRow)}
+                    </ScrollView>
+                  </Card>
+                )}
               </>
             ) : null}
           </View>
@@ -635,6 +736,17 @@ const styles = StyleSheet.create({
     flex: 1,
     overflow: 'hidden',
   },
+  sectionTitle: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+    padding: theme.spacing(2),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderColor,
+  },
+  timeOffCard: {
+    marginTop: theme.spacing(2),
+    maxHeight: 300,
+  },
   tableContainer: {
     flex: 1,
   },
@@ -751,6 +863,59 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.pageBackground,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  timeOffTableHeader: {
+    flexDirection: 'row',
+    backgroundColor: theme.colors.cardBackground,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderColor,
+    paddingVertical: theme.spacing(2),
+  },
+  timeOffScrollView: {
+    flex: 1,
+  },
+  timeOffContent: {
+    paddingBottom: theme.spacing(2),
+  },
+  timeOffRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderColor,
+    paddingVertical: theme.spacing(2),
+  },
+  timeOffDateCell: {
+    flex: 1.5,
+    paddingHorizontal: theme.spacing(2),
+    alignItems: 'flex-start',
+  },
+  timeOffTypeCell: {
+    flex: 2,
+    paddingHorizontal: theme.spacing(2),
+    alignItems: 'flex-start',
+  },
+  timeOffHoursCell: {
+    flex: 1,
+    paddingHorizontal: theme.spacing(2),
+    alignItems: 'center',
+  },
+  timeOffReasonCell: {
+    flex: 3,
+    paddingHorizontal: theme.spacing(2),
+    alignItems: 'flex-start',
+  },
+  timeOffTypeBadge: {
+    paddingHorizontal: theme.spacing(1.5),
+    paddingVertical: theme.spacing(0.5),
+    borderRadius: theme.radius.sm,
+  },
+  timeOffTypeText: {
+    fontSize: theme.fontSizes.xs,
+    textTransform: 'capitalize',
+  },
+  timeOffReasonText: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
   },
 });
 
