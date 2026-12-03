@@ -324,7 +324,7 @@
       "autoCheckinDisabled": "Automatisk incheckning är inaktiverad",
       "autoCheckinConsentTitle": "Aktivera automatisk incheckning?",
       "autoCheckinConsentMessage": "När du kommer till en arbetsplats checkas du automatiskt in.\n\nDu får ett meddelande med 30 sekunder att ångra det. Du kan inaktivera detta när som helst.",
-      "autoCheckinConsentAgree": "Aktivera automatisk incheckning",
+      "autoCheckinConsentAgree": "Aktivera",
       "autoCheckinConsentCancel": "Inte nu",
                                    "cannotSignOut":  "Kan inte logga ut",
                                    "checkOutFirst":  "VÃ¤nligen checka ut frÃ¥n din nuvarande arbetssession innan du loggar ut.",

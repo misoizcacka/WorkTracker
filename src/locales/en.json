@@ -346,7 +346,7 @@
       "autoCheckinDisabled": "Auto check-in is disabled",
       "autoCheckinConsentTitle": "Enable Automatic Check-In?",
       "autoCheckinConsentMessage": "When you enter a work site, you'll be checked in automatically.\n\nYou'll get a notification with 30 seconds to undo it. You can disable this anytime.",
-      "autoCheckinConsentAgree": "Enable Auto Check-In",
+      "autoCheckinConsentAgree": "Enable",
       "autoCheckinConsentCancel": "Not Now"
     },
     "dashboard": {

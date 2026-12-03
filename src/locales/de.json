@@ -324,7 +324,7 @@
       "autoCheckinDisabled": "Auto-Check-in ist deaktiviert",
       "autoCheckinConsentTitle": "Automatisches Einchecken aktivieren?",
       "autoCheckinConsentMessage": "Wenn Sie eine Baustelle betreten, werden Sie automatisch eingecheckt.\n\nSie erhalten eine Benachrichtigung mit 30 Sekunden zum Rückgängig machen. Sie können dies jederzeit deaktivieren.",
-      "autoCheckinConsentAgree": "Auto-Check-in aktivieren",
+      "autoCheckinConsentAgree": "Aktivieren",
       "autoCheckinConsentCancel": "Nicht jetzt",
       "cannotSignOut": "Abmeldung nicht möglich",
       "checkOutFirst": "Bitte beenden Sie zuerst Ihre aktuelle Arbeitssitzung.",

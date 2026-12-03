@@ -324,7 +324,7 @@
       "autoCheckinDisabled": "Auto-inchecken is uitgeschakeld",
       "autoCheckinConsentTitle": "Automatisch inchecken inschakelen?",
       "autoCheckinConsentMessage": "Wanneer u een werklocatie betreedt, wordt u automatisch ingecheckt.\n\nU ontvangt een melding met 30 seconden om het ongedaan te maken. U kunt dit op elk moment uitschakelen.",
-      "autoCheckinConsentAgree": "Auto-inchecken inschakelen",
+      "autoCheckinConsentAgree": "Inschakelen",
       "autoCheckinConsentCancel": "Niet nu",
                                    "cannotSignOut":  "Kan niet uitloggen",
                                    "checkOutFirst":  "Sluit eerst uw huidige werksessie af voordat u uitlogt.",

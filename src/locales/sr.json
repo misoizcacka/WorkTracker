@@ -346,7 +346,7 @@
       "autoCheckinDisabled": "Automatska prijava je onemogućena",
       "autoCheckinConsentTitle": "Omogućiti automatsku prijavu?",
       "autoCheckinConsentMessage": "Kada uđete na lokaciju rada, biće te automatski prijavljeni.\n\nDobićete obaveštenje sa 30 sekundi da poništite. Možete onemogućiti ovo u bilo kom trenutku.",
-      "autoCheckinConsentAgree": "Omogući automatsku prijavu",
+      "autoCheckinConsentAgree": "Omogući",
       "autoCheckinConsentCancel": "Ne sada"
     },
     "dashboard": {

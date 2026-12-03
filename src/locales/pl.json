@@ -324,7 +324,7 @@
       "autoCheckinDisabled": "Automatyczne zameldowanie jest wyłączone",
       "autoCheckinConsentTitle": "Włączyć automatyczne zameldowanie?",
       "autoCheckinConsentMessage": "Gdy wejdziesz na teren pracy, zostaniesz automatycznie zameldowany.\n\nOtrzymasz powiadomienie z 30 sekundami na cofnięcie. Możesz to wyłączyć w dowolnym momencie.",
-      "autoCheckinConsentAgree": "Włącz automatyczne zameldowanie",
+      "autoCheckinConsentAgree": "Włącz",
       "autoCheckinConsentCancel": "Nie teraz",
                                    "cannotSignOut":  "Nie moÅ¼na siÄ™ wylogowaÄ‡",
                                    "checkOutFirst":  "Przed wylogowaniem zakoÅ„cz bieÅ¼Ä…cÄ… sesjÄ™ pracy.",

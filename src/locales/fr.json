@@ -324,7 +324,7 @@
       "autoCheckinDisabled": "Le pointage automatique est désactivé",
       "autoCheckinConsentTitle": "Activer le pointage automatique?",
       "autoCheckinConsentMessage": "Lorsque vous entrerez sur un chantier, vous serez automatiquement pointé.\n\nVous recevrez une notification avec 30 secondes pour l'annuler. Vous pouvez le désactiver à tout moment.",
-      "autoCheckinConsentAgree": "Activer le pointage automatique",
+      "autoCheckinConsentAgree": "Activer",
       "autoCheckinConsentCancel": "Pas maintenant",
                                    "cannotSignOut":  "DÃ©connexion impossible",
                                    "checkOutFirst":  "Veuillez terminer votre session de travail en cours avant de vous dÃ©connecter.",
