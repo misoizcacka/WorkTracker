@@ -113,6 +113,52 @@ export default function ManageSubscriptionScreen() {
     }
   };
 
+  const handleCancelSubscription = () => {
+    Alert.alert(
+      t('manager.subscription.cancelTitle'),
+      t('manager.subscription.cancelMessage', { date: nextCycleDate || moment(userSubscriptionPeriodEnd).format('MMMM D, YYYY') }),
+      [
+        {
+          text: t('common.cancel'),
+          style: 'cancel',
+        },
+        {
+          text: t('manager.subscription.cancelConfirm'),
+          style: 'destructive',
+          onPress: async () => {
+            setIsSaving(true);
+            try {
+              const { data, error } = await supabase.functions.invoke('cancel-subscription', {
+                body: { companyId: userCompanyId }
+              });
+
+              if (error) throw error;
+              if (data?.error) throw new Error(data.error);
+
+              Toast.show({
+                type: 'success',
+                text1: t('manager.subscription.cancelSuccess'),
+                text2: data?.message || t('manager.subscription.cancelSuccessMessage'),
+              });
+
+              await refreshUser();
+              router.push('/(manager)/dashboard');
+            } catch (err: any) {
+              console.error('Cancel Error:', err);
+              Toast.show({
+                type: 'error',
+                text1: t('manager.subscription.cancelError'),
+                text2: err?.message || t('manager.subscription.cancelErrorMessage'),
+              });
+            } finally {
+              setIsSaving(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   if (isInitialLoading || employeesContext?.loading) {
     return (
       <AnimatedScreen>
@@ -239,6 +285,15 @@ export default function ManageSubscriptionScreen() {
             disabled={!hasChanges || isSaving}
             loading={isSaving}
             style={styles.primaryButton}
+          />
+
+          <Button 
+            title={t('manager.subscription.cancelSubscription')}
+            onPress={handleCancelSubscription}
+            disabled={isSaving}
+            type="outline"
+            style={styles.cancelButton}
+            textStyle={styles.cancelButtonText}
           />
           
           <Text style={styles.footerNote}>
@@ -452,6 +507,13 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.primary,
     borderRadius: theme.radius.lg,
     marginTop: theme.spacing(2),
+  },
+  cancelButton: {
+    marginTop: theme.spacing(1),
+    borderColor: theme.colors.danger,
+  },
+  cancelButtonText: {
+    color: theme.colors.danger,
   },
   footerNote: {
     fontSize: 11,
