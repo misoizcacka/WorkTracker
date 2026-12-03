@@ -128,3 +128,32 @@ export interface WorkSession {
   synced?: boolean; // New: 0 for false, 1 for true in SQLite
   worker_assignments?: AssignmentRecord;
 }
+
+export type TimeOffType = 
+  | 'sick_leave'
+  | 'vacation'
+  | 'public_holiday'
+  | 'parental_leave'
+  | 'medical_appointment'
+  | 'unpaid_leave'
+  | 'other';
+
+export type TimeOffStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+
+export interface TimeOffRecord {
+  id: string; // uuid
+  company_id: string; // uuid
+  worker_id: string; // uuid
+  time_off_type: TimeOffType;
+  date: string; // DATE (YYYY-MM-DD)
+  hours: number; // decimal(5,2) - hours to pay
+  start_time?: string | null; // TIME - optional for partial days
+  end_time?: string | null; // TIME - optional for partial days
+  reason?: string | null; // Worker's reason
+  notes?: string | null; // Manager's notes
+  status: TimeOffStatus;
+  reviewed_by?: string | null; // uuid - manager who approved/rejected
+  reviewed_at?: string | null; // timestamp
+  created_at: string; // timestamp
+  updated_at: string; // timestamp
+}

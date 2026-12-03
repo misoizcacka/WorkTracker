@@ -9,6 +9,7 @@ import { EmployeesProvider } from '../context/EmployeesContext';
 import { ProjectsProvider } from '../context/ProjectsContext';
 import { AssignmentsProvider } from '../context/AssignmentsContext';
 import { InvitesProvider } from '../context/InvitesContext';
+import { TimeOffProvider } from '../context/TimeOffContext';
 import { Platform, View, Text, TouchableOpacity } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
@@ -233,7 +234,9 @@ export default function RootLayout() {
               <ProjectsProvider>
                 <AssignmentsProvider>
                   <InvitesProvider>
-                    <Main />
+                    <TimeOffProvider>
+                      <Main />
+                    </TimeOffProvider>
                   </InvitesProvider>
                 </AssignmentsProvider>
               </ProjectsProvider>

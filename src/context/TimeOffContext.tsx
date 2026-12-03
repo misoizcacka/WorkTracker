@@ -1,0 +1,172 @@
+import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
+import { supabase } from '../utils/supabase';
+import { TimeOffRecord } from '../types';
+import { useSession } from './AuthContext';
+import { Alert } from 'react-native';
+
+interface TimeOffContextType {
+  timeOffRecords: TimeOffRecord[];
+  isLoading: boolean;
+  createTimeOffRecord: (record: Omit<TimeOffRecord, 'id' | 'created_at' | 'updated_at' | 'company_id'>) => Promise<TimeOffRecord | null>;
+  updateTimeOffRecord: (id: string, updates: Partial<TimeOffRecord>) => Promise<boolean>;
+  deleteTimeOffRecord: (id: string) => Promise<boolean>;
+  fetchTimeOffRecords: (startDate?: string, endDate?: string) => Promise<void>;
+  fetchTimeOffForWorker: (workerId: string, startDate: string, endDate: string) => Promise<TimeOffRecord[]>;
+}
+
+const TimeOffContext = createContext<TimeOffContextType | undefined>(undefined);
+
+export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { userCompanyId } = useSession();
+  const [timeOffRecords, setTimeOffRecords] = useState<TimeOffRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Fetch all time off records for the company (optional date range)
+  const fetchTimeOffRecords = async (startDate?: string, endDate?: string) => {
+    if (!userCompanyId) return;
+    
+    setIsLoading(true);
+    try {
+      let query = supabase
+        .from('time_off_records')
+        .select('*')
+        .eq('company_id', userCompanyId);
+
+      if (startDate) {
+        query = query.gte('date', startDate);
+      }
+      if (endDate) {
+        query = query.lte('date', endDate);
+      }
+
+      const { data, error } = await query.order('date', { ascending: false });
+
+      if (error) throw error;
+      setTimeOffRecords(data || []);
+    } catch (error: any) {
+      console.error('Error fetching time off records:', error);
+      Alert.alert('Error', error.message || 'Failed to fetch time off records');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Fetch time off records for a specific worker and date range
+  const fetchTimeOffForWorker = async (workerId: string, startDate: string, endDate: string): Promise<TimeOffRecord[]> => {
+    if (!userCompanyId) return [];
+    
+    try {
+      const { data, error } = await supabase
+        .from('time_off_records')
+        .select('*')
+        .eq('company_id', userCompanyId)
+        .eq('worker_id', workerId)
+        .gte('date', startDate)
+        .lte('date', endDate)
+        .order('date', { ascending: true });
+
+      if (error) throw error;
+      return data || [];
+    } catch (error: any) {
+      console.error('Error fetching time off for worker:', error);
+      return [];
+    }
+  };
+
+  // Create a new time off record
+  const createTimeOffRecord = async (
+    record: Omit<TimeOffRecord, 'id' | 'created_at' | 'updated_at' | 'company_id'>
+  ): Promise<TimeOffRecord | null> => {
+    if (!userCompanyId) {
+      Alert.alert('Error', 'Company ID not found');
+      return null;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('time_off_records')
+        .insert({
+          ...record,
+          company_id: userCompanyId,
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+      
+      // Add to local state
+      setTimeOffRecords(prev => [data, ...prev]);
+      return data;
+    } catch (error: any) {
+      console.error('Error creating time off record:', error);
+      Alert.alert('Error', error.message || 'Failed to create time off record');
+      return null;
+    }
+  };
+
+  // Update an existing time off record
+  const updateTimeOffRecord = async (id: string, updates: Partial<TimeOffRecord>): Promise<boolean> => {
+    try {
+      const { error } = await supabase
+        .from('time_off_records')
+        .update(updates)
+        .eq('id', id);
+
+      if (error) throw error;
+
+      // Update local state
+      setTimeOffRecords(prev =>
+        prev.map(record => (record.id === id ? { ...record, ...updates } : record))
+      );
+      return true;
+    } catch (error: any) {
+      console.error('Error updating time off record:', error);
+      Alert.alert('Error', error.message || 'Failed to update time off record');
+      return false;
+    }
+  };
+
+  // Delete a time off record
+  const deleteTimeOffRecord = async (id: string): Promise<boolean> => {
+    try {
+      const { error } = await supabase
+        .from('time_off_records')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      // Remove from local state
+      setTimeOffRecords(prev => prev.filter(record => record.id !== id));
+      return true;
+    } catch (error: any) {
+      console.error('Error deleting time off record:', error);
+      Alert.alert('Error', error.message || 'Failed to delete time off record');
+      return false;
+    }
+  };
+
+  return (
+    <TimeOffContext.Provider
+      value={{
+        timeOffRecords,
+        isLoading,
+        createTimeOffRecord,
+        updateTimeOffRecord,
+        deleteTimeOffRecord,
+        fetchTimeOffRecords,
+        fetchTimeOffForWorker,
+      }}
+    >
+      {children}
+    </TimeOffContext.Provider>
+  );
+};
+
+export const useTimeOff = (): TimeOffContextType => {
+  const context = useContext(TimeOffContext);
+  if (!context) {
+    throw new Error('useTimeOff must be used within a TimeOffProvider');
+  }
+  return context;
+};

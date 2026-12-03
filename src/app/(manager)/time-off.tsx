@@ -1,0 +1,808 @@
+import React, { useState, useContext, useMemo, useEffect, useCallback } from 'react';
+import { View, StyleSheet, ScrollView, Modal, Alert, ActivityIndicator, FlatList, TouchableOpacity, Platform } from 'react-native';
+import { TextInput } from '../../components/Input';
+import { Text } from '../../components/Themed';
+import moment from 'moment';
+import AnimatedScreen from '../../components/AnimatedScreen';
+import SubNavBar from '../../components/SubNavBar';
+import { Card } from '../../components/Card';
+import { theme } from '../../theme';
+import { EmployeesContext } from '../../context/EmployeesContext';
+import { useTimeOff } from '../../context/TimeOffContext';
+import { Employee, TimeOffRecord, TimeOffType, TimeOffStatus } from '~/types';
+import ThemedInput from '~/components/ThemedInput';
+import { Ionicons } from '@expo/vector-icons';
+import { Button } from '~/components/Button';
+import UserAvatar from '~/components/UserAvatar';
+import CrossPlatformDatePicker from '../../components/CrossPlatformDatePicker';
+import { useTranslation } from 'react-i18next';
+import { useSession } from '~/context/AuthContext';
+
+const TimeOffPage = () => {
+  const { employees } = useContext(EmployeesContext)!;
+  const { timeOffRecords, isLoading, createTimeOffRecord, updateTimeOffRecord, deleteTimeOffRecord, fetchTimeOffRecords } = useTimeOff();
+  const { user } = useSession();
+  const { t } = useTranslation();
+
+  const [selectedWorker, setSelectedWorker] = useState<Employee | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState(moment().month() + 1);
+  const [selectedYear, setSelectedYear] = useState(moment().year());
+  
+  const [isModalVisible, setModalVisible] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<TimeOffRecord | null>(null);
+  const [formData, setFormData] = useState({
+    date: new Date(),
+    type: 'sick_leave' as TimeOffType,
+    hours: '8',
+    reason: '',
+    notes: '',
+    status: 'approved' as TimeOffStatus,
+  });
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handlePrevMonth = () => {
+    const newDate = moment({ year: selectedYear, month: selectedMonth - 1 }).subtract(1, 'month');
+    setSelectedYear(newDate.year());
+    setSelectedMonth(newDate.month() + 1);
+  };
+
+  const handleNextMonth = () => {
+    const newDate = moment({ year: selectedYear, month: selectedMonth - 1 }).add(1, 'month');
+    setSelectedYear(newDate.year());
+    setSelectedMonth(newDate.month() + 1);
+  };
+
+  const filteredWorkers = useMemo(() => {
+    return employees.filter((employee: Employee) =>
+      employee.full_name.toLowerCase().includes(searchTerm.toLowerCase()) &&
+      employee.role === 'worker' &&
+      employee.status === 'active'
+    );
+  }, [employees, searchTerm]);
+
+  const fetchRecords = useCallback(async () => {
+    const startOfMonth = moment().year(selectedYear).month(selectedMonth - 1).startOf('month').format('YYYY-MM-DD');
+    const endOfMonth = moment().year(selectedYear).month(selectedMonth - 1).endOf('month').format('YYYY-MM-DD');
+    await fetchTimeOffRecords(startOfMonth, endOfMonth);
+  }, [selectedMonth, selectedYear, fetchTimeOffRecords]);
+
+  useEffect(() => {
+    fetchRecords();
+  }, [fetchRecords]);
+
+  const filteredRecords = useMemo(() => {
+    if (!selectedWorker) return [];
+    return timeOffRecords.filter(record => record.worker_id === selectedWorker.id);
+  }, [timeOffRecords, selectedWorker]);
+
+  const openCreateModal = () => {
+    setEditingRecord(null);
+    setFormData({
+      date: new Date(),
+      type: 'sick_leave',
+      hours: '8',
+      reason: '',
+      notes: '',
+      status: 'approved',
+    });
+    setModalVisible(true);
+  };
+
+  const openEditModal = (record: TimeOffRecord) => {
+    setEditingRecord(record);
+    setFormData({
+      date: new Date(record.date),
+      type: record.time_off_type,
+      hours: record.hours.toString(),
+      reason: record.reason || '',
+      notes: record.notes || '',
+      status: record.status,
+    });
+    setModalVisible(true);
+  };
+
+  const handleSave = async () => {
+    if (!selectedWorker && !editingRecord) {
+      Alert.alert(t('manager.timeOff.error'), 'Please select a worker');
+      return;
+    }
+
+    const hours = parseFloat(formData.hours);
+    if (isNaN(hours) || hours <= 0 || hours > 24) {
+      Alert.alert(t('manager.timeOff.error'), 'Hours must be between 0 and 24');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      if (editingRecord) {
+        // Update existing record
+        const success = await updateTimeOffRecord(editingRecord.id, {
+          date: moment(formData.date).format('YYYY-MM-DD'),
+          time_off_type: formData.type,
+          hours: hours,
+          reason: formData.reason || null,
+          notes: formData.notes || null,
+          status: formData.status,
+          reviewed_by: user?.id || null,
+          reviewed_at: new Date().toISOString(),
+        });
+
+        if (success) {
+          Alert.alert(t('manager.timeOff.updated', { defaultValue: 'Success' }), t('manager.timeOff.updated', { defaultValue: 'Time off record updated' }));
+          setModalVisible(false);
+          fetchRecords();
+        }
+      } else {
+        // Create new record
+        const newRecord = await createTimeOffRecord({
+          worker_id: selectedWorker!.id,
+          date: moment(formData.date).format('YYYY-MM-DD'),
+          time_off_type: formData.type,
+          hours: hours,
+          reason: formData.reason || null,
+          notes: formData.notes || null,
+          status: formData.status,
+          reviewed_by: user?.id || null,
+          reviewed_at: new Date().toISOString(),
+        });
+
+        if (newRecord) {
+          Alert.alert(t('manager.timeOff.created', { defaultValue: 'Success' }), t('manager.timeOff.created', { defaultValue: 'Time off record created' }));
+          setModalVisible(false);
+          fetchRecords();
+        }
+      }
+    } catch (error: any) {
+      Alert.alert(t('manager.timeOff.error'), error.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = (record: TimeOffRecord) => {
+    Alert.alert(
+      t('manager.timeOff.confirmDelete', { defaultValue: 'Delete Time Off Record?' }),
+      t('manager.timeOff.confirmDeleteMessage', { defaultValue: 'This will permanently remove this time off record. The worker will not be paid for these hours.' }),
+      [
+        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
+        {
+          text: t('common.delete', { defaultValue: 'Delete' }),
+          style: 'destructive',
+          onPress: async () => {
+            const success = await deleteTimeOffRecord(record.id);
+            if (success) {
+              Alert.alert(t('manager.timeOff.deleted', { defaultValue: 'Success' }), t('manager.timeOff.deleted', { defaultValue: 'Time off record deleted' }));
+              fetchRecords();
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const getTypeLabel = (type: TimeOffType) => {
+    const labels = {
+      sick_leave: t('manager.timeOff.types.sickLeave', { defaultValue: 'Sick Leave' }),
+      vacation: t('manager.timeOff.types.vacation', { defaultValue: 'Vacation' }),
+      public_holiday: t('manager.timeOff.types.publicHoliday', { defaultValue: 'Public Holiday' }),
+      parental_leave: t('manager.timeOff.types.parentalLeave', { defaultValue: 'Parental Leave' }),
+      medical_appointment: t('manager.timeOff.types.medicalAppointment', { defaultValue: 'Medical Appointment' }),
+      unpaid_leave: t('manager.timeOff.types.unpaidLeave', { defaultValue: 'Unpaid Leave' }),
+      other: t('manager.timeOff.types.other', { defaultValue: 'Other' }),
+    };
+    return labels[type] || type;
+  };
+
+  const getStatusBadge = (status: TimeOffStatus) => {
+    const styles: Record<TimeOffStatus, { bg: string; text: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
+      approved: { bg: '#10B981', text: '#fff', icon: 'checkmark-circle' },
+      pending: { bg: '#F59E0B', text: '#fff', icon: 'time' },
+      rejected: { bg: '#EF4444', text: '#fff', icon: 'close-circle' },
+      cancelled: { bg: '#6B7280', text: '#fff', icon: 'ban' },
+    };
+    const style = styles[status];
+    return (
+      <View style={[localStyles.statusBadge, { backgroundColor: style.bg }]}>
+        <Ionicons name={style.icon} size={14} color={style.text} />
+        <Text style={[localStyles.statusBadgeText, { color: style.text }]} fontType="medium">
+          {status.charAt(0).toUpperCase() + status.slice(1)}
+        </Text>
+      </View>
+    );
+  };
+
+  const _renderWorkerItem = ({ item }: { item: Employee }) => {
+    const isSelected = selectedWorker?.id === item.id;
+    return (
+      <TouchableOpacity onPress={() => setSelectedWorker(item)} style={[localStyles.workerItem, isSelected && localStyles.selectedWorkerItem]}>
+        <Ionicons
+          name={isSelected ? 'checkbox' : 'square-outline'}
+          size={20}
+          color={isSelected ? theme.colors.primary : theme.colors.bodyText}
+          style={localStyles.workerIcon}
+        />
+        <UserAvatar avatarUrl={item.avatar_url} size={40} style={localStyles.avatar} />
+        <View style={localStyles.itemInfo}>
+          <Text style={[localStyles.itemName, isSelected && localStyles.selectedWorkerText]} fontType="medium">{item.full_name}</Text>
+          {item.employee_number && (
+            <Text style={localStyles.itemSubtext} fontType="regular">#{item.employee_number}</Text>
+          )}
+        </View>
+        {isSelected && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
+      </TouchableOpacity>
+    );
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <SubNavBar items={[
+        { label: t('manager.navigation.employees'), href: '/(manager)/employees' },
+        { label: t('manager.navigation.assignments'), href: '/(manager)/worker-assignments' },
+        { label: t('manager.navigation.corrections'), href: '/(manager)/corrections' },
+        { label: t('manager.navigation.timeOff', { defaultValue: 'Time Off' }), href: '/(manager)/time-off' },
+      ]} />
+      <AnimatedScreen>
+        <View style={localStyles.pageHeader}>
+          <Text style={localStyles.pageTitle} fontType="bold">{t('manager.timeOff.title', { defaultValue: 'Time Off Management' })}</Text>
+          <Text style={localStyles.pageSubtitle}>{t('manager.timeOff.subtitle', { defaultValue: 'Manage paid and unpaid time off' })}</Text>
+        </View>
+        <View style={localStyles.mainContentCard}>
+          <View style={localStyles.mainLayout}>
+            <View style={localStyles.leftPanel}>
+              <Text style={localStyles.panelTitle} fontType="medium">{t('manager.timeOff.workers', { defaultValue: 'Workers' })}</Text>
+              <TextInput
+                style={localStyles.searchInput}
+                placeholder={t('manager.timeOff.searchWorkers', { defaultValue: 'Search workers...' })}
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+                placeholderTextColor="#999"
+              />
+              <FlatList
+                data={filteredWorkers}
+                renderItem={_renderWorkerItem}
+                keyExtractor={item => item.id}
+                contentContainerStyle={localStyles.workerListContent}
+              />
+            </View>
+
+            <View style={localStyles.rightPanel}>
+              <View style={localStyles.sessionHeaderControls}>
+                <View style={localStyles.monthNavigator}>
+                  <TouchableOpacity style={localStyles.monthNavButton} onPress={handlePrevMonth}>
+                    <Ionicons name="chevron-back" size={24} color={theme.colors.primary} />
+                  </TouchableOpacity>
+                  <Text style={localStyles.monthDisplayText} fontType="bold">
+                    {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
+                  </Text>
+                  <TouchableOpacity style={localStyles.monthNavButton} onPress={handleNextMonth}>
+                    <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
+                  </TouchableOpacity>
+                </View>
+                {selectedWorker && (
+                  <Button
+                    title={t('manager.timeOff.addTimeOff', { defaultValue: '+ Add Time Off' })}
+                    onPress={openCreateModal}
+                    style={localStyles.addButton}
+                  />
+                )}
+              </View>
+
+              <Card style={localStyles.tableWrapperCard}>
+                {selectedWorker === null ? (
+                  <View style={localStyles.noRecordsContainer}>
+                    <Ionicons name="calendar-outline" size={48} color={theme.colors.disabledText} />
+                    <Text style={localStyles.noRecordsText} fontType="regular">{t('manager.timeOff.selectWorker', { defaultValue: 'Select a worker to view their time off records' })}</Text>
+                  </View>
+                ) : isLoading ? (
+                  <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 50 }}/>
+                ) : filteredRecords.length === 0 ? (
+                  <View style={localStyles.noRecordsContainer}>
+                    <Ionicons name="calendar-clear-outline" size={48} color={theme.colors.disabledText} />
+                    <Text style={localStyles.noRecordsText} fontType="regular">{t('manager.timeOff.noRecords', { defaultValue: 'No time off records for this month' })}</Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={localStyles.tableHeaderRow}>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">Date</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">Type</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">Hours</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">Reason</Text>
+                      <Text style={localStyles.tableHeaderCell} fontType="bold">Status</Text>
+                      <Text style={localStyles.tableHeaderCellActions}></Text>
+                    </View>
+                    <ScrollView contentContainerStyle={localStyles.recordsListContent}>
+                      {filteredRecords.map((record: TimeOffRecord) => (
+                        <View key={record.id} style={localStyles.tableRow}>
+                          <View style={localStyles.tableCell}>
+                            <Text style={localStyles.tableCellText} fontType="regular">{moment(record.date).format('MMM D, YYYY')}</Text>
+                          </View>
+                          <View style={localStyles.tableCell}>
+                            <Text style={localStyles.tableCellText} fontType="regular">{getTypeLabel(record.time_off_type)}</Text>
+                          </View>
+                          <View style={localStyles.tableCell}>
+                            <Text style={localStyles.tableCellText} fontType="medium">{record.hours}h</Text>
+                          </View>
+                          <View style={localStyles.tableCell}>
+                            <Text style={localStyles.tableCellText} fontType="regular" numberOfLines={1}>
+                              {record.reason || '—'}
+                            </Text>
+                          </View>
+                          <View style={localStyles.tableCell}>
+                            {getStatusBadge(record.status)}
+                          </View>
+                          <View style={localStyles.tableCellActions}>
+                            <TouchableOpacity onPress={() => openEditModal(record)} style={localStyles.actionButton}>
+                              <Ionicons name="pencil-outline" size={16} color={theme.colors.iconColor} />
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => handleDelete(record)} style={[localStyles.actionButton, { marginLeft: 8 }]}>
+                              <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      ))}
+                    </ScrollView>
+                  </>
+                )}
+              </Card>
+            </View>
+          </View>
+
+          {/* Modal for creating/editing time off */}
+          <Modal
+            animationType="fade"
+            transparent={true}
+            visible={isModalVisible}
+            onRequestClose={() => setModalVisible(false)}
+          >
+            <View style={localStyles.centeredView}>
+              <Card style={localStyles.modalCard}>
+                <View style={localStyles.modalHeader}>
+                  <Text style={localStyles.modalTitle} fontType="bold">
+                    {editingRecord ? t('manager.timeOff.editTimeOff', { defaultValue: 'Edit Time Off' }) : t('manager.timeOff.addTimeOff', { defaultValue: 'Add Time Off' })}
+                  </Text>
+                  <TouchableOpacity onPress={() => setModalVisible(false)}>
+                    <Ionicons name="close" size={24} color={theme.colors.bodyText} />
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView style={localStyles.modalContent}>
+                  {!editingRecord && selectedWorker && (
+                    <View style={localStyles.workerInfoBox}>
+                      <UserAvatar avatarUrl={selectedWorker.avatar_url} size={40} />
+                      <View style={{ marginLeft: 12 }}>
+                        <Text style={localStyles.workerInfoName} fontType="bold">{selectedWorker.full_name}</Text>
+                        {selectedWorker.employee_number && (
+                          <Text style={localStyles.workerInfoSubtext} fontType="regular">#{selectedWorker.employee_number}</Text>
+                        )}
+                      </View>
+                    </View>
+                  )}
+
+                  <View style={localStyles.fieldRow}>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.date', { defaultValue: 'Date' })}</Text>
+                    <CrossPlatformDatePicker
+                      value={formData.date}
+                      onChange={(date) => setFormData({ ...formData, date })}
+                      mode="date"
+                    />
+                  </View>
+
+                  <View style={localStyles.fieldRow}>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.type', { defaultValue: 'Type' })}</Text>
+                    <View style={localStyles.typeSelector}>
+                      {(['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'unpaid_leave', 'other'] as TimeOffType[]).map((type) => (
+                        <TouchableOpacity
+                          key={type}
+                          style={[localStyles.typeOption, formData.type === type && localStyles.typeOptionSelected]}
+                          onPress={() => setFormData({ ...formData, type })}
+                        >
+                          <Text style={[localStyles.typeOptionText, formData.type === type && localStyles.typeOptionTextSelected]} fontType="medium">
+                            {getTypeLabel(type)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+
+                  <View style={localStyles.fieldRow}>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.hours', { defaultValue: 'Hours' })}</Text>
+                    <View style={localStyles.hoursRow}>
+                      <ThemedInput
+                        style={localStyles.hoursInput}
+                        value={formData.hours}
+                        onChangeText={(text) => setFormData({ ...formData, hours: text })}
+                        keyboardType="numeric"
+                        placeholder="8"
+                      />
+                      <TouchableOpacity style={localStyles.presetButton} onPress={() => setFormData({ ...formData, hours: '4' })}>
+                        <Text style={localStyles.presetButtonText} fontType="medium">4h</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={localStyles.presetButton} onPress={() => setFormData({ ...formData, hours: '8' })}>
+                        <Text style={localStyles.presetButtonText} fontType="medium">8h</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <View style={localStyles.fieldRow}>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.reason', { defaultValue: 'Reason' })}</Text>
+                    <ThemedInput
+                      style={localStyles.textArea}
+                      value={formData.reason}
+                      onChangeText={(text) => setFormData({ ...formData, reason: text })}
+                      placeholder={t('manager.timeOff.reasonPlaceholder', { defaultValue: 'e.g., Doctor appointment, Flu, Family event' })}
+                      multiline
+                      numberOfLines={2}
+                    />
+                  </View>
+
+                  <View style={localStyles.fieldRow}>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.notes', { defaultValue: 'Manager Notes (Internal)' })}</Text>
+                    <ThemedInput
+                      style={localStyles.textArea}
+                      value={formData.notes}
+                      onChangeText={(text) => setFormData({ ...formData, notes: text })}
+                      placeholder={t('manager.timeOff.notesPlaceholder', { defaultValue: 'Internal notes (not visible to worker)' })}
+                      multiline
+                      numberOfLines={2}
+                    />
+                  </View>
+
+                  <View style={localStyles.fieldRow}>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.status', { defaultValue: 'Status' })}</Text>
+                    <View style={localStyles.statusSelector}>
+                      {(['approved', 'pending'] as TimeOffStatus[]).map((status) => (
+                        <TouchableOpacity
+                          key={status}
+                          style={[localStyles.statusOption, formData.status === status && localStyles.statusOptionSelected]}
+                          onPress={() => setFormData({ ...formData, status })}
+                        >
+                          <Text style={[localStyles.statusOptionText, formData.status === status && localStyles.statusOptionTextSelected]} fontType="medium">
+                            {status.charAt(0).toUpperCase() + status.slice(1)}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                </ScrollView>
+
+                <View style={localStyles.modalFooter}>
+                  <Button
+                    title={t('common.cancel', { defaultValue: 'Cancel' })}
+                    onPress={() => setModalVisible(false)}
+                    style={localStyles.cancelButton}
+                    textStyle={localStyles.cancelButtonText}
+                  />
+                  <Button
+                    title={editingRecord ? t('common.save', { defaultValue: 'Save' }) : t('common.create', { defaultValue: 'Create' })}
+                    onPress={handleSave}
+                    style={localStyles.saveButton}
+                    disabled={isSaving}
+                    loading={isSaving}
+                  />
+                </View>
+              </Card>
+            </View>
+          </Modal>
+        </View>
+      </AnimatedScreen>
+    </View>
+  );
+};
+
+const localStyles = StyleSheet.create({
+  mainContentCard: {
+    flex: 1,
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+    overflow: 'hidden',
+    marginHorizontal: theme.spacing(2),
+    marginBottom: theme.spacing(2),
+    ...Platform.select({
+      web: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 10,
+      },
+      native: { elevation: 6 },
+    }),
+  },
+  pageHeader: {
+    paddingVertical: theme.spacing(4),
+    paddingHorizontal: theme.spacing(2),
+    backgroundColor: theme.colors.background,
+    alignItems: 'flex-start',
+  },
+  pageTitle: {
+    fontSize: theme.fontSizes.xl,
+    color: theme.colors.headingText,
+    marginBottom: theme.spacing(0.5),
+  },
+  pageSubtitle: {
+    fontSize: theme.fontSizes.lg,
+    color: theme.colors.bodyText,
+  },
+  mainLayout: { flex: 1, flexDirection: 'row' },
+  leftPanel: {
+    width: 300,
+    borderRightWidth: 1,
+    borderRightColor: theme.colors.borderColor,
+    padding: theme.spacing(2),
+  },
+  panelTitle: {
+    fontSize: theme.fontSizes.lg,
+    color: theme.colors.headingText,
+    marginBottom: theme.spacing(1.5),
+  },
+  searchInput: {
+    marginBottom: theme.spacing(2),
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing(1.5),
+    fontSize: theme.fontSizes.md,
+  },
+  workerListContent: { paddingBottom: theme.spacing(2) },
+  workerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: theme.spacing(1.5),
+    borderRadius: theme.radius.md,
+    marginBottom: theme.spacing(1),
+    backgroundColor: theme.colors.background,
+  },
+  selectedWorkerItem: {
+    backgroundColor: theme.colors.primaryMuted,
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+  },
+  workerIcon: { marginRight: theme.spacing(1.5) },
+  avatar: { marginRight: theme.spacing(1.5) },
+  itemInfo: { flex: 1 },
+  itemName: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText },
+  selectedWorkerText: { color: theme.colors.primary },
+  itemSubtext: { fontSize: theme.fontSizes.sm, color: theme.colors.disabledText, marginTop: 2 },
+  rightPanel: { flex: 1, padding: theme.spacing(2) },
+  sessionHeaderControls: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: theme.spacing(2),
+  },
+  monthNavigator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(2),
+  },
+  monthNavButton: {
+    padding: theme.spacing(1),
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.primaryMuted,
+  },
+  monthDisplayText: {
+    fontSize: theme.fontSizes.lg,
+    color: theme.colors.headingText,
+  },
+  addButton: {
+    paddingHorizontal: theme.spacing(2),
+    paddingVertical: theme.spacing(1),
+  },
+  tableWrapperCard: {
+    flex: 1,
+    padding: theme.spacing(2),
+  },
+  noRecordsContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: theme.spacing(8),
+  },
+  noRecordsText: {
+    marginTop: theme.spacing(2),
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.disabledText,
+    textAlign: 'center',
+  },
+  tableHeaderRow: {
+    flexDirection: 'row',
+    paddingVertical: theme.spacing(1.5),
+    borderBottomWidth: 2,
+    borderBottomColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.background,
+  },
+  tableHeaderCell: {
+    flex: 1,
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.headingText,
+    paddingHorizontal: theme.spacing(1),
+  },
+  tableHeaderCellActions: {
+    width: 80,
+  },
+  recordsListContent: { paddingBottom: theme.spacing(2) },
+  tableRow: {
+    flexDirection: 'row',
+    paddingVertical: theme.spacing(1.5),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderColor,
+    alignItems: 'center',
+  },
+  tableCell: {
+    flex: 1,
+    paddingHorizontal: theme.spacing(1),
+    justifyContent: 'center',
+  },
+  tableCellText: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.bodyText,
+  },
+  tableCellActions: {
+    width: 80,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  actionButton: {
+    padding: theme.spacing(1),
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing(1),
+    paddingVertical: 4,
+    borderRadius: theme.radius.pill,
+    gap: 4,
+    alignSelf: 'flex-start',
+  },
+  statusBadgeText: {
+    fontSize: theme.fontSizes.xs,
+  },
+  centeredView: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    padding: theme.spacing(2),
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 600,
+    maxHeight: '90%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing(2),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderColor,
+  },
+  modalTitle: {
+    fontSize: theme.fontSizes.xl,
+    color: theme.colors.headingText,
+  },
+  modalContent: {
+    padding: theme.spacing(2),
+  },
+  workerInfoBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: theme.spacing(2),
+    backgroundColor: theme.colors.primaryMuted,
+    borderRadius: theme.radius.md,
+    marginBottom: theme.spacing(2),
+  },
+  workerInfoName: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+  },
+  workerInfoSubtext: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+    marginTop: 2,
+  },
+  fieldRow: {
+    marginBottom: theme.spacing(2),
+  },
+  label: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+    marginBottom: theme.spacing(1),
+  },
+  typeSelector: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1),
+  },
+  typeOption: {
+    paddingHorizontal: theme.spacing(2),
+    paddingVertical: theme.spacing(1),
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+  },
+  typeOptionSelected: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  typeOptionText: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+  },
+  typeOptionTextSelected: {
+    color: '#fff',
+  },
+  hoursRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+  },
+  hoursInput: {
+    flex: 1,
+  },
+  presetButton: {
+    paddingHorizontal: theme.spacing(2),
+    paddingVertical: theme.spacing(1),
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.primaryMuted,
+  },
+  presetButtonText: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.primary,
+  },
+  textArea: {
+    minHeight: 60,
+    textAlignVertical: 'top',
+  },
+  statusSelector: {
+    flexDirection: 'row',
+    gap: theme.spacing(1),
+  },
+  statusOption: {
+    flex: 1,
+    paddingHorizontal: theme.spacing(2),
+    paddingVertical: theme.spacing(1.5),
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+    alignItems: 'center',
+  },
+  statusOptionSelected: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  statusOptionText: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.bodyText,
+  },
+  statusOptionTextSelected: {
+    color: '#fff',
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: theme.spacing(2),
+    padding: theme.spacing(2),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.borderColor,
+  },
+  cancelButton: {
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+  },
+  cancelButtonText: {
+    color: theme.colors.bodyText,
+  },
+  saveButton: {
+    minWidth: 100,
+  },
+});
+
+export default TimeOffPage;

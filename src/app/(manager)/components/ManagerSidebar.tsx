@@ -103,6 +103,7 @@ export const ManagerSidebar = () => {
   const navItems = [
     { icon: 'home-outline', label: t('manager.sidebar.home'), href: '/(manager)/dashboard' },
     { icon: 'people-outline', label: t('manager.sidebar.team'), href: '/(manager)/employees' },
+    { icon: 'calendar-outline', label: t('manager.sidebar.timeOff', { defaultValue: 'Time Off' }), href: '/(manager)/time-off' },
     { icon: 'map-outline', label: t('manager.sidebar.locations'), href: '/(manager)/projects' },
     { icon: 'document-text-outline', label: t('manager.sidebar.reports'), href: '/(manager)/reports' },
     { icon: 'person-circle-outline', label: t('manager.sidebar.account'), href: '/(manager)/account' },
