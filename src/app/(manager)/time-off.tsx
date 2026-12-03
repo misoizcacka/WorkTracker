@@ -34,6 +34,7 @@ const TimeOffPage = () => {
   const [isDeleteModalVisible, setDeleteModalVisible] = useState(false);
   const [recordToDelete, setRecordToDelete] = useState<TimeOffRecord | null>(null);
   const [editingRecord, setEditingRecord] = useState<TimeOffRecord | null>(null);
+  const [isPaidLeave, setIsPaidLeave] = useState(true); // Track paid vs unpaid selection
   const [formData, setFormData] = useState({
     date: new Date(),
     endDate: new Date(), // For range selection
@@ -82,10 +83,11 @@ const TimeOffPage = () => {
 
   const openCreateModal = () => {
     setEditingRecord(null);
+    setIsPaidLeave(true); // Default to paid
     setFormData({
       date: new Date(),
-      endDate: new Date(),
-      isRange: true, // Default to range
+      endDate: new Date(), // Same as start date by default (1 day)
+      isRange: true, // Always true now, we just show both dates
       type: 'sick_leave',
       hours: '8',
       reason: '',
@@ -96,10 +98,11 @@ const TimeOffPage = () => {
 
   const openEditModal = (record: TimeOffRecord) => {
     setEditingRecord(record);
+    setIsPaidLeave(record.time_off_type !== 'unpaid_leave'); // Set based on record type
     setFormData({
       date: new Date(record.date),
-      endDate: new Date(record.date),
-      isRange: false,
+      endDate: new Date(record.date), // Same as date for single record
+      isRange: true, // Always true
       type: record.time_off_type,
       hours: record.hours.toString(),
       reason: record.reason || '',
@@ -141,68 +144,40 @@ const TimeOffPage = () => {
           fetchRecords();
         }
       } else {
-        // Create new record(s) - handle range if selected
-        if (formData.isRange) {
-          // Create multiple records for date range
-          const startDate = moment(formData.date);
-          const endDate = moment(formData.endDate);
-          
-          if (endDate.isBefore(startDate)) {
-            Alert.alert(t('manager.timeOff.errorTitle'), 'End date must be after start date');
-            setIsSaving(false);
-            return;
-          }
+        // Create new record(s) - always check date range
+        const startDate = moment(formData.date);
+        const endDate = moment(formData.endDate);
+        
+        if (endDate.isBefore(startDate)) {
+          Toast.show({
+            type: 'error',
+            text1: 'Invalid Date Range',
+            text2: 'End date must be on or after start date.',
+          });
+          setIsSaving(false);
+          return;
+        }
 
-          const daysCount = endDate.diff(startDate, 'days') + 1;
-          if (daysCount > 90) {
-            Alert.alert(t('manager.timeOff.errorTitle'), 'Cannot create more than 90 days at once. Please use shorter ranges.');
-            setIsSaving(false);
-            return;
-          }
+        const daysCount = endDate.diff(startDate, 'days') + 1;
+        if (daysCount > 90) {
+          Toast.show({
+            type: 'error',
+            text1: 'Range Too Large',
+            text2: 'Cannot create more than 90 days at once. Please use shorter ranges.',
+          });
+          setIsSaving(false);
+          return;
+        }
 
-          // Create records for each day in range
-          let successCount = 0;
-          let failCount = 0;
-          
-          for (let i = 0; i < daysCount; i++) {
-            const currentDate = moment(startDate).add(i, 'days');
-            const result = await createTimeOffRecord({
-              worker_id: selectedWorker!.id,
-              date: currentDate.format('YYYY-MM-DD'),
-              time_off_type: formData.type,
-              hours: hours,
-              reason: formData.reason || null,
-              notes: formData.notes || null,
-              status: 'approved',
-              reviewed_by: user?.id || null,
-              reviewed_at: new Date().toISOString(),
-            });
-            
-            if (result) {
-              successCount++;
-            } else {
-              failCount++;
-            }
-          }
-
-          if (successCount > 0) {
-            Toast.show({
-              type: 'success',
-              text1: 'Time Off Created',
-              text2: `${successCount} day(s) created${failCount > 0 ? `, ${failCount} skipped (already exist)` : ''}`,
-            });
-          } else {
-            Toast.show({
-              type: 'error',
-              text1: 'Failed to Create',
-              text2: 'All selected dates already have time off records.',
-            });
-          }
-        } else {
-          // Create single record
-          const newRecord = await createTimeOffRecord({
+        // Create records for each day in range (even if it's just 1 day)
+        let successCount = 0;
+        let failCount = 0;
+        
+        for (let i = 0; i < daysCount; i++) {
+          const currentDate = moment(startDate).add(i, 'days');
+          const result = await createTimeOffRecord({
             worker_id: selectedWorker!.id,
-            date: moment(formData.date).format('YYYY-MM-DD'),
+            date: currentDate.format('YYYY-MM-DD'),
             time_off_type: formData.type,
             hours: hours,
             reason: formData.reason || null,
@@ -211,14 +186,26 @@ const TimeOffPage = () => {
             reviewed_by: user?.id || null,
             reviewed_at: new Date().toISOString(),
           });
-
-          if (newRecord) {
-            Toast.show({
-              type: 'success',
-              text1: 'Time Off Created',
-              text2: 'Time off record has been created successfully.',
-            });
+          
+          if (result) {
+            successCount++;
+          } else {
+            failCount++;
           }
+        }
+
+        if (successCount > 0) {
+          Toast.show({
+            type: 'success',
+            text1: 'Time Off Created',
+            text2: `${successCount} day(s) created${failCount > 0 ? `, ${failCount} skipped (already exist)` : ''}`,
+          });
+        } else {
+          Toast.show({
+            type: 'error',
+            text1: 'Failed to Create',
+            text2: 'All selected dates already have time off records.',
+          });
         }
         
         setModalVisible(false);
@@ -495,60 +482,83 @@ const TimeOffPage = () => {
                     </View>
                   )}
 
+                  {/* Date Row - both dates side by side */}
                   <View style={localStyles.fieldRow}>
-                    <View style={localStyles.checkboxRow}>
-                      <TouchableOpacity 
-                        style={localStyles.checkbox} 
-                        onPress={() => setFormData({ ...formData, isRange: !formData.isRange, endDate: formData.date })}
-                      >
-                        <Ionicons 
-                          name={formData.isRange ? "checkbox" : "square-outline"} 
-                          size={24} 
-                          color={formData.isRange ? theme.colors.primary : theme.colors.bodyText} 
+                    <Text style={localStyles.label} fontType="bold">
+                      {t('manager.timeOff.dateRange')}
+                    </Text>
+                    <View style={localStyles.dateRow}>
+                      <View style={localStyles.dateInputHalf}>
+                        <Text style={localStyles.dateLabel} fontType="medium">
+                          {t('manager.timeOff.startDate')}
+                        </Text>
+                        <CrossPlatformDatePicker
+                          date={formData.date}
+                          onDateChange={(date) => setFormData({ ...formData, date })}
+                          mode="date"
                         />
-                        <Text style={localStyles.checkboxLabel} fontType="medium">
-                          {t('manager.timeOff.multipleDays')}
+                      </View>
+                      
+                      <View style={localStyles.dateInputHalf}>
+                        <Text style={localStyles.dateLabel} fontType="medium">
+                          {t('manager.timeOff.endDate')}
+                        </Text>
+                        <CrossPlatformDatePicker
+                          date={formData.endDate}
+                          onDateChange={(date) => setFormData({ ...formData, endDate: date })}
+                          mode="date"
+                          minDate={formData.date}
+                        />
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* Paid/Unpaid Radio Selection */}
+                  <View style={localStyles.fieldRow}>
+                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.leaveCategory')}</Text>
+                    <View style={localStyles.radioGroup}>
+                      <TouchableOpacity
+                        style={localStyles.radioOption}
+                        onPress={() => {
+                          setIsPaidLeave(true);
+                          setFormData({ ...formData, type: 'sick_leave' }); // Reset to first paid option
+                        }}
+                      >
+                        <Ionicons
+                          name={isPaidLeave ? "radio-button-on" : "radio-button-off"}
+                          size={24}
+                          color={isPaidLeave ? theme.colors.primary : theme.colors.bodyText}
+                        />
+                        <Text style={localStyles.radioLabel} fontType="medium">
+                          {t('manager.timeOff.paidTimeOff')}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={localStyles.radioOption}
+                        onPress={() => {
+                          setIsPaidLeave(false);
+                          setFormData({ ...formData, type: 'unpaid_leave' }); // Set to unpaid option
+                        }}
+                      >
+                        <Ionicons
+                          name={!isPaidLeave ? "radio-button-on" : "radio-button-off"}
+                          size={24}
+                          color={!isPaidLeave ? theme.colors.primary : theme.colors.bodyText}
+                        />
+                        <Text style={localStyles.radioLabel} fontType="medium">
+                          {t('manager.timeOff.unpaidTimeOff')}
                         </Text>
                       </TouchableOpacity>
                     </View>
                   </View>
 
-                  <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">
-                      {formData.isRange ? t('manager.timeOff.startDate') : t('manager.timeOff.date')}
-                    </Text>
-                    <CrossPlatformDatePicker
-                      date={formData.date}
-                      onDateChange={(date) => setFormData({ ...formData, date, endDate: formData.isRange ? formData.endDate : date })}
-                      mode="date"
-                    />
-                  </View>
-
-                  {formData.isRange && (
-                    <View style={localStyles.fieldRow}>
-                      <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.endDate')}</Text>
-                      <CrossPlatformDatePicker
-                        date={formData.endDate}
-                        onDateChange={(date) => setFormData({ ...formData, endDate: date })}
-                        mode="date"
-                        minDate={formData.date}
-                      />
-                    </View>
-                  )}
-
+                  {/* Type Selection - filtered by paid/unpaid */}
                   <View style={localStyles.fieldRow}>
                     <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.type')}</Text>
-                    
-                    {/* Paid Time Off Section */}
-                    <View style={localStyles.typeCategory}>
-                      <View style={localStyles.categoryHeader}>
-                        <Ionicons name="checkmark-circle" size={16} color="#10B981" />
-                        <Text style={localStyles.categoryTitle} fontType="medium">
-                          {t('manager.timeOff.paidTimeOff')}
-                        </Text>
-                      </View>
-                      <View style={localStyles.typeSelector}>
-                        {(['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'other'] as TimeOffType[]).map((type) => (
+                    <View style={localStyles.typeSelector}>
+                      {isPaidLeave ? (
+                        // Paid types
+                        (['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'other'] as TimeOffType[]).map((type) => (
                           <TouchableOpacity
                             key={type}
                             style={[localStyles.typeOption, formData.type === type && localStyles.typeOptionSelected]}
@@ -558,18 +568,20 @@ const TimeOffPage = () => {
                               {getTypeLabel(type)}
                             </Text>
                           </TouchableOpacity>
-                        ))}
-                      </View>
+                        ))
+                      ) : (
+                        // Unpaid type
+                        <TouchableOpacity
+                          style={[localStyles.typeOption, localStyles.typeOptionSelected]}
+                          disabled
+                        >
+                          <Text style={[localStyles.typeOptionText, localStyles.typeOptionTextSelected]} fontType="medium">
+                            {getTypeLabel('unpaid_leave')}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
-
-                    {/* Unpaid Time Off Section */}
-                    <View style={localStyles.typeCategory}>
-                      <View style={localStyles.categoryHeader}>
-                        <Ionicons name="close-circle" size={16} color="#6B7280" />
-                        <Text style={localStyles.categoryTitle} fontType="medium">
-                          {t('manager.timeOff.unpaidTimeOff')}
-                        </Text>
-                      </View>
+                  </View>
                       <View style={localStyles.typeSelector}>
                         <TouchableOpacity
                           style={[localStyles.typeOption, formData.type === 'unpaid_leave' && localStyles.typeOptionSelected]}
@@ -926,39 +938,38 @@ const localStyles = StyleSheet.create({
     color: theme.colors.bodyText,
     marginTop: 2,
   },
-  checkboxRow: {
-    marginBottom: theme.spacing(2),
-  },
-  checkbox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  checkboxLabel: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-    marginLeft: theme.spacing(1),
-  },
   fieldRow: {
     marginBottom: theme.spacing(2),
+  },
+  dateRow: {
+    flexDirection: 'row',
+    gap: theme.spacing(2),
+  },
+  dateInputHalf: {
+    flex: 1,
+  },
+  dateLabel: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+    marginBottom: theme.spacing(0.5),
+  },
+  radioGroup: {
+    flexDirection: 'row',
+    gap: theme.spacing(3),
+  },
+  radioOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+  },
+  radioLabel: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.bodyText,
   },
   label: {
     fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
     marginBottom: theme.spacing(1),
-  },
-  typeCategory: {
-    marginBottom: theme.spacing(2),
-  },
-  categoryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-    marginBottom: theme.spacing(1),
-    paddingHorizontal: theme.spacing(0.5),
-  },
-  categoryTitle: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
   },
   typeSelector: {
     flexDirection: 'row',
