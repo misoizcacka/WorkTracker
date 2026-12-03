@@ -469,7 +469,11 @@ const TimeOffPage = () => {
                     </TouchableOpacity>
                   </View>
 
-                <ScrollView style={localStyles.modalContent}>
+                <ScrollView 
+                  style={localStyles.modalContent}
+                  contentContainerStyle={localStyles.modalContentContainer}
+                  showsVerticalScrollIndicator={false}
+                >
                   {!editingRecord && selectedWorker && (
                     <View style={localStyles.workerInfoBox}>
                       <UserAvatar avatarUrl={selectedWorker.avatar_url} size={40} />
@@ -835,7 +839,8 @@ const localStyles = StyleSheet.create({
   },
   modalContainer: {
     width: '90%',
-    maxWidth: 600,
+    maxWidth: 650, // Increased from 600 to accommodate all fields
+    maxHeight: '95%', // Increased from implicit to allow taller modal
   },
   deleteModalContainer: {
     width: '90%',
@@ -884,7 +889,7 @@ const localStyles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: theme.colors.borderColor,
-    maxHeight: '90%',
+    maxHeight: '100%', // Let container control height
   },
   modalHeader: {
     flexDirection: 'row',
@@ -907,6 +912,9 @@ const localStyles = StyleSheet.create({
     alignItems: 'center',
   },
   modalContent: {
+    flex: 1, // Allow to grow
+  },
+  modalContentContainer: {
     padding: theme.spacing(3),
   },
   workerInfoBox: {
