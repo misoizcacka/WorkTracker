@@ -277,7 +277,7 @@ const TimeOffPage = () => {
                     <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
                   </TouchableOpacity>
                 </View>
-                  {selectedWorker ? (
+                {selectedWorker && (
                   <Button
                     title={t('manager.timeOff.addTimeOff')}
                     onPress={openCreateModal}
