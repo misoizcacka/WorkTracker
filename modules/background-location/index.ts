@@ -139,3 +139,37 @@ export function getDeviceManufacturer(): string {
 export function openBatteryOptimizationSettings(): Promise<boolean> {
     return BackgroundLocationModule.openBatteryOptimizationSettings?.() ?? Promise.resolve(false);
 }
+
+// === Auto Check-In Functions ===
+
+/**
+ * Start passive geofence monitoring only (no GPS tracking)
+ * Used for auto check-in feature before worker is checked in
+ */
+export function startGeofenceMonitoring(
+  workerId: string,
+  geofenceAssignments: string
+): Promise<void> {
+    return BackgroundLocationModule.startGeofenceMonitoring?.(workerId, geofenceAssignments) ?? Promise.resolve();
+}
+
+/**
+ * Stop passive geofence monitoring
+ */
+export function stopGeofenceMonitoring(): Promise<void> {
+    return BackgroundLocationModule.stopGeofenceMonitoring?.() ?? Promise.resolve();
+}
+
+/**
+ * Check if passive geofence monitoring is currently active
+ */
+export function isGeofenceMonitoringActive(): Promise<boolean> {
+    return BackgroundLocationModule.isGeofenceMonitoringActive?.() ?? Promise.resolve(false);
+}
+
+/**
+ * Update registered geofences without stopping monitoring
+ */
+export function updateGeofences(geofenceAssignments: string): Promise<void> {
+    return BackgroundLocationModule.updateGeofences?.(geofenceAssignments) ?? Promise.resolve();
+}

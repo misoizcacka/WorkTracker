@@ -312,7 +312,16 @@
       "checkInRadius": "Check-in zone",
       "autoCheckedIn": "Automatically checked in",
       "autoCheckInUndo": "Undo",
-      "autoCheckInUndone": "Auto check-in cancelled"
+      "autoCheckInUndone": "Auto check-in cancelled",
+      "autoCheckinFailed": "Auto Check-In Failed",
+      "locationPermissionRequired": "Location permission is required for auto check-in. Please enable it in settings.",
+      "backgroundPermissionRequired": "Background location permission is required for auto check-in.",
+      "autoCheckinDisabled": "Auto Check-In Disabled",
+      "alreadyCheckedIn": "Already Checked In",
+      "checkOutFirstBeforeAutoCheckIn": "You are already checked in elsewhere. Please check out first.",
+      "autoCheckinPendingOffline": "You're offline. Auto check-in will happen when you reconnect.",
+      "autoCheckedInAt": "Auto checked in at {{project}}",
+      "autoCheckinStarted": "Auto check-in monitoring started"
     },
     "account": {
       "title": "Account Settings",

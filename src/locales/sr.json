@@ -312,7 +312,16 @@
       "checkInRadius": "Zona prijave",
       "autoCheckedIn": "Automatski prijavljeni",
       "autoCheckInUndo": "Poništi",
-      "autoCheckInUndone": "Automatska prijava poništena"
+      "autoCheckInUndone": "Automatska prijava poništena",
+      "autoCheckinFailed": "Automatska prijava nije uspela",
+      "locationPermissionRequired": "Dozvola za lokaciju je potrebna za automatsku prijavu. Omogućite je u podešavanjima.",
+      "backgroundPermissionRequired": "Dozvola za lokaciju u pozadini je potrebna za automatsku prijavu.",
+      "autoCheckinDisabled": "Automatska prijava onemogućena",
+      "alreadyCheckedIn": "Već prijavljeni",
+      "checkOutFirstBeforeAutoCheckIn": "Već ste prijavljeni negde drugo. Prvo se odjavite.",
+      "autoCheckinPendingOffline": "Offline ste. Automatska prijava će se desiti kada se povežete.",
+      "autoCheckedInAt": "Automatski prijavljeni na {{project}}",
+      "autoCheckinStarted": "Praćenje za automatsku prijavu pokrenuto"
     },
     "account": {
       "title": "Podešavanja naloga",
