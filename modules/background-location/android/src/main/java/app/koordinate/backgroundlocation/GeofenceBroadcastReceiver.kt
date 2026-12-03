@@ -244,19 +244,18 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
         val dbHelper = LocationDbHelper(context)
         triggeringIds.forEach { assignmentId ->
             val eventId = java.util.UUID.randomUUID().toString()
-            val event = LocationEventRecord(
+            dbHelper.insertLocationEvent(
                 id = eventId,
-                createdAt = timestamp,
+                timestamp = timestamp,
                 companyId = "", // Will be filled by React Native during auto check-in
-                workerId = workerId,
-                assignmentId = assignmentId,
                 type = eventType,
+                assignmentId = assignmentId,
+                workerId = workerId,
                 latitude = lat,
                 longitude = lon,
                 notes = "Passive monitoring $eventType - awaiting auto check-in",
-                synced = false
+                synced = 0 // 0 = not synced
             )
-            dbHelper.insertEvent(event)
         }
 
         Log.d(TAG, "Passive monitoring: Inserted ${triggeringIds.size} $eventType events into local database")
