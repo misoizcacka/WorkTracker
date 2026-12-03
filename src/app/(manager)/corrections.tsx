@@ -206,6 +206,7 @@ const CorrectionsPage = () => {
             { label: t('manager.navigation.employees'), href: '/(manager)/employees' },
             { label: t('manager.navigation.assignments'), href: '/(manager)/worker-assignments' },
             { label: t('manager.navigation.corrections'), href: '/(manager)/corrections' },
+            { label: t('manager.navigation.timeOff'), href: '/(manager)/time-off' },
           ]} />
           <AnimatedScreen>
           <View style={styles.pageHeader}>

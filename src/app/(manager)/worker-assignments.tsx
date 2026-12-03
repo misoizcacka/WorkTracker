@@ -395,6 +395,7 @@ export default function ProjectAssignmentScreen() {
             { label: t('manager.navigation.employees'), href: '/(manager)/employees' },
             { label: t('manager.navigation.assignments'), href: '/(manager)/worker-assignments' },
             { label: t('manager.navigation.corrections'), href: '/(manager)/corrections' },
+            { label: t('manager.navigation.timeOff'), href: '/(manager)/time-off' },
           ]} />
           <View style={styles.pageHeader}>
             <Text style={styles.pageTitle} fontType="bold">{t('manager.assignments.title')}</Text>
