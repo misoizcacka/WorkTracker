@@ -22,7 +22,7 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
   const [isLoading, setIsLoading] = useState(false);
 
   // Fetch all time off records for the company (optional date range)
-  const fetchTimeOffRecords = async (startDate?: string, endDate?: string) => {
+  const fetchTimeOffRecords = React.useCallback(async (startDate?: string, endDate?: string) => {
     if (!userCompanyId) return;
     
     setIsLoading(true);
@@ -49,10 +49,10 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [userCompanyId]);
 
   // Fetch time off records for a specific worker and date range
-  const fetchTimeOffForWorker = async (workerId: string, startDate: string, endDate: string): Promise<TimeOffRecord[]> => {
+  const fetchTimeOffForWorker = React.useCallback(async (workerId: string, startDate: string, endDate: string): Promise<TimeOffRecord[]> => {
     if (!userCompanyId) return [];
     
     try {
@@ -71,10 +71,10 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
       console.error('Error fetching time off for worker:', error);
       return [];
     }
-  };
+  }, [userCompanyId]);
 
   // Create a new time off record
-  const createTimeOffRecord = async (
+  const createTimeOffRecord = React.useCallback(async (
     record: Omit<TimeOffRecord, 'id' | 'created_at' | 'updated_at' | 'company_id'>
   ): Promise<TimeOffRecord | null> => {
     if (!userCompanyId) {
@@ -102,10 +102,10 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
       Alert.alert('Error', error.message || 'Failed to create time off record');
       return null;
     }
-  };
+  }, [userCompanyId]);
 
   // Update an existing time off record
-  const updateTimeOffRecord = async (id: string, updates: Partial<TimeOffRecord>): Promise<boolean> => {
+  const updateTimeOffRecord = React.useCallback(async (id: string, updates: Partial<TimeOffRecord>): Promise<boolean> => {
     try {
       const { error } = await supabase
         .from('time_off_records')
@@ -124,10 +124,10 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
       Alert.alert('Error', error.message || 'Failed to update time off record');
       return false;
     }
-  };
+  }, []);
 
   // Delete a time off record
-  const deleteTimeOffRecord = async (id: string): Promise<boolean> => {
+  const deleteTimeOffRecord = React.useCallback(async (id: string): Promise<boolean> => {
     try {
       const { error } = await supabase
         .from('time_off_records')
@@ -144,7 +144,7 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
       Alert.alert('Error', error.message || 'Failed to delete time off record');
       return false;
     }
-  };
+  }, []);
 
   return (
     <TimeOffContext.Provider

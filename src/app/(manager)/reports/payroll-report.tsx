@@ -22,6 +22,7 @@ interface PayrollReportItem {
   employee_number: string | null;  // Human-readable employee number (e.g., "1001", "E-0042")
   worker_name: string;
   total_work_hours: number;
+  time_off_hours: number;           // Time off hours (sick leave, vacation, etc.)
   total_break_minutes: number;
   total_correction_minutes: number;
   payable_hours: number;
@@ -108,6 +109,7 @@ const PayrollReport = () => {
   };
 
   const totalWorkHours = reportData.reduce((sum: number, item) => sum + (item.total_work_hours || 0), 0);
+  const totalTimeOffHours = reportData.reduce((sum: number, item) => sum + (item.time_off_hours || 0), 0);
   const totalBreakMinutes = reportData.reduce((sum: number, item) => sum + (item.total_break_minutes || 0), 0);
   const totalCorrectionMinutes = reportData.reduce((sum: number, item) => sum + (item.total_correction_minutes || 0), 0);
   const totalPayableHours = reportData.reduce((sum: number, item) => sum + (item.payable_hours || 0), 0);
@@ -125,6 +127,7 @@ const PayrollReport = () => {
   const columnDefinitions = [
     ['Employee Name', 'Worker included in this payroll period.'],
     ['Total Work Hours', 'Total clocked work time before break deductions and manual corrections.'],
+    ['Time Off Hours', 'Paid time off hours (sick leave, vacation, holidays, etc.).'],
     ['Break Time (min)', 'Total unpaid break minutes recorded during the period.'],
     ['Correction (min)', 'Manual adjustment minutes. Positive values add payable time; negative values remove payable time.'],
     ['Payable Hours', 'Final payable hours after breaks and corrections. This is the main payroll figure.'],
@@ -285,8 +288,8 @@ const PayrollReport = () => {
     // --- Payroll Sheet Styling ---
     if (!payrollSheet['!rows']) payrollSheet['!rows'] = [];
     payrollSheet['!rows'][0] = { hpt: 35 };
-    styleRow(payrollSheet, 0, 0, 6, tableHeaderStyle);
-    const payrollRange = XLSX.utils.decode_range(payrollSheet['!ref'] || 'A1:G1');
+    styleRow(payrollSheet, 0, 0, 7, tableHeaderStyle);
+    const payrollRange = XLSX.utils.decode_range(payrollSheet['!ref'] || 'A1:H1');
     
     for (let row = 1; row <= payrollRange.e.r; row += 1) {
       payrollSheet['!rows'][row] = { hpt: 28 };
@@ -303,7 +306,7 @@ const PayrollReport = () => {
       
       const rowFontColor = excelColors.dark;
 
-      styleRow(payrollSheet, row, 0, 6, {
+      styleRow(payrollSheet, row, 0, 7, {
         ...tableCellStyle,
         fill: rowFill,
         font: { bold: isTotals, color: { rgb: rowFontColor }, sz: 10, name: fontName },
@@ -311,31 +314,32 @@ const PayrollReport = () => {
       });
 
       styleColumn(payrollSheet, 1, row, row, { ...numericStyle, fill: rowFill });
-      styleColumn(payrollSheet, 2, row, row, { ...integerStyle, fill: rowFill });
+      styleColumn(payrollSheet, 2, row, row, { ...numericStyle, fill: rowFill });
       styleColumn(payrollSheet, 3, row, row, { ...integerStyle, fill: rowFill });
-      styleColumn(payrollSheet, 4, row, row, { 
+      styleColumn(payrollSheet, 4, row, row, { ...integerStyle, fill: rowFill });
+      styleColumn(payrollSheet, 5, row, row, { 
         ...numericStyle, 
         fill: isTotals ? rowFill : solidFill(excelColors.page),
         font: { bold: true, color: { rgb: excelColors.primary }, name: fontName } 
       });
 
-      styleColumn(payrollSheet, 5, row, row, { ...decimalStyle, fill: rowFill });
-      styleColumn(payrollSheet, 6, row, row, {
+      styleColumn(payrollSheet, 6, row, row, { ...decimalStyle, fill: rowFill });
+      styleColumn(payrollSheet, 7, row, row, {
         ...decimalStyle,
         font: { bold: true, color: { rgb: isTotals ? excelColors.primary : excelColors.success }, name: fontName },
         fill: rowFill
       });
 
       if (!isTotals) {
-        const correctionValue = Number(payrollSheet[XLSX.utils.encode_cell({ r: row, c: 3 })]?.v || 0);
-        setCellStyle(payrollSheet, XLSX.utils.encode_cell({ r: row, c: 3 }), {
+        const correctionValue = Number(payrollSheet[XLSX.utils.encode_cell({ r: row, c: 4 })]?.v || 0);
+        setCellStyle(payrollSheet, XLSX.utils.encode_cell({ r: row, c: 4 }), {
           ...integerStyle,
           font: { color: { rgb: correctionValue < 0 ? excelColors.danger : excelColors.success }, name: fontName },
           fill: rowFill
         });
       }
     }
-    payrollSheet['!autofilter'] = { ref: 'A1:G1' };
+    payrollSheet['!autofilter'] = { ref: 'A1:H1' };
 
     // --- Column Guide Styling ---
     styleRow(definitionsSheet, 0, 0, 1, tableHeaderStyle);
@@ -380,6 +384,7 @@ const PayrollReport = () => {
       'Datum Von',            // Period Start Date
       'Datum Bis',            // Period End Date
       'Arbeitsstunden',       // Total Work Hours
+      'Freistellungsstunden', // Time Off Hours
       'Pausenminuten',        // Break Minutes
       'Korrekturminuten',     // Correction Minutes
       'Abrechnungsstunden',   // Payable Hours
@@ -409,6 +414,7 @@ const PayrollReport = () => {
         `"${formatGermanDate(periodStart)}"`,
         `"${formatGermanDate(periodEnd)}"`,
         formatGermanNumber(item.total_work_hours),
+        formatGermanNumber(item.time_off_hours || 0),
         item.total_break_minutes.toString(),
         item.total_correction_minutes.toString(),
         formatGermanNumber(item.payable_hours),
@@ -472,6 +478,7 @@ const PayrollReport = () => {
       ['PAYROLL SUMMARY'],
       ['Total Employees', reportData.length],
       ['Total Cumulative Hours', Number(totalWorkHours.toFixed(2))],
+      ['Total Time Off Hours', Number(totalTimeOffHours.toFixed(2))],
       ['Total Break Deductions (min)', totalBreakMinutes],
       ['Total Manual Corrections (min)', totalCorrectionMinutes],
       ['FINAL PAYABLE HOURS', Number(totalPayableHours.toFixed(2))],
@@ -488,7 +495,7 @@ const PayrollReport = () => {
     XLSX.utils.book_append_sheet(wb, summarySheet, 'Summary');
 
     const payrollRows = [
-      ['Employee Name', 'Total Work Hours', 'Break Time (min)', 'Correction (min)', 'Payable Hours', 'Hourly Rate', 'Total Pay'],
+      ['Employee Name', 'Work Hours', 'Time Off', 'Break (min)', 'Corr (min)', 'Payable Hours', 'Rate', 'Total Pay'],
       ...reportData.map((item, index) => {
         const rowNum = index + 2;
         const rate = item.effective_hourly_rate ?? null;
@@ -496,28 +503,30 @@ const PayrollReport = () => {
         return [
           item.worker_name,
           Number(item.total_work_hours.toFixed(2)),
+          Number((item.time_off_hours || 0).toFixed(2)),
           item.total_break_minutes,
           item.total_correction_minutes,
           Number(item.payable_hours.toFixed(2)),
           rate !== null ? rate : '',
           totalPay !== null
             ? Number(totalPay.toFixed(2))
-            : { f: `E${rowNum}*F${rowNum}`, t: 'n' },
+            : { f: `F${rowNum}*G${rowNum}`, t: 'n' },
         ];
       }),
       [],
       [
         'Totals',
         Number(totalWorkHours.toFixed(2)),
+        Number(totalTimeOffHours.toFixed(2)),
         totalBreakMinutes,
         totalCorrectionMinutes,
         Number(totalPayableHours.toFixed(2)),
         '',
-        { f: `SUM(G2:G${reportData.length + 1})`, t: 'n' }
+        { f: `SUM(H2:H${reportData.length + 1})`, t: 'n' }
       ],
     ];
     const payrollSheet = XLSX.utils.aoa_to_sheet(payrollRows);
-    payrollSheet['!cols'] = [{ wch: 28 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 18 }];
+    payrollSheet['!cols'] = [{ wch: 28 }, { wch: 14 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 15 }, { wch: 12 }, { wch: 15 }];
     payrollSheet['!freeze'] = { xSplit: 0, ySplit: 1 };
     XLSX.utils.book_append_sheet(wb, payrollSheet, 'Payroll');
 
