@@ -1,5 +1,5 @@
 import React, { useState, useContext, useMemo, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, Modal, Alert, ActivityIndicator, FlatList, TouchableOpacity, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Modal, ActivityIndicator, FlatList, TouchableOpacity, Platform } from 'react-native';
 import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import moment from 'moment';
@@ -424,28 +424,21 @@ const TimeOffPage = () => {
                 </View>
 
                 <View style={localStyles.deleteModalFooter}>
-                  <TouchableOpacity
-                    style={localStyles.deleteCancelButton}
+                  <Button
+                    title={t('common.cancel')}
                     onPress={() => setDeleteModalVisible(false)}
+                    variant="secondary"
                     disabled={isSaving}
-                  >
-                    <Text style={localStyles.deleteCancelButtonText} fontType="medium">
-                      {t('common.cancel')}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[localStyles.deleteConfirmButton, isSaving && localStyles.deleteConfirmButtonDisabled]}
+                    style={localStyles.deleteFooterButton}
+                  />
+                  <Button
+                    title={t('manager.timeOff.delete')}
                     onPress={confirmDelete}
+                    variant="danger"
+                    loading={isSaving}
                     disabled={isSaving}
-                  >
-                    {isSaving ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text style={localStyles.deleteConfirmButtonText} fontType="bold">
-                        {t('manager.timeOff.delete')}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
+                    style={localStyles.deleteFooterButton}
+                  />
                 </View>
               </Card>
             </View>
@@ -810,32 +803,8 @@ const localStyles = StyleSheet.create({
     borderTopColor: theme.colors.borderColor,
     gap: theme.spacing(2),
   },
-  deleteCancelButton: {
+  deleteFooterButton: {
     flex: 1,
-    paddingVertical: theme.spacing(1.5),
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    alignItems: 'center',
-  },
-  deleteCancelButtonText: {
-    color: theme.colors.bodyText,
-    fontSize: theme.fontSizes.md,
-  },
-  deleteConfirmButton: {
-    flex: 1,
-    paddingVertical: theme.spacing(1.5),
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.danger,
-    alignItems: 'center',
-  },
-  deleteConfirmButtonDisabled: {
-    opacity: 0.6,
-  },
-  deleteConfirmButtonText: {
-    color: '#fff',
-    fontSize: theme.fontSizes.md,
   },
   modalCard: {
     width: '100%',
