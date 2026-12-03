@@ -105,12 +105,13 @@ export default function WorkerAccountScreen() {
       // Log consent for GDPR compliance
       if (enabled) {
         const { error: consentError } = await supabase
-          .from('auto_checkin_consents')
+          .from('consent_logs')
           .insert({
-            employee_id: profile.id,
+            user_id: profile.id,
+            consent_type: 'auto_checkin',
+            document_version: 'v1.0',
             company_id: profile.company_id,
-            consent_given: true,
-            consent_timestamp: new Date().toISOString(),
+            company_name: userCompanyName,
           });
 
         if (consentError) {
