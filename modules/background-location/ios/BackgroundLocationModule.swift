@@ -87,5 +87,25 @@ public class BackgroundLocationModule: Module {
     AsyncFunction("clearLogs") {
       LocationFileLogger.shared.clearLogs()
     }
+
+    // ─── Passive Geofence Monitoring (Auto Check-In) ────────────────────────
+    AsyncFunction("startGeofenceMonitoring") { (workerId: String, geofencesJson: String) in
+      try IOSBackgroundLocationManager.shared.startGeofenceMonitoring(
+        workerId: workerId,
+        geofencesJson: geofencesJson
+      )
+    }
+
+    AsyncFunction("stopGeofenceMonitoring") {
+      IOSBackgroundLocationManager.shared.stopGeofenceMonitoring()
+    }
+
+    AsyncFunction("isGeofenceMonitoringActive") { () -> Bool in
+      return IOSBackgroundLocationManager.shared.isGeofenceMonitoringActive()
+    }
+
+    AsyncFunction("updateGeofences") { (geofencesJson: String) in
+      try IOSBackgroundLocationManager.shared.updateGeofences(geofencesJson: geofencesJson)
+    }
   }
 }

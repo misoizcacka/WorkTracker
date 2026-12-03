@@ -91,6 +91,7 @@ object Constants {
     const val SHARED_PREFS_KEY_ACTIVE_GEOFENCE_ID = "active_geofence_id" // ID of the geofence currently being monitored
     const val SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE = "is_inside_geofence" // Boolean: true if worker is currently inside an assignment geofence
     const val SHARED_PREFS_KEY_IS_EXIT_PENDING = "is_exit_pending" // Boolean: true if exit is being verified with high-accuracy GPS
+    const val KEY_IS_PASSIVE_MONITORING = "is_passive_monitoring" // Boolean: true if passive geofence monitoring (auto check-in) is active
 
     // Notification channel details (for foreground service and geofence alerts)
     const val NOTIFICATION_CHANNEL_ID = "workhourstracker_location_channel"

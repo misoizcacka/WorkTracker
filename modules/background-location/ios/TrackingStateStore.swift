@@ -37,6 +37,8 @@ final class TrackingStateStore {
     static let trackingMode = "bg.trackingMode"
     /// Flag indicating if exit verification is in progress
     static let isExitPending = "bg.isExitPending"
+    /// Flag indicating if passive monitoring (auto check-in) is active
+    static let isPassiveMonitoring = "bg.isPassiveMonitoring"
   }
 
   private init() {
@@ -180,6 +182,11 @@ final class TrackingStateStore {
     set { defaults.set(newValue, forKey: Keys.isExitPending) }
   }
 
+  var isPassiveMonitoring: Bool {
+    get { defaults.bool(forKey: Keys.isPassiveMonitoring) }
+    set { defaults.set(newValue, forKey: Keys.isPassiveMonitoring) }
+  }
+
   // ─── Session check ─────────────────────────────────────────────────────────
 
   var isSessionActive: Bool {
@@ -230,6 +237,7 @@ final class TrackingStateStore {
       Keys.lastProcessHeartbeatAt,
       Keys.trackingMode,
       Keys.isExitPending,
+      Keys.isPassiveMonitoring,
     ].forEach(defaults.removeObject(forKey:))
   }
 }

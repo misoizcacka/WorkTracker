@@ -367,5 +367,162 @@ class BackgroundLocationModule : Module() {
                 }
             }
         }
+
+        // ─── Passive Geofence Monitoring (Auto Check-In) ────────────────────────
+
+        AsyncFunction("startGeofenceMonitoring") { workerId: String, geofencesJson: String, promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+
+            try {
+                // Parse geofences JSON
+                val type = object : com.google.gson.reflect.TypeToken<List<GeofenceAssignment>>() {}.type
+                val geofences: List<GeofenceAssignment> = Gson().fromJson(geofencesJson, type)
+
+                // Store minimal state for passive monitoring
+                val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+                prefs.edit().apply {
+                    putString(Constants.KEY_WORKER_ID, workerId)
+                    putString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, geofencesJson)
+                    putBoolean(Constants.KEY_IS_PASSIVE_MONITORING, true)
+                    apply()
+                }
+
+                // Register geofences with GeofencingClient (no GPS tracking started)
+                val geofencingClient = LocationServices.getGeofencingClient(context)
+                val geofenceList = geofences.take(20).filter { it.status != "completed" }.map { assignment ->
+                    com.google.android.gms.location.Geofence.Builder()
+                        .setRequestId(assignment.id)
+                        .setCircularRegion(assignment.latitude, assignment.longitude, assignment.radius)
+                        .setExpirationDuration(com.google.android.gms.location.Geofence.NEVER_EXPIRE)
+                        .setTransitionTypes(
+                            com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_ENTER or
+                            com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_EXIT
+                        )
+                        .build()
+                }
+
+                val geofencingRequest = com.google.android.gms.location.GeofencingRequest.Builder()
+                    .setInitialTrigger(com.google.android.gms.location.GeofencingRequest.INITIAL_TRIGGER_ENTER)
+                    .addGeofences(geofenceList)
+                    .build()
+
+                geofencingClient.addGeofences(geofencingRequest, getGeofencePendingIntent(context))
+                    .addOnSuccessListener {
+                        Log.d("BackgroundLocationModule", "✅ Passive geofence monitoring started: ${geofences.size} geofences")
+                        promise.resolve(Unit)
+                    }
+                    .addOnFailureListener { e ->
+                        promise.reject("GEOFENCE_ERROR", "Failed to start geofence monitoring: ${e.message}", e)
+                    }
+
+            } catch (e: Exception) {
+                promise.reject("PARSE_ERROR", "Failed to parse geofences: ${e.message}", e)
+            }
+        }
+
+        AsyncFunction("stopGeofenceMonitoring") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+
+            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            val isPassiveMonitoring = prefs.getBoolean(Constants.KEY_IS_PASSIVE_MONITORING, false)
+
+            if (!isPassiveMonitoring) {
+                promise.resolve(Unit)
+                return@AsyncFunction
+            }
+
+            // Clear passive monitoring state
+            prefs.edit().apply {
+                remove(Constants.KEY_IS_PASSIVE_MONITORING)
+                remove(Constants.KEY_WORKER_ID)
+                remove(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS)
+                apply()
+            }
+
+            // Remove geofences
+            val geofencingClient = LocationServices.getGeofencingClient(context)
+            geofencingClient.removeGeofences(getGeofencePendingIntent(context))
+                .addOnCompleteListener {
+                    Log.d("BackgroundLocationModule", "🛑 Passive geofence monitoring stopped")
+                    promise.resolve(Unit)
+                }
+        }
+
+        AsyncFunction("isGeofenceMonitoringActive") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+
+            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            val isActive = prefs.getBoolean(Constants.KEY_IS_PASSIVE_MONITORING, false)
+            promise.resolve(isActive)
+        }
+
+        AsyncFunction("updateGeofences") { geofencesJson: String, promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+
+            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            val isPassiveMonitoring = prefs.getBoolean(Constants.KEY_IS_PASSIVE_MONITORING, false)
+
+            if (!isPassiveMonitoring) {
+                promise.reject("NOT_ACTIVE", "Passive monitoring is not active. Call startGeofenceMonitoring first.", null)
+                return@AsyncFunction
+            }
+
+            try {
+                // Parse new geofences JSON
+                val type = object : com.google.gson.reflect.TypeToken<List<GeofenceAssignment>>() {}.type
+                val geofences: List<GeofenceAssignment> = Gson().fromJson(geofencesJson, type)
+
+                // Update stored geofences
+                prefs.edit().putString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, geofencesJson).apply()
+
+                // Re-register geofences
+                val geofencingClient = LocationServices.getGeofencingClient(context)
+                
+                // First remove old geofences
+                geofencingClient.removeGeofences(getGeofencePendingIntent(context)).addOnCompleteListener {
+                    // Then add new geofences
+                    val geofenceList = geofences.take(20).filter { it.status != "completed" }.map { assignment ->
+                        com.google.android.gms.location.Geofence.Builder()
+                            .setRequestId(assignment.id)
+                            .setCircularRegion(assignment.latitude, assignment.longitude, assignment.radius)
+                            .setExpirationDuration(com.google.android.gms.location.Geofence.NEVER_EXPIRE)
+                            .setTransitionTypes(
+                                com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_ENTER or
+                                com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_EXIT
+                            )
+                            .build()
+                    }
+
+                    val geofencingRequest = com.google.android.gms.location.GeofencingRequest.Builder()
+                        .setInitialTrigger(com.google.android.gms.location.GeofencingRequest.INITIAL_TRIGGER_ENTER)
+                        .addGeofences(geofenceList)
+                        .build()
+
+                    geofencingClient.addGeofences(geofencingRequest, getGeofencePendingIntent(context))
+                        .addOnSuccessListener {
+                            Log.d("BackgroundLocationModule", "🔄 Geofences updated: ${geofences.size} geofences")
+                            promise.resolve(Unit)
+                        }
+                        .addOnFailureListener { e ->
+                            promise.reject("GEOFENCE_ERROR", "Failed to update geofences: ${e.message}", e)
+                        }
+                }
+
+            } catch (e: Exception) {
+                promise.reject("PARSE_ERROR", "Failed to parse geofences: ${e.message}", e)
+            }
+        }
     }
 }
