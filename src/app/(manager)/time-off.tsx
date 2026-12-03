@@ -1,5 +1,5 @@
 import React, { useState, useContext, useMemo, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, Modal, ActivityIndicator, FlatList, TouchableOpacity, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Modal, ActivityIndicator, FlatList, TouchableOpacity, Platform, Alert } from 'react-native';
 import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import moment from 'moment';
@@ -412,35 +412,42 @@ const TimeOffPage = () => {
             visible={isDeleteModalVisible}
             onRequestClose={() => setDeleteModalVisible(false)}
           >
-            <View style={localStyles.centeredView}>
-              <Card style={localStyles.deleteModalCard}>
-                <View style={localStyles.deleteModalContent}>
-                  <Text style={localStyles.deleteModalTitle} fontType="bold">
-                    {t('manager.timeOff.deleteTitle')}
-                  </Text>
-                  <Text style={localStyles.deleteModalText} fontType="regular">
-                    {t('manager.timeOff.deleteConfirm')}
-                  </Text>
-                </View>
+            <View style={localStyles.overlay}>
+              <View style={localStyles.deleteModalContainer}>
+                <Card style={localStyles.deleteModalCard}>
+                  <View style={localStyles.deleteModalHeader}>
+                    <View>
+                      <Text style={localStyles.deleteModalTitle} fontType="bold">
+                        {t('manager.timeOff.deleteTitle')}
+                      </Text>
+                    </View>
+                    <TouchableOpacity 
+                      style={localStyles.closeButton} 
+                      onPress={() => setDeleteModalVisible(false)}
+                      disabled={isSaving}
+                    >
+                      <Ionicons name="close" size={24} color={theme.colors.bodyText} />
+                    </TouchableOpacity>
+                  </View>
+                  
+                  <View style={localStyles.deleteModalContent}>
+                    <Text style={localStyles.deleteModalText} fontType="regular">
+                      {t('manager.timeOff.deleteConfirm')}
+                    </Text>
+                  </View>
 
-                <View style={localStyles.deleteModalFooter}>
-                  <Button
-                    title={t('common.cancel')}
-                    onPress={() => setDeleteModalVisible(false)}
-                    type="outline"
-                    disabled={isSaving}
-                    style={localStyles.deleteFooterButton}
-                  />
-                  <Button
-                    title={t('manager.timeOff.delete')}
-                    onPress={confirmDelete}
-                    type="danger"
-                    loading={isSaving}
-                    disabled={isSaving}
-                    style={localStyles.deleteFooterButton}
-                  />
-                </View>
-              </Card>
+                  <View style={localStyles.deleteModalFooter}>
+                    <Button
+                      title={t('manager.timeOff.delete')}
+                      onPress={confirmDelete}
+                      type="danger"
+                      loading={isSaving}
+                      disabled={isSaving}
+                      style={localStyles.saveButton}
+                    />
+                  </View>
+                </Card>
+              </View>
             </View>
           </Modal>
 
@@ -451,16 +458,19 @@ const TimeOffPage = () => {
             visible={isModalVisible}
             onRequestClose={() => setModalVisible(false)}
           >
-            <View style={localStyles.centeredView}>
-              <Card style={localStyles.modalCard}>
-                <View style={localStyles.modalHeader}>
-                  <Text style={localStyles.modalTitle} fontType="bold">
-                    {editingRecord ? t('manager.timeOff.editTimeOff') : t('manager.timeOff.addTimeOff')}
-                  </Text>
-                  <TouchableOpacity onPress={() => setModalVisible(false)}>
-                    <Ionicons name="close" size={24} color={theme.colors.bodyText} />
-                  </TouchableOpacity>
-                </View>
+            <View style={localStyles.overlay}>
+              <View style={localStyles.modalContainer}>
+                <Card style={localStyles.modalCard}>
+                  <View style={localStyles.modalHeader}>
+                    <View>
+                      <Text style={localStyles.modalTitle} fontType="bold">
+                        {editingRecord ? t('manager.timeOff.editTimeOff') : t('manager.timeOff.addTimeOff')}
+                      </Text>
+                    </View>
+                    <TouchableOpacity style={localStyles.closeButton} onPress={() => setModalVisible(false)}>
+                      <Ionicons name="close" size={24} color={theme.colors.bodyText} />
+                    </TouchableOpacity>
+                  </View>
 
                 <ScrollView style={localStyles.modalContent}>
                   {!editingRecord && selectedWorker && (
@@ -579,12 +589,6 @@ const TimeOffPage = () => {
 
                 <View style={localStyles.modalFooter}>
                   <Button
-                    title={t('common.cancel')}
-                    onPress={() => setModalVisible(false)}
-                    style={localStyles.cancelButton}
-                    textStyle={localStyles.cancelButtonText}
-                  />
-                  <Button
                     title={editingRecord ? t('common.save', { defaultValue: 'Save' }) : t('common.create', { defaultValue: 'Create' })}
                     onPress={handleSave}
                     style={localStyles.saveButton}
@@ -594,6 +598,7 @@ const TimeOffPage = () => {
                 </View>
               </Card>
             </View>
+          </View>
           </Modal>
         </View>
       </AnimatedScreen>
@@ -687,12 +692,16 @@ const localStyles = StyleSheet.create({
   monthNavigator: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing(2),
+    justifyContent: 'center',
+    backgroundColor: theme.colors.pageBackground,
+    borderRadius: theme.radius.lg,
+    paddingVertical: theme.spacing(0.5),
+    paddingHorizontal: theme.spacing(1.5),
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
   },
   monthNavButton: {
     padding: theme.spacing(1),
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primaryMuted,
   },
   monthDisplayText: {
     fontSize: theme.fontSizes.lg,
@@ -778,18 +787,42 @@ const localStyles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.5)',
     padding: theme.spacing(2),
   },
-  deleteModalCard: {
-    width: '100%',
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContainer: {
+    width: '90%',
+    maxWidth: 600,
+  },
+  deleteModalContainer: {
+    width: '90%',
     maxWidth: 400,
+  },
+  deleteModalCard: {
     padding: 0,
+    borderRadius: theme.radius.xl,
+    backgroundColor: theme.colors.cardBackground,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+  },
+  deleteModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    padding: theme.spacing(3),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.borderColor,
+  },
+  deleteModalTitle: {
+    fontSize: theme.fontSizes.lg,
+    color: theme.colors.headingText,
   },
   deleteModalContent: {
     padding: theme.spacing(3),
-  },
-  deleteModalTitle: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(2),
   },
   deleteModalText: {
     fontSize: theme.fontSizes.md,
@@ -797,34 +830,44 @@ const localStyles = StyleSheet.create({
     lineHeight: 22,
   },
   deleteModalFooter: {
-    flexDirection: 'row',
-    padding: theme.spacing(2),
+    padding: theme.spacing(3),
     borderTopWidth: 1,
     borderTopColor: theme.colors.borderColor,
-    gap: theme.spacing(2),
   },
   deleteFooterButton: {
     flex: 1,
   },
   modalCard: {
-    width: '100%',
-    maxWidth: 600,
+    padding: 0,
+    borderRadius: theme.radius.xl,
+    backgroundColor: theme.colors.cardBackground,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
     maxHeight: '90%',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: theme.spacing(2),
+    alignItems: 'flex-start',
+    padding: theme.spacing(3),
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.borderColor,
   },
   modalTitle: {
-    fontSize: theme.fontSizes.xl,
+    fontSize: theme.fontSizes.lg,
     color: theme.colors.headingText,
   },
+  closeButton: {
+    backgroundColor: theme.colors.pageBackground,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   modalContent: {
-    padding: theme.spacing(2),
+    padding: theme.spacing(3),
   },
   workerInfoBox: {
     flexDirection: 'row',
@@ -935,23 +978,12 @@ const localStyles = StyleSheet.create({
     color: '#fff',
   },
   modalFooter: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: theme.spacing(2),
-    padding: theme.spacing(2),
+    padding: theme.spacing(3),
     borderTopWidth: 1,
     borderTopColor: theme.colors.borderColor,
   },
-  cancelButton: {
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  cancelButtonText: {
-    color: theme.colors.bodyText,
-  },
   saveButton: {
-    minWidth: 100,
+    width: '100%',
   },
 });
 
