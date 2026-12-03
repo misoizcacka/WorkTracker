@@ -220,10 +220,14 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
         minTime = moment(date).startOf('day').valueOf();
     }
 
-    // For maxTime: if worker hasn't checked out yet and date is today, use current time
+    // For maxTime: if there's an active work session today, use current time
     const isToday = moment(date).isSame(moment(), 'day');
+    const hasActiveSession = isToday && workSessions.some(s => s.end_time === null);
     
-    if (dailySummary.last_session_end_time_or_eod) {
+    if (hasActiveSession) {
+        // Active session today - slider should go to current time
+        maxTime = moment().valueOf();
+    } else if (dailySummary.last_session_end_time_or_eod) {
         maxTime = moment(dailySummary.last_session_end_time_or_eod).valueOf();
     } else if (events.length > 0) {
         maxTime = moment(events[events.length - 1].event_timestamp).valueOf();
@@ -253,7 +257,29 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
     setSliderMinTime(minTime);
     setSliderMaxTime(maxTime);
 
-  }, [dailySummary, events, date, loading, loadingSummary, selectedMapTime, mapRegion, inferredLocation, temporarySelectedMapTime]);
+  }, [dailySummary, events, date, loading, loadingSummary, selectedMapTime, mapRegion, inferredLocation, temporarySelectedMapTime, workSessions]);
+
+  // Auto-update slider max time for active sessions
+  useEffect(() => {
+    const isToday = moment(date).isSame(moment(), 'day');
+    const hasActiveSession = isToday && workSessions.some(s => s.end_time === null);
+    
+    if (!hasActiveSession || !sliderMaxTime) return;
+    
+    // Update slider max time every 10 seconds for active sessions
+    const interval = setInterval(() => {
+      const newMaxTime = moment().valueOf();
+      setSliderMaxTime(newMaxTime);
+      
+      // If slider is near the end, move it forward too
+      if (selectedMapTime && selectedMapTime > newMaxTime - 60000) { // Within 1 minute
+        setSelectedMapTime(newMaxTime);
+        setTemporarySelectedMapTime(newMaxTime);
+      }
+    }, 10000);
+    
+    return () => clearInterval(interval);
+  }, [date, workSessions, sliderMaxTime, selectedMapTime]);
 
   // Effect to update inferred location based on selectedMapTime and events
   useEffect(() => {
