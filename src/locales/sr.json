@@ -8,7 +8,8 @@
     "allRightsReserved": "Sva prava zadržana.",
     "cancel": "Otkaži",
     "redirectToStripe": "Preusmeri na Stripe",
-    "paymentUrl": "URL plaćanja"
+    "paymentUrl": "URL plaćanja",
+    "copied": "Kopirano!"
   },
   "errors": {
     "authRequired": "Potrebna autentifikacija",
@@ -508,7 +509,10 @@
       "accessLinkReadyMessage": "Podelite link za pristup ili kod sa {{name}}.",
       "failedToGenerateLink": "Nije uspelo generisanje linka za pristup.",
       "failedToEnableEmployee": "Nije uspelo omogućavanje zaposlenog.",
-      "workerFallback": "radnik"
+      "workerFallback": "radnik",
+      "workerAppBanner": "Vašim radnicima je potrebna Koordinate mobilna aplikacija",
+      "shareDownloadLink": "Podelite ovaj link sa svojim radnicima",
+      "linkCopied": "Link za preuzimanje kopiran u clipboard"
     },
     "assignments": {
       "title": "Dodeljivanja",

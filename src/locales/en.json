@@ -8,7 +8,8 @@
     "allRightsReserved": "All rights reserved.",
     "cancel": "Cancel",
     "redirectToStripe": "Redirect to Stripe",
-    "paymentUrl": "Payment URL"
+    "paymentUrl": "Payment URL",
+    "copied": "Copied!"
   },
   "errors": {
     "authRequired": "Authentication Required",
@@ -508,7 +509,10 @@
       "accessLinkReadyMessage": "Share the access link or code with {{name}}.",
       "failedToGenerateLink": "Failed to generate access link.",
       "failedToEnableEmployee": "Failed to enable employee.",
-      "workerFallback": "the worker"
+      "workerFallback": "the worker",
+      "workerAppBanner": "Your Workers Need the Koordinate Mobile App",
+      "shareDownloadLink": "Share this link with your workers",
+      "linkCopied": "Download link copied to clipboard"
     },
     "assignments": {
       "title": "Assignments",
