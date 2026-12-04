@@ -15,6 +15,7 @@ import { MediaType } from 'expo-image-picker';
 import { MapPreview } from './MapPreview';
 import Toast from 'react-native-toast-message';
 import { Text } from './Themed';
+import { useTranslation } from 'react-i18next';
 
 interface CreateProjectModalProps {
   visible: boolean;
@@ -29,17 +30,18 @@ interface DropdownOption {
 }
 
 const PREDEFINED_COLORS = ['#FF6347', '#4682B4', '#32CD32', '#DAA520', '#6A5ACD', '#FF69B4', '#FFD700', '#ADFF2F', '#87CEEB', '#FF69B4'];
-const PROJECT_STATUS_OPTIONS: DropdownOption[] = [
-  { label: 'Active', value: 'active' },
-  { label: 'Closed', value: 'closed' },
-];
-
 const MAX_MODAL_WIDTH = 500;
 const MOBILE_MAX_WIDTH = 420;
 
 export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible, onClose, mode = 'create', project = null }) => {
   const { width } = Dimensions.get('window');
   const isMobile = width < MOBILE_MAX_WIDTH;
+  const { t } = useTranslation();
+
+  const projectStatusOptions: DropdownOption[] = [
+    { label: t('manager.projects.statusActive'), value: 'active' },
+    { label: t('manager.projects.statusClosed'), value: 'closed' },
+  ];
 
   const { createProject, updateProject, isLoading, error: contextError } = useContext(ProjectsContext) as ProjectsContextType;
 
@@ -164,7 +166,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
   const handlePickImage = async () => {
     const remainingSlots = 10 - selectedImages.length;
     if (remainingSlots <= 0) {
-      setFormError('You can only select a maximum of 10 photos.');
+      setFormError(t('manager.projectModal.maxPhotos'));
       return;
     }
     let result = await ImagePicker.launchImageLibraryAsync({
@@ -184,7 +186,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
 
   const handleSubmit = async () => {
     if (!name.trim()) {
-      setFormError('Project name is required.');
+      setFormError(t('manager.projectModal.nameRequired'));
       return;
     }
 
@@ -197,22 +199,22 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
       
       // Validate coordinates
       if (!coordLat.trim() || !coordLng.trim()) {
-        setFormError('Please enter both latitude and longitude.');
+        setFormError(t('manager.projectModal.coordsRequired'));
         return;
       }
       
       if (isNaN(lat) || isNaN(lng)) {
-        setFormError('Coordinates must be valid numbers.');
+        setFormError(t('manager.projectModal.coordsInvalid'));
         return;
       }
       
       if (lat < -90 || lat > 90) {
-        setFormError('Latitude must be between -90 and 90.');
+        setFormError(t('manager.projectModal.latitudeRange'));
         return;
       }
       
       if (lng < -180 || lng > 180) {
-        setFormError('Longitude must be between -180 and 180.');
+        setFormError(t('manager.projectModal.longitudeRange'));
         return;
       }
       
@@ -223,7 +225,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
       }
     } else {
       if (!resolvedAddress || !resolvedLocation) {
-        setFormError('Search and select a valid address from the suggestions.');
+        setFormError(t('manager.projectModal.addressRequired'));
         return;
       }
     }
@@ -256,8 +258,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
       // Show generic toast for backend errors (hide technical details like RLS violations)
       Toast.show({
         type: 'error',
-        text1: isEditMode ? 'Failed to update project' : 'Failed to create project',
-        text2: 'Please try again later',
+        text1: isEditMode ? t('manager.projectModal.updateFailed') : t('manager.projectModal.createFailed'),
+        text2: t('manager.projectModal.tryAgainLater'),
       });
     }
   };
@@ -288,7 +290,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
             <Ionicons name="close-circle-outline" size={24} color={theme.colors.bodyText} />
           </TouchableOpacity>
-          <Text style={styles.modalTitle}>{isEditMode ? 'Edit Project' : 'Create New Project'}</Text>
+          <Text style={styles.modalTitle}>{isEditMode ? t('manager.projectModal.editTitle') : t('manager.projectModal.createTitle')}</Text>
           <ScrollView
             style={styles.scrollContainer}
             contentContainerStyle={styles.scrollContentContainer}
@@ -298,7 +300,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
 
             <ThemedInput
               style={styles.inputField}
-              placeholder="Project Name *"
+              placeholder={t('manager.projectModal.namePlaceholder')}
               value={name}
               onChangeText={setName}
             />
@@ -311,7 +313,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
               >
                 <Ionicons name="search-outline" size={14} color={locationMode === 'address' ? 'white' : theme.colors.bodyText} />
                 <Text style={[styles.modeToggleText, locationMode === 'address' && styles.modeToggleTextActive]} fontType="medium">
-                  Address
+                  {t('manager.projectModal.modeAddress')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -320,18 +322,17 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
               >
                 <Ionicons name="locate-outline" size={14} color={locationMode === 'coordinates' ? 'white' : theme.colors.bodyText} />
                 <Text style={[styles.modeToggleText, locationMode === 'coordinates' && styles.modeToggleTextActive]} fontType="medium">
-                  Coordinates
+                  {t('manager.projectModal.modeCoordinates')}
                 </Text>
               </TouchableOpacity>
             </View>
 
             {locationMode === 'address' ? (
               <View style={[styles.addressInputContainer, { zIndex: 20 }]}>
-                <Ionicons name="search" size={20} color={theme.colors.bodyText} style={styles.addressInputIcon} />
                 <ThemedInput
                   ref={addressInputRef}
                   style={styles.addressInput}
-                  placeholder="Search address *"
+                  placeholder={t('manager.projectModal.addressPlaceholder')}
                   value={addressSearchTerm}
                   onChangeText={(text) => {
                     setAddressSearchTerm(text);
@@ -367,20 +368,20 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
             ) : (
               <View style={styles.coordsRow}>
                 <View style={styles.coordField}>
-                  <Text style={styles.coordLabel} fontType="medium">Latitude</Text>
+                  <Text style={styles.coordLabel} fontType="medium">{t('manager.projectModal.latitude')}</Text>
                   <ThemedInput
                     style={styles.coordInput}
-                    placeholder="e.g. 48.8566"
+                    placeholder={t('manager.projectModal.latitudePlaceholder')}
                     value={coordLat}
                     onChangeText={setCoordLat}
                     keyboardType="numbers-and-punctuation"
                   />
                 </View>
                 <View style={styles.coordField}>
-                  <Text style={styles.coordLabel} fontType="medium">Longitude</Text>
+                  <Text style={styles.coordLabel} fontType="medium">{t('manager.projectModal.longitude')}</Text>
                   <ThemedInput
                     style={styles.coordInput}
-                    placeholder="e.g. 2.3522"
+                    placeholder={t('manager.projectModal.longitudePlaceholder')}
                     value={coordLng}
                     onChangeText={setCoordLng}
                     keyboardType="numbers-and-punctuation"
@@ -397,7 +398,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
                   : null;
               return previewLocation ? (
                 <View style={styles.mapPreviewContainer}>
-                  <Text style={styles.mapPreviewTitle}>Selected Location</Text>
+                  <Text style={styles.mapPreviewTitle}>{t('manager.projectModal.selectedLocation')}</Text>
                   <MapPreview
                     latitude={previewLocation.latitude}
                     longitude={previewLocation.longitude}
@@ -411,7 +412,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
             {/* Check-in radius slider — only relevant when a location is set */}
             <View style={styles.radiusSection}>
               <View style={styles.radiusTitleRow}>
-                <Text style={styles.inputLabel}>Check-in Radius</Text>
+                <Text style={styles.inputLabel}>{t('manager.projectModal.checkInRadius')}</Text>
                 <View style={styles.radiusBadge}>
                   <Text style={styles.radiusBadgeText} fontType="bold">{checkInRadius} m</Text>
                 </View>
@@ -432,32 +433,32 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
                 <Text style={styles.radiusHintText} fontType="regular">1000 m</Text>
               </View>
               <Text style={styles.radiusSubtitle} fontType="regular">
-                Workers must be within this distance to check in. The circle is shown on the map preview above.
+                {t('manager.projectModal.checkInRadiusHint')}
               </Text>
             </View>
 
             <ThemedInput
               style={[styles.inputField, styles.multilineInput]}
-              placeholder="Explanation"
+              placeholder={t('manager.projectModal.explanationPlaceholder')}
               value={explanation}
               onChangeText={setExplanation}
               multiline
             />
 
             <View style={styles.statusField}>
-              <Text style={styles.inputLabel}>Status</Text>
+              <Text style={styles.inputLabel}>{t('manager.projectModal.status')}</Text>
               <CustomDropdown
-                data={PROJECT_STATUS_OPTIONS}
+                data={projectStatusOptions}
                 value={status}
                 onChange={(item: DropdownOption) => setStatus(item.value as 'active' | 'closed')}
-                placeholder="Select status"
+                placeholder={t('manager.projectModal.selectStatus')}
               />
             </View>
             
-            <Text style={styles.inputLabel}>Upload Photos (up to 10)</Text>
+            <Text style={styles.inputLabel}>{t('manager.projectModal.uploadPhotos')}</Text>
             <TouchableOpacity style={styles.uploadButton} onPress={handlePickImage}>
               <Ionicons name="cloud-upload-outline" size={24} color={theme.colors.primary} />
-              <Text style={styles.uploadButtonText}>Choose Images</Text>
+              <Text style={styles.uploadButtonText}>{t('manager.projectModal.chooseImages')}</Text>
             </TouchableOpacity>
 
             {selectedImages.length > 0 && (
@@ -478,7 +479,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
                 onPress={handleSubmit}
                 disabled={isCreateButtonDisabled}
                 loading={isLoading}
-                title={isEditMode ? 'Save Changes' : 'Create Project'}
+                title={isEditMode ? t('manager.account.saveChanges') : t('manager.projects.createProject')}
                 style={styles.createButton}
                 textStyle={styles.createButtonText}
               />
@@ -580,14 +581,7 @@ const styles = StyleSheet.create({
   addressInput: {
     flex: 1,
     marginBottom: 0,
-    paddingHorizontal: 0, // Reset default horizontal padding
-    paddingLeft: theme.spacing(7), // Icon (20px) + left position (16px) + margin = 56px
     paddingRight: theme.spacing(5), // Space for checkmark icon
-  },
-  addressInputIcon: {
-    position: 'absolute',
-    left: theme.spacing(2),
-    zIndex: 1,
   },
   addressCheckmarkIcon: {
     position: 'absolute',

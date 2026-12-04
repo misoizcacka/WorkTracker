@@ -221,12 +221,12 @@ const CorrectionsPage = () => {
 
     const SessionTableHeader = () => (
         <View style={styles.tableHeaderRow}>
-            <Text style={styles.tableHeaderCell} fontType="bold">Date</Text>
-            <Text style={styles.tableHeaderCell} fontType="bold">Start Time</Text>
-            <Text style={styles.tableHeaderCell} fontType="bold">End Time</Text>
-            <Text style={styles.tableHeaderCell} fontType="bold">Duration</Text>
-            <Text style={styles.tableHeaderCell} fontType="bold">Break</Text>
-            <Text style={styles.tableHeaderCell} fontType="bold">Correction</Text>
+            <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.colDate')}</Text>
+            <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.startTime')}</Text>
+            <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.endTime')}</Text>
+            <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.colDuration')}</Text>
+            <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.colBreak')}</Text>
+            <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.colCorrection')}</Text>
             <Text style={styles.tableHeaderCellActions}></Text>
         </View>
     );
@@ -322,24 +322,24 @@ const CorrectionsPage = () => {
                                                         )}
                                                         {isActive && (
                                                             <View style={styles.activeBadge}>
-                                                                <Text style={styles.activeBadgeText} fontType="bold">ACTIVE</Text>
+                                                                <Text style={styles.activeBadgeText} fontType="bold">{t('manager.corrections.activeBadge')}</Text>
                                                             </View>
                                                         )}
                                                     </View>
                                                     <View style={styles.tableCell}>
                                                         <Text style={styles.tableCellText} fontType="regular">
                                                             {session.end_time 
-                                                                ? `${((moment(session.end_time).diff(moment(session.start_time), 'minutes') - session.total_break_minutes) / 60).toFixed(1)}h`
+                                                                ? t('manager.corrections.hoursShort', { value: ((moment(session.end_time).diff(moment(session.start_time), 'minutes') - session.total_break_minutes) / 60).toFixed(1) })
                                                                 : '—'
                                                             }
                                                         </Text>
                                                     </View>
                                                     <View style={styles.tableCell}>
-                                                        <Text style={styles.tableCellText} fontType="regular">{session.total_break_minutes}m</Text>
+                                                        <Text style={styles.tableCellText} fontType="regular">{t('manager.corrections.minutesShort', { value: session.total_break_minutes })}</Text>
                                                     </View>
                                                     <View style={styles.tableCell}>
                                                         <Text style={[styles.tableCellText, { color: session.correction_minutes >= 0 ? theme.colors.success : theme.colors.danger }]} fontType="medium">
-                                                            {session.correction_minutes >= 0 ? '+' : ''}{session.correction_minutes}m
+                                                            {t('manager.corrections.minutesShort', { value: `${session.correction_minutes >= 0 ? '+' : ''}${session.correction_minutes}` })}
                                                         </Text>
                                                     </View>
                                                     <View style={styles.tableCellActions}>
@@ -350,7 +350,7 @@ const CorrectionsPage = () => {
                                                                 ) : (
                                                                     <View style={styles.checkOutButton}>
                                                                         <Ionicons name="log-out-outline" size={20} color="white" />
-                                                                        <Text style={styles.checkOutButtonText} fontType="bold">END</Text>
+                                                                        <Text style={styles.checkOutButtonText} fontType="bold">{t('manager.corrections.endButton')}</Text>
                                                                     </View>
                                                                 )}
                                                             </TouchableOpacity>
@@ -380,7 +380,7 @@ const CorrectionsPage = () => {
                     <View style={styles.centeredView}>
                         <Card style={styles.modalCard}>
                             <View style={styles.modalHeader}>
-                                <Text style={styles.modalTitle} fontType="bold">Adjust Work Session</Text>
+                                <Text style={styles.modalTitle} fontType="bold">{t('manager.corrections.adjustSession')}</Text>
                                 <TouchableOpacity onPress={() => setModalVisible(false)}>
                                     <Ionicons name="close" size={24} color={theme.colors.bodyText} />
                                 </TouchableOpacity>
@@ -389,15 +389,15 @@ const CorrectionsPage = () => {
                             <View style={styles.sessionSummary}>
                                 <View style={styles.summaryRow}>
                                     <View style={styles.summaryItem}>
-                                        <Text style={styles.summaryLabel} fontType="medium">Date</Text>
+                                        <Text style={styles.summaryLabel} fontType="medium">{t('manager.corrections.colDate')}</Text>
                                         <Text style={styles.summaryValue} fontType="bold">
                                             {moment(editingSession?.start_time).format('MMM D, YYYY')}
                                         </Text>
                                     </View>
                                     <View style={styles.summaryItem}>
-                                        <Text style={styles.summaryLabel} fontType="medium">Time</Text>
+                                        <Text style={styles.summaryLabel} fontType="medium">{t('manager.corrections.colTime')}</Text>
                                         <Text style={styles.summaryValue} fontType="bold">
-                                            {moment(editingSession?.start_time).format('HH:mm')} - {editingSession?.end_time ? moment(editingSession?.end_time).format('HH:mm') : 'Active'}
+                                            {moment(editingSession?.start_time).format('HH:mm')} - {editingSession?.end_time ? moment(editingSession?.end_time).format('HH:mm') : t('manager.corrections.active')}
                                         </Text>
                                     </View>
                                 </View>
@@ -405,21 +405,21 @@ const CorrectionsPage = () => {
                             
                             <View style={styles.fieldRow}>
                                 <View style={styles.fieldContainer}>
-                                    <Text style={styles.label} fontType="bold">Break Minutes</Text>
+                                    <Text style={styles.label} fontType="bold">{t('manager.corrections.breakMinutes')}</Text>
                                     <ThemedInput
                                         style={styles.modalInput}
                                         value={editBreak}
                                         onChangeText={setEditBreak}
                                         keyboardType="numeric"
-                                        placeholder="e.g. 30"
+                                        placeholder={t('manager.corrections.breakPlaceholder')}
                                     />
-                                    <Text style={styles.fieldHint}>Time excluded from work duration.</Text>
+                                    <Text style={styles.fieldHint}>{t('manager.corrections.breakMinutesHint')}</Text>
                                 </View>
                             </View>
 
                             <View style={styles.fieldRow}>
                                 <View style={styles.fieldContainer}>
-                                    <Text style={styles.label} fontType="bold">Correction Minutes</Text>
+                                    <Text style={styles.label} fontType="bold">{t('manager.corrections.correctionMinutes')}</Text>
                                     <View style={styles.stepperContainer}>
                                         <TouchableOpacity 
                                             style={styles.stepperButton}
@@ -473,7 +473,7 @@ const CorrectionsPage = () => {
                                             <Text style={styles.presetButtonText} fontType="medium">+15</Text>
                                         </TouchableOpacity>
                                     </View>
-                                    <Text style={styles.fieldHint}>Add (+) or subtract (-) time. Use buttons or type manually.</Text>
+                                    <Text style={styles.fieldHint}>{t('manager.corrections.correctionStepperHint')}</Text>
                                 </View>
                             </View>
 
@@ -500,7 +500,7 @@ const CorrectionsPage = () => {
                     <View style={styles.centeredView}>
                         <Card style={styles.checkoutModalCard}>
                             <View style={styles.modalHeader}>
-                                <Text style={styles.modalTitle} fontType="bold">Remote Check Out</Text>
+                                <Text style={styles.modalTitle} fontType="bold">{t('manager.corrections.remoteCheckout')}</Text>
                                 <TouchableOpacity onPress={() => setCheckOutModalVisible(false)}>
                                     <Ionicons name="close" size={24} color={theme.colors.bodyText} />
                                 </TouchableOpacity>
@@ -511,22 +511,22 @@ const CorrectionsPage = () => {
                                     <Ionicons name="warning-outline" size={48} color={theme.colors.warning} />
                                 </View>
                                 <Text style={styles.checkoutModalText} fontType="regular">
-                                    Are you sure you want to end this worker's session right now?
+                                    {t('manager.corrections.remoteCheckoutConfirm')}
                                 </Text>
                                 <Text style={styles.checkoutModalSubtext} fontType="regular">
-                                    The session will be checked out with the current time.
+                                    {t('manager.corrections.remoteCheckoutHint')}
                                 </Text>
                             </View>
 
                             <View style={styles.checkoutModalFooter}>
                                 <Button
-                                    title="Cancel"
+                                    title={t('common.cancel')}
                                     onPress={() => setCheckOutModalVisible(false)}
                                     style={styles.cancelButton}
                                     textStyle={styles.cancelButtonText}
                                 />
                                 <Button
-                                    title="Check Out"
+                                    title={t('manager.corrections.checkOut')}
                                     onPress={confirmCheckOut}
                                     style={styles.confirmCheckOutButton}
                                     textStyle={styles.confirmCheckOutButtonText}

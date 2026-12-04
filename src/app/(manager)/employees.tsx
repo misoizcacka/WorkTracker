@@ -85,7 +85,7 @@ export default function ManagerEmployees() {
   const minTableContentWidth = fixedWidthsSum + flexibleMinWidthsSum; // This will be the minimum width the table content needs.
 
   if (!employeesContext || !invitesContext) {
-    return <Text>Loading...</Text>; // Consider a proper loading component
+    return <Text>{t('manager.employees.loading')}</Text>; // Consider a proper loading component
   }
 
   const { employees, seatsUsed, seatLimit, effectiveSeatLimit, updateEmployee, deleteEmployee, enableEmployee, getEmployeeById } = employeesContext;
@@ -224,6 +224,15 @@ export default function ManagerEmployees() {
     }
   };
 
+  const getRoleLabel = (role: string) => {
+    switch (role) {
+      case 'worker': return t('manager.employees.roleWorker');
+      case 'manager': return t('manager.employees.roleManager');
+      case 'owner': return t('manager.employees.roleOwner');
+      default: return role;
+    }
+  };
+
   const handleInvite = () => {
     // Check seat limit for owners
     if (isOwner && seatsUsed >= effectiveSeatLimit) {
@@ -294,16 +303,16 @@ export default function ManagerEmployees() {
           <UserAvatar avatarUrl={item.avatar_url} size={40} />
         </View>
         <Text style={[styles.tableCellText, { flex: 1, minWidth: flexibleColumnMinLengths.name }]} numberOfLines={1} ellipsizeMode="tail">{item.full_name}</Text>
-        <Text style={[styles.tableCellText, { width: fixedColumnWidths.employeeNumber }]} numberOfLines={1} ellipsizeMode="tail">{(item as Employee).employee_number || 'N/A'}</Text>
+        <Text style={[styles.tableCellText, { width: fixedColumnWidths.employeeNumber }]} numberOfLines={1} ellipsizeMode="tail">{(item as Employee).employee_number || t('manager.employees.notAvailable')}</Text>
         <View style={[styles.tableCell, { width: fixedColumnWidths.status }]}>
           <View style={[styles.statusBadge, { backgroundColor: statusStyle.color }]}>
             <Text style={styles.statusText} fontType="regular">{statusStyle.text}</Text>
           </View>
         </View>
-        <Text style={[styles.tableCellText, { width: fixedColumnWidths.role }]} numberOfLines={1} ellipsizeMode="tail">{item.role}</Text>
+        <Text style={[styles.tableCellText, { width: fixedColumnWidths.role }]} numberOfLines={1} ellipsizeMode="tail">{getRoleLabel(item.role)}</Text>
         <Text style={[styles.tableCellText, { width: fixedColumnWidths.joined }]} numberOfLines={1} ellipsizeMode="tail">{moment(item.created_at).format("MMM D, YYYY")}</Text>
         <Text style={[styles.tableCellText, { flex: 1, minWidth: flexibleColumnMinLengths.reportingTo }]} numberOfLines={1} ellipsizeMode="tail">
-            {item.role === 'manager' ? 'N/A' : (item.reporting_to ? (getEmployeeById(item.reporting_to)?.full_name || 'N/A') : 'N/A')}
+            {item.role === 'manager' ? t('manager.employees.notAvailable') : (item.reporting_to ? (getEmployeeById(item.reporting_to)?.full_name || t('manager.employees.notAvailable')) : t('manager.employees.notAvailable'))}
         </Text>
         <View style={[styles.tableCellActions, { width: fixedColumnWidths.actions }]}>
           {/* Share/Access Link - enabled for pending invites OR active employees (except yourself) */}
@@ -381,7 +390,7 @@ export default function ManagerEmployees() {
     <View style={styles.tableHeaderRow}>
       <View style={[styles.tableHeaderSpacer, { width: fixedColumnWidths.avatar }]} />
       <Text style={[styles.tableHeaderCell, { flex: 1, minWidth: flexibleColumnMinLengths.name }]} fontType="bold">{t('manager.employees.colName')}</Text>
-      <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.employeeNumber }]} fontType="bold">Employee #</Text>
+      <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.employeeNumber }]} fontType="bold">{t('manager.employees.colEmployeeNumber')}</Text>
       <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.status }]} fontType="bold">{t('manager.employees.colStatus')}</Text>
       <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.role }]} fontType="bold">{t('manager.employees.colRole')}</Text>
       <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.joined }]} fontType="bold">{t('manager.employees.colJoined')}</Text>

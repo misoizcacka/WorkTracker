@@ -5,6 +5,7 @@ import { theme } from '../theme';
 import { Employee } from '../types';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Themed';
+import { useTranslation } from 'react-i18next';
 
 interface RemovePersonModalProps {
   visible: boolean;
@@ -15,6 +16,7 @@ interface RemovePersonModalProps {
 }
 
 const RemovePersonModal: React.FC<RemovePersonModalProps> = ({ visible, onClose, employee, onConfirm, loading }) => {
+  const { t } = useTranslation();
   const handleConfirm = () => {
     if (employee) {
       onConfirm(employee);
@@ -33,10 +35,10 @@ const RemovePersonModal: React.FC<RemovePersonModalProps> = ({ visible, onClose,
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
             <Ionicons name="close-circle-outline" size={24} color={theme.colors.bodyText} />
           </TouchableOpacity>
-          <Text style={styles.modalText} fontType="bold">Disable Employee</Text>
+          <Text style={styles.modalText} fontType="bold">{t('manager.removePerson.title')}</Text>
 
           <Text style={styles.confirmationText} fontType="regular">
-            Are you sure you want to disable {employee?.full_name}? They won't be able to sign in, but their data will be preserved. You can re-enable them later.
+            {t('manager.removePerson.confirmMessage', { name: employee?.full_name ?? '' })}
           </Text>
           
           <View style={styles.buttonContainer}>
@@ -44,7 +46,7 @@ const RemovePersonModal: React.FC<RemovePersonModalProps> = ({ visible, onClose,
               onPress={handleConfirm}
               disabled={loading}
               loading={loading}
-              title="Disable Employee"
+              title={t('manager.removePerson.confirmButton')}
               type="danger"
               style={styles.dangerButton}
               textStyle={styles.dangerButtonText}

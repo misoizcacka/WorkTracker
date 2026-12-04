@@ -151,8 +151,8 @@ const TimeOffPage = () => {
         if (endDate.isBefore(startDate)) {
           Toast.show({
             type: 'error',
-            text1: 'Invalid Date Range',
-            text2: 'End date must be on or after start date.',
+            text1: t('manager.timeOff.invalidDateRange'),
+            text2: t('manager.timeOff.endBeforeStart'),
           });
           setIsSaving(false);
           return;
@@ -162,8 +162,8 @@ const TimeOffPage = () => {
         if (daysCount > 90) {
           Toast.show({
             type: 'error',
-            text1: 'Range Too Large',
-            text2: 'Cannot create more than 90 days at once. Please use shorter ranges.',
+            text1: t('manager.timeOff.rangeTooLarge'),
+            text2: t('manager.timeOff.rangeTooLargeMessage', { max: 90 }),
           });
           setIsSaving(false);
           return;
@@ -197,14 +197,16 @@ const TimeOffPage = () => {
         if (successCount > 0) {
           Toast.show({
             type: 'success',
-            text1: 'Time Off Created',
-            text2: `${successCount} day(s) created${failCount > 0 ? `, ${failCount} skipped (already exist)` : ''}`,
+            text1: t('manager.timeOff.timeOffCreated'),
+            text2: failCount > 0
+              ? t('manager.timeOff.daysCreatedWithSkipped', { created: successCount, skipped: failCount })
+              : t('manager.timeOff.daysCreated', { created: successCount }),
           });
         } else {
           Toast.show({
             type: 'error',
-            text1: 'Failed to Create',
-            text2: 'All selected dates already have time off records.',
+            text1: t('manager.timeOff.createFailedTitle'),
+            text2: t('manager.timeOff.allDatesExist'),
           });
         }
         

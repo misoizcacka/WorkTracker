@@ -10,6 +10,7 @@ import { debounce, fetchGeoapifySuggestions, GeoapifyFeature } from '~/utils/geo
 import { MapView } from './MapView';
 import { EmbedMapView } from './EmbedMapView.web';
 import { Text } from './Themed';
+import { useTranslation } from 'react-i18next';
 
 interface CreateCommonLocationModalProps {
   visible: boolean;
@@ -23,6 +24,7 @@ const MOBILE_MAX_WIDTH = 420;
 export const CreateCommonLocationModal: React.FC<CreateCommonLocationModalProps> = ({ visible, onClose, onCreated }) => {
   const { width } = Dimensions.get('window');
   const isMobile = width < MOBILE_MAX_WIDTH;
+  const { t } = useTranslation();
 
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
@@ -113,7 +115,7 @@ export const CreateCommonLocationModal: React.FC<CreateCommonLocationModalProps>
 
   const handleCreate = async () => {
     if (!name.trim() || !address.trim() || !selectedAddressLocation) {
-      setFormError('Location name, address, and a valid location are required.');
+      setFormError(t('manager.commonLocationModal.requiredFields'));
       return;
     }
     setFormError('');
@@ -130,7 +132,7 @@ export const CreateCommonLocationModal: React.FC<CreateCommonLocationModalProps>
         onClose();
       }
     } catch (err: any) {
-      setFormError(err.message || 'Failed to create common location.');
+      setFormError(err.message || t('manager.commonLocationModal.createFailed'));
     } finally {
       setIsLoading(false);
     }
@@ -154,7 +156,7 @@ export const CreateCommonLocationModal: React.FC<CreateCommonLocationModalProps>
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
             <Ionicons name="close-circle-outline" size={24} color={theme.colors.bodyText} />
           </TouchableOpacity>
-          <Text style={styles.modalTitle}>Add Common Location</Text>
+          <Text style={styles.modalTitle}>{t('manager.commonLocationModal.title')}</Text>
           
           <ScrollView 
             style={styles.scrollContainer} 
@@ -165,7 +167,7 @@ export const CreateCommonLocationModal: React.FC<CreateCommonLocationModalProps>
 
             <ThemedInput
               style={styles.inputField}
-              placeholder="Location Name (e.g. Warehouse) *"
+              placeholder={t('manager.commonLocationModal.namePlaceholder')}
               value={name}
               onChangeText={setName}
             />
@@ -175,7 +177,7 @@ export const CreateCommonLocationModal: React.FC<CreateCommonLocationModalProps>
               <ThemedInput
                 ref={addressInputRef}
                 style={styles.addressInput}
-                placeholder="Address *"
+                placeholder={t('manager.commonLocationModal.addressPlaceholder')}
                 value={addressSearchTerm}
                 onChangeText={(text) => {
                   setAddressSearchTerm(text);
@@ -211,7 +213,7 @@ export const CreateCommonLocationModal: React.FC<CreateCommonLocationModalProps>
             
             {selectedAddressLocation && (
               <View style={styles.mapPreviewContainer}>
-                <Text style={styles.mapPreviewTitle}>Selected Location</Text>
+                <Text style={styles.mapPreviewTitle}>{t('manager.commonLocationModal.selectedLocation')}</Text>
                 <View style={styles.mapWrapper}>
                   {Platform.OS === 'web' ? (
                     <EmbedMapView latitude={selectedAddressLocation.latitude} longitude={selectedAddressLocation.longitude} name={address} />
@@ -227,7 +229,7 @@ export const CreateCommonLocationModal: React.FC<CreateCommonLocationModalProps>
                 onPress={handleCreate}
                 disabled={isCreateButtonDisabled}
                 loading={isLoading}
-                title="Add Location"
+                title={t('manager.locations.addLocation')}
                 style={styles.createButton}
                 textStyle={styles.createButtonText}
               />

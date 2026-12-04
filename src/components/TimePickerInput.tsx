@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, Modal, StyleSheet, Platform } from 'react
 import { TextInput } from './Input';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '~/theme';
+import { useTranslation } from 'react-i18next';
 
 interface TimePickerInputProps {
   value: string;
@@ -23,6 +24,7 @@ export function TimePickerInput({
   disabled = false,
   error,
 }: TimePickerInputProps) {
+  const { t } = useTranslation();
   const [show, setShow] = useState(false);
 
   const parsed = value?.split(':') ?? ['00', '00'];
@@ -44,15 +46,15 @@ export function TimePickerInput({
     setShow(false);
   };
 
-  const enforceHH = (t: string) => {
-    const n = t.replace(/\D/g, '');
+  const enforceHH = (text: string) => {
+    const n = text.replace(/\D/g, '');
     if (n === '') return setHour('');
     let v = Math.min(23, parseInt(n)).toString().padStart(2, '0');
     setHour(v);
   };
 
-  const enforceMM = (t: string) => {
-    const n = t.replace(/\D/g, '');
+  const enforceMM = (text: string) => {
+    const n = text.replace(/\D/g, '');
     if (n === '') return setMinute('');
     let v = Math.min(59, parseInt(n)).toString().padStart(2, '0');
     setMinute(v);
@@ -69,7 +71,7 @@ export function TimePickerInput({
         disabled={disabled}
       >
         <Text style={value ? styles.text : styles.placeholder}>
-          {value || placeholder || 'HH:MM'}
+          {value || placeholder || t('common.timePicker.formatPlaceholder')}
         </Text>
         <Ionicons name="time-outline" size={20} color={theme.colors.iconColor} />
       </TouchableOpacity>
@@ -79,7 +81,7 @@ export function TimePickerInput({
       <Modal visible={show} transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={styles.modal}>
-            <Text style={styles.title}>Select Time</Text>
+            <Text style={styles.title}>{t('common.timePicker.title')}</Text>
 
             {/* TIME INPUTS DIRECTLY IN MODAL — EXACTLY WHAT YOU WANT */}
             <View style={styles.timeRow}>
@@ -89,7 +91,7 @@ export function TimePickerInput({
                 maxLength={2}
                 keyboardType="numeric"
                 style={styles.timeBox}
-                placeholder="HH"
+                placeholder={t('common.timePicker.hourPlaceholder')}
                 placeholderTextColor={theme.colors.bodyText}
               />
               <Text style={styles.colon}>:</Text>
@@ -99,17 +101,17 @@ export function TimePickerInput({
                 maxLength={2}
                 keyboardType="numeric"
                 style={styles.timeBox}
-                placeholder="MM"
+                placeholder={t('common.timePicker.minutePlaceholder')}
                 placeholderTextColor={theme.colors.bodyText}
               />
             </View>
 
             <TouchableOpacity style={styles.confirmBtn} onPress={confirm}>
-              <Text style={styles.confirmText}>Confirm</Text>
+              <Text style={styles.confirmText}>{t('common.timePicker.confirm')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => setShow(false)}>
-              <Text style={styles.cancel}>Cancel</Text>
+              <Text style={styles.cancel}>{t('common.cancel')}</Text>
             </TouchableOpacity>
           </View>
         </View>

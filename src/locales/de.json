@@ -8,7 +8,24 @@
     "allRightsReserved": "Alle Rechte vorbehalten.",
     "cancel": "Abbrechen",
     "redirectToStripe": "Weiterleitung zu Stripe",
-    "paymentUrl": "Zahlungs-URL"
+    "paymentUrl": "Zahlungs-URL",
+    "copied": "Kopiert!",
+    "save": "Speichern",
+    "create": "Erstellen",
+    "error": "Fehler",
+    "somethingWentWrong": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+    "searchableDropdown": {
+      "searchPlaceholder": "Suchen...",
+      "noResults": "Keine Ergebnisse gefunden",
+      "close": "Schließen"
+    },
+    "timePicker": {
+      "hourPlaceholder": "HH",
+      "minutePlaceholder": "MM",
+      "formatPlaceholder": "HH:MM",
+      "title": "Uhrzeit auswählen",
+      "confirm": "Bestätigen"
+    }
   },
   "errors": {
     "authRequired": "Anmeldung erforderlich",
@@ -230,7 +247,9 @@
     "noSessionId": "Keine Sitzungs-ID angegeben.",
     "verificationFailed": "Zahlungsverifizierung fehlgeschlagen.",
     "verificationError": "Bei der Verifizierung ist ein unerwarteter Fehler aufgetreten.",
-    "genericVerificationError": "Zahlungsverifizierung aufgrund eines internen Fehlers fehlgeschlagen. Bitte versuchen Sie es erneut oder wenden Sie sich an den Support."
+    "genericVerificationError": "Zahlungsverifizierung aufgrund eines internen Fehlers fehlgeschlagen. Bitte versuchen Sie es erneut oder wenden Sie sich an den Support.",
+    "sessionLost": "Sitzung konnte nicht aktualisiert werden. Bitte melden Sie sich erneut an.",
+    "redirecting": "Weiterleitung in 2 Sekunden..."
   },
   "guestHeader": {
     "getStarted": "Jetzt starten",
@@ -239,7 +258,9 @@
     "dashboard": "Dashboard",
     "home": "Startseite",
     "goToDashboard": "Zum Dashboard",
-    "goToHome": "Zur Startseite"
+    "goToHome": "Zur Startseite",
+    "openMenu": "Menü öffnen",
+    "closeMenu": "Menü schließen"
   },
   "guestFooter": {
     "tagline": "Personalmanagement für Außendienstteams.",
@@ -306,9 +327,13 @@
       "noAssignmentsOnlineMsg": "Für heute sind keine Aufgaben eingeplant.",
       "scheduleUpdated": "Plan geändert",
       "scheduleUpdatedMsg": "Ihre Aufgaben haben sich geändert. Prüfen Sie den heutigen Plan und versuchen Sie es erneut.",
-      "sessionStarted": "",
+      "sessionStarted": "Gestartet um {{time}}",
       "timeElapsed": "verstrichene Zeit",
-      "sessionDuration": "{{hours}}h {{minutes}}m"
+      "sessionDuration": "{{hours}}h {{minutes}}m",
+      "trackingError": "Fehler bei der Standortverfolgung",
+      "trackingErrorMsg": "Die Standortverfolgung konnte nicht gestartet werden. Bitte checken Sie aus und erneut ein.",
+      "accountDisabled": "Ihr Konto wurde deaktiviert. Wenden Sie sich an Ihren Vorgesetzten.",
+      "disabled": "Deaktiviert"
     },
     "account": {
       "title": "Kontoeinstellungen",
@@ -396,7 +421,31 @@
       "title": "Akkuoptimierung deaktivieren",
       "message": "Für eine genaue Arbeitszeiterfassung deaktivieren Sie bitte die Akkuoptimierung für diese App. Tippen Sie auf 'Einstellungen öffnen', suchen Sie diese App und wählen Sie 'Nicht eingeschränkt' oder 'Nicht optimieren'.",
       "openSettings": "Einstellungen öffnen",
-      "later": "Später"
+      "later": "Später",
+      "steps": {
+        "tapOpenSettings": "Tippen Sie unten auf „Einstellungen öffnen“",
+        "selectUnrestricted": "Wählen Sie „Nicht eingeschränkt“ oder „Nicht optimieren“",
+        "samsungBackgroundLimits": "Gehen Sie zurück und öffnen Sie Akku → Limits für Hintergrundnutzung",
+        "samsungSleepingApps": "Entfernen Sie Koordinate aus „Inaktive Apps“ und „Apps im Tiefschlaf“",
+        "xiaomiNoRestrictions": "Wählen Sie „Keine Einschränkungen“",
+        "xiaomiBatteryPerformance": "Gehen Sie zurück zu Einstellungen → Akku & Leistung",
+        "xiaomiChooseApps": "Tippen Sie auf „Apps auswählen“ und heben Sie die Einschränkungen für Koordinate auf",
+        "allowBackgroundActivity": "Aktivieren Sie „Hintergrundaktivität zulassen“",
+        "huaweiAppLaunch": "Öffnen Sie Akku → App-Start",
+        "huaweiManageManually": "Suchen Sie Koordinate und wählen Sie „Manuell verwalten“",
+        "huaweiEnableLaunch": "Aktivieren Sie „Automatischer Start“, „Sekundärer Start“ und „Im Hintergrund ausführen“",
+        "oppoBatterySaver": "Öffnen Sie Akku → Energiesparmodus",
+        "oppoBatterySaverExceptions": "Deaktivieren Sie den Energiesparmodus oder fügen Sie Koordinate zu den Ausnahmen hinzu",
+        "selectDontOptimize": "Wählen Sie „Nicht optimieren“",
+        "oneplusBatteryOptimization": "Öffnen Sie Akku → Akkuoptimierung",
+        "oneplusFindApp": "Suchen Sie Koordinate und wählen Sie „Nicht optimieren“",
+        "accurateTracking": "So wird Ihr Standort während der gesamten Schicht zuverlässig erfasst",
+        "findAppInList": "Suchen Sie Koordinate in der Liste (wechseln Sie zu „Alle Apps“, falls Sie die App nicht sehen)"
+      },
+      "setupRequired": "{{device}}: Einrichtung erforderlich",
+      "description": "Für eine genaue Arbeitszeiterfassung deaktivieren Sie bitte die Akkuoptimierung für diese App:",
+      "whyTitle": "Warum ist das nötig?",
+      "whyText": "{{device}}-Geräte schränken Hintergrund-Apps stark ein, um Akku zu sparen. Ohne diese Einstellung werden Ihre Arbeitszeiten möglicherweise nicht genau erfasst."
     },
     "permissions": {
       "setupRequired": "Einrichtung erforderlich",
@@ -416,6 +465,28 @@
       "whyNeededDesc": "Standortberechtigungen und Batterieoptimierungseinstellungen stellen sicher, dass wir Ihre Arbeitszeiten genau erfassen können, auch wenn Ihr Telefon ausgeschaltet ist oder die App im Hintergrund läuft.",
       "continueCheckIn": "Weiter zum Einchecken",
       "refreshStatus": "Status aktualisieren"
+    },
+    "assignmentSelection": {
+      "title": "Aufgabe auswählen",
+      "subtitle": "Wählen Sie aus, wo Sie arbeiten",
+      "noAssignmentsToday": "Für heute wurden keine Aufgaben gefunden."
+    },
+    "breakDuration": {
+      "durationMinutes": "{{minutes}}m",
+      "durationHours": "{{hours}}h",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "errorRequired": "Bitte geben Sie die Pausendauer ein.",
+      "errorNegative": "Die Pausendauer darf nicht negativ sein.",
+      "errorExceedsWorked": "Die Pause darf nicht länger sein als die Arbeitszeit.",
+      "title": "Pausendauer",
+      "subtitle": "Wie lange haben Sie Pause gemacht?",
+      "inputLabel": "Pausendauer (Minuten)",
+      "minutesSuffix": "Min.",
+      "quickSelect": "Schnellauswahl",
+      "workedTime": "Arbeitszeit",
+      "breakTime": "Pausenzeit",
+      "payableTime": "Abrechenbare Zeit",
+      "confirmCheckout": "Auschecken bestätigen"
     }
   },
   "subscriptionSetup": {
@@ -589,7 +660,15 @@
       "accessLinkReadyMessage": "Teilen Sie den Zugangslink oder Code mit {{name}}.",
       "failedToGenerateLink": "Zugangslink konnte nicht erstellt werden.",
       "failedToEnableEmployee": "Mitarbeiter konnte nicht aktiviert werden.",
-      "workerFallback": "der Mitarbeiter"
+      "workerFallback": "der Mitarbeiter",
+      "loading": "Wird geladen...",
+      "roleWorker": "Mitarbeiter",
+      "roleManager": "Manager",
+      "roleOwner": "Inhaber",
+      "colEmployeeNumber": "Personalnr.",
+      "workerAppBanner": "Ihre Mitarbeiter brauchen die Koordinate-App",
+      "shareDownloadLink": "Teilen Sie diesen Link mit Ihren Mitarbeitern",
+      "linkCopied": "Download-Link in die Zwischenablage kopiert"
     },
     "assignments": {
       "title": "Einsätze",
@@ -659,7 +738,18 @@
       "failedToCheckOut": "Abmeldung des Mitarbeiters fehlgeschlagen",
       "successTitle": "Erfolg",
       "sessionUpdated": "Arbeitssitzung aktualisiert.",
-      "errorUpdatingSession": "Fehler beim Aktualisieren der Sitzung"
+      "errorUpdatingSession": "Fehler beim Aktualisieren der Sitzung",
+      "colDuration": "Dauer",
+      "colBreak": "Pause",
+      "colCorrection": "Korrektur",
+      "activeBadge": "AKTIV",
+      "hoursShort": "{{value}}h",
+      "minutesShort": "{{value}}m",
+      "endButton": "BEENDEN",
+      "active": "Aktiv",
+      "breakPlaceholder": "z. B. 30",
+      "correctionStepperHint": "Zeit addieren (+) oder abziehen (-). Nutzen Sie die Tasten oder geben Sie den Wert manuell ein.",
+      "remoteCheckoutHint": "Die Sitzung wird mit der aktuellen Uhrzeit beendet."
     },
     "mapOverview": {
       "title": "Kartenübersicht",
@@ -683,7 +773,8 @@
       "locationReplay": "Standortwiedergabe",
       "employees": "Mitarbeiter",
       "assignments": "Zuweisungen",
-      "corrections": "Korrekturen"
+      "corrections": "Korrekturen",
+      "timeOff": "Abwesenheiten"
     },
     "locations": {
       "title": "Gemeinsame Standorte",
@@ -793,7 +884,12 @@
       "noAddress": "Keine Adresse",
       "searchProjects": "Projekte suchen...",
       "noProjectsFound": "Keine Projekte gefunden",
-      "noProjects": "Noch keine Projekte"
+      "noProjects": "Noch keine Projekte",
+      "workedHours": "Gearbeitet",
+      "timeOffHours": "Abwesenheit",
+      "workSessions": "Arbeitssitzungen",
+      "paidTimeOff": "Bezahlte Abwesenheit",
+      "hours": "Stunden"
     },
     "locationReplay": {
       "title": "Standortwiedergabe",
@@ -848,13 +944,13 @@
       "security": "Sicherheit",
       "password": "Passwort",
       "passwordLabel": "Passwort",
-      "passwordSubtitle": "Neues Passwort für dieses Konto wählen",
+      "passwordSubtitle": "Neues Passwort für dieses Konto festlegen",
       "currentPassword": "Aktuelles Passwort",
       "currentPasswordPlaceholder": "Geben Sie Ihr aktuelles Passwort ein",
       "newPassword": "Neues Passwort",
       "newPasswordPlaceholder": "Neues Passwort eingeben",
       "confirmPassword": "Passwort bestätigen",
-      "confirmPasswordPlaceholder": "Neues Passwort erneut eingeben",
+      "confirmPasswordPlaceholder": "Passwort wiederholen",
       "updatePassword": "Passwort aktualisieren",
       "preferences": "Einstellungen",
       "language": "Sprache",
@@ -870,7 +966,6 @@
       "email": "E-Mail",
       "phone": "Telefon",
       "saveProfile": "Profil speichern",
-      "currentPassword": "Aktuelles Passwort",
       "companySettings": "Unternehmen",
       "country": "Land",
       "ownerOnlyBilling": "Nur der Kontoinhaber kann die Abrechnung verwalten.",
@@ -916,10 +1011,6 @@
       "activeWorkers": "Aktive Mitarbeiter",
       "seatUtilization": "Platzauslastung",
       "scheduledSeats": "Geplante Plätze nächster Zeitraum:",
-      "passwordLabel": "Passwort",
-      "passwordSubtitle": "Neues Passwort für dieses Konto festlegen",
-      "newPasswordPlaceholder": "Neues Passwort eingeben",
-      "confirmPasswordPlaceholder": "Passwort wiederholen",
       "support": "Hilfe & Support"
     },
     "subscription": {
@@ -954,7 +1045,15 @@
       "cancelChanges": "Änderungen abbrechen",
       "noChanges": "Keine Änderungen",
       "immediateIncrease": "Tritt sofort in Kraft",
-      "scheduledDecrease": "Tritt im nächsten Abrechnungszeitraum in Kraft"
+      "scheduledDecrease": "Tritt im nächsten Abrechnungszeitraum in Kraft",
+      "cancelTitle": "Abonnement kündigen?",
+      "cancelMessage": "Ihr Abonnement bleibt bis zum {{date}} aktiv und endet dann. Sie können es jederzeit wieder aktivieren.",
+      "cancelConfirm": "Ja, Abonnement kündigen",
+      "cancelSuccess": "Abonnement gekündigt",
+      "cancelSuccessMessage": "Ihr Abonnement endet mit dem aktuellen Abrechnungszeitraum. Sie können es jederzeit wieder aktivieren.",
+      "cancelError": "Kündigung fehlgeschlagen",
+      "cancelErrorMessage": "Das Abonnement konnte nicht gekündigt werden. Bitte wenden Sie sich an den Support.",
+      "cancelSubscription": "Abonnement kündigen"
     },
     "companySetup": {
       "title": "Unternehmen einrichten",
@@ -962,7 +1061,8 @@
       "companyName": "Unternehmensname",
       "country": "Land",
       "save": "Speichern & Fortfahren",
-      "saving": "Wird gespeichert..."
+      "saving": "Wird gespeichert...",
+      "searchPlaceholder": "Suchen..."
     },
     "dailyDetails": {
       "mockLocationTitle": "Möglicherweise gefälschtes GPS erkannt",
@@ -1004,6 +1104,190 @@
       "lockDeletionDate": "Wenn Sie nicht verlängern, werden Ihre Unternehmensdaten am {{date}} gelöscht.",
       "lockDeleteButton": "Mein Unternehmen jetzt löschen",
       "errActive": "Ihr Abonnement ist noch aktiv. Das Unternehmen kann nur zum Ende des bezahlten Zeitraums gelöscht werden."
+    },
+    "timeOff": {
+      "type": "Art",
+      "reason": "Grund (optional)",
+      "errorTitle": "Fehler",
+      "selectWorkerError": "Bitte wählen Sie einen Mitarbeiter aus.",
+      "invalidHours": "Die Stunden müssen zwischen 0 und 24 liegen.",
+      "successTitle": "Erfolg",
+      "recordUpdated": "Abwesenheit aktualisiert.",
+      "invalidDateRange": "Ungültiger Zeitraum",
+      "endBeforeStart": "Das Enddatum darf nicht vor dem Startdatum liegen.",
+      "rangeTooLarge": "Zeitraum zu lang",
+      "rangeTooLargeMessage": "Es können höchstens {{max}} Tage auf einmal angelegt werden. Bitte wählen Sie kürzere Zeiträume.",
+      "timeOffCreated": "Abwesenheit angelegt",
+      "daysCreatedWithSkipped": "Angelegte Tage: {{created}}. Übersprungen (bereits vorhanden): {{skipped}}",
+      "daysCreated": "Angelegte Tage: {{created}}",
+      "createFailedTitle": "Anlegen fehlgeschlagen",
+      "allDatesExist": "Für alle ausgewählten Tage sind bereits Abwesenheiten eingetragen.",
+      "failedToDelete": "Abwesenheit konnte nicht gelöscht werden.",
+      "typeLabels": {
+        "sick_leave": "Krankheit",
+        "vacation": "Urlaub",
+        "public_holiday": "Feiertag",
+        "parental_leave": "Elternzeit",
+        "medical_appointment": "Arzttermin",
+        "unpaid_leave": "Unbezahlter Urlaub",
+        "other": "Sonstiges"
+      },
+      "title": "Abwesenheitsverwaltung",
+      "subtitle": "Erfassen Sie Krankheitstage, Urlaub und andere bezahlte Abwesenheiten Ihrer Mitarbeiter.",
+      "workers": "Mitarbeiter",
+      "searchWorkers": "Mitarbeiter suchen...",
+      "addTimeOff": "Abwesenheit hinzufügen",
+      "selectWorker": "Wählen Sie einen Mitarbeiter aus, um seine Abwesenheiten anzuzeigen und zu verwalten.",
+      "noRecords": "Keine Abwesenheiten in diesem Monat.",
+      "colDate": "Datum",
+      "colType": "Art",
+      "colHours": "Stunden",
+      "colReason": "Grund",
+      "colNotes": "Manager-Notizen",
+      "deleteTitle": "Abwesenheit löschen",
+      "deleteConfirm": "Möchten Sie diese Abwesenheit wirklich löschen?",
+      "delete": "Löschen",
+      "editTimeOff": "Abwesenheit bearbeiten",
+      "dateRange": "Zeitraum",
+      "startDate": "Startdatum",
+      "endDate": "Enddatum",
+      "leaveCategory": "Abwesenheitskategorie",
+      "paidTimeOff": "Bezahlte Abwesenheit",
+      "unpaidTimeOff": "Unbezahlte Abwesenheit",
+      "hours": "Stunden",
+      "reasonPlaceholder": "z. B. Arzttermin, Grippe, Familienfeier",
+      "notes": "Manager-Notizen (optional)",
+      "notesPlaceholder": "Interne Notizen (für den Mitarbeiter nicht sichtbar)"
+    },
+    "addAssignment": {
+      "missingInfoTitle": "Fehlende Angaben",
+      "missingInfoMessage": "Bitte wählen Sie einen Mitarbeiter und ein Element zum Zuweisen aus.",
+      "saveFailedTitle": "Speichern fehlgeschlagen",
+      "saveFailedMessage": "Die neue Zuweisung konnte nicht hinzugefügt werden.",
+      "title": "Zuweisung hinzufügen",
+      "typeProject": "Projekt",
+      "typeLocation": "Standort",
+      "save": "Speichern"
+    },
+    "commonLocationModal": {
+      "requiredFields": "Standortname, Adresse und ein gültiger Standort sind erforderlich.",
+      "createFailed": "Gemeinsamer Standort konnte nicht erstellt werden.",
+      "title": "Gemeinsamen Standort hinzufügen",
+      "namePlaceholder": "Standortname (z. B. Lager) *",
+      "addressPlaceholder": "Adresse *",
+      "selectedLocation": "Ausgewählter Standort"
+    },
+    "projectModal": {
+      "maxPhotos": "Sie können höchstens 10 Fotos auswählen.",
+      "nameRequired": "Der Projektname ist erforderlich.",
+      "coordsRequired": "Bitte geben Sie Breiten- und Längengrad ein.",
+      "coordsInvalid": "Die Koordinaten müssen gültige Zahlen sein.",
+      "latitudeRange": "Der Breitengrad muss zwischen -90 und 90 liegen.",
+      "longitudeRange": "Der Längengrad muss zwischen -180 und 180 liegen.",
+      "addressRequired": "Suchen Sie eine gültige Adresse und wählen Sie sie aus den Vorschlägen aus.",
+      "updateFailed": "Projekt konnte nicht aktualisiert werden",
+      "createFailed": "Projekt konnte nicht erstellt werden",
+      "tryAgainLater": "Bitte versuchen Sie es später erneut",
+      "editTitle": "Projekt bearbeiten",
+      "createTitle": "Neues Projekt erstellen",
+      "namePlaceholder": "Projektname *",
+      "modeAddress": "Adresse",
+      "modeCoordinates": "Koordinaten",
+      "addressPlaceholder": "Adresse suchen *",
+      "latitude": "Breitengrad",
+      "latitudePlaceholder": "z. B. 48.8566",
+      "longitude": "Längengrad",
+      "longitudePlaceholder": "z. B. 2.3522",
+      "selectedLocation": "Ausgewählter Standort",
+      "checkInRadius": "Check-in-Radius",
+      "checkInRadiusHint": "Mitarbeiter müssen sich innerhalb dieser Entfernung befinden, um einzuchecken. Der Kreis wird oben in der Kartenvorschau angezeigt.",
+      "explanationPlaceholder": "Beschreibung",
+      "status": "Status",
+      "selectStatus": "Status auswählen",
+      "uploadPhotos": "Fotos hochladen (max. 10)",
+      "chooseImages": "Bilder auswählen"
+    },
+    "editInvite": {
+      "allFieldsRequired": "Alle Felder sind erforderlich.",
+      "noInviteSelected": "Keine Einladung zum Bearbeiten ausgewählt.",
+      "saveFailed": "Änderungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+      "title": "Einladung bearbeiten"
+    },
+    "invitePerson": {
+      "fullNamePlaceholder": "Vollständiger Name *",
+      "selectRole": "Rolle auswählen",
+      "ownerOnlyManagers": "Nur Inhaber können Manager einladen.",
+      "invalidManagerEmail": "Bitte geben Sie eine gültige E-Mail-Adresse für den Manager ein.",
+      "linkCopiedMessage": "Der Einladungslink kann jetzt an den Mitarbeiter gesendet werden.",
+      "shareFailedTitle": "Teilen fehlgeschlagen",
+      "shareFailedMessage": "Der Einladungslink konnte nicht kopiert oder geteilt werden.",
+      "noInviteLink": "Es wurde kein Einladungslink zurückgegeben.",
+      "inviteReadyTitle": "Einladung bereit",
+      "inviteReadyMessage": "Teilen Sie den Zugangslink oder den Einladungscode mit {{name}}.",
+      "inviteFailedMessage": "Der Einladungslink konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
+      "inviteFailedTitle": "Einladung fehlgeschlagen",
+      "linkReadyTitle": "Einladungslink bereit",
+      "title": "Einladung erstellen",
+      "shareLinkDesc": "Teilen Sie diesen Link mit {{name}}, um dem Team beizutreten.",
+      "codeHint": "Der Mitarbeiter kann diesen Code in der App eingeben",
+      "inviteLink": "Einladungslink",
+      "workersOnlyNotice": "Manager können nur Mitarbeiter einladen.",
+      "managerEmailPlaceholder": "E-Mail des Managers *",
+      "generateButton": "Einladung erstellen"
+    },
+    "editPerson": {
+      "invalidPhone": "Bitte geben Sie eine gültige Telefonnummer ein.",
+      "saveFailedTitle": "Änderungen konnten nicht gespeichert werden",
+      "title": "Mitarbeiter bearbeiten",
+      "subtitle": "Profil- und Rollendaten aktualisieren",
+      "fullNamePlaceholder": "Vollständigen Namen eingeben",
+      "emailPlaceholder": "E-Mail-Adresse eingeben",
+      "emailOwnerOnly": "Nur Inhaber können die E-Mail-Adressen von Mitarbeitern ändern.",
+      "phonePlaceholder": "Telefonnummer eingeben",
+      "employeeNumberLabel": "Personalnummer (optional)",
+      "employeeNumberPlaceholder": "z. B. 1001, E-0042",
+      "employeeNumberHint": "Wird für Lohnexporte verwendet (DATEV-Personalnummer)",
+      "selectSupervisor": "Vorgesetzten auswählen"
+    },
+    "hourlyRate": {
+      "tryAgain": "Bitte versuchen Sie es erneut.",
+      "error": "Fehler",
+      "couldNotLoadHistory": "Der Verlauf der Stundensätze konnte nicht geladen werden.",
+      "invalidRate": "Ungültiger Stundensatz",
+      "enterPositiveNumber": "Bitte geben Sie eine positive Zahl ein.",
+      "invalidMonth": "Ungültiger Monat",
+      "cannotSetPastRates": "Für vergangene Monate können keine Stundensätze festgelegt werden. Sie können den aktuellen Monat ändern oder künftige Stundensätze festlegen.",
+      "rateSaved": "Stundensatz gespeichert",
+      "from": "Ab",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "title": "Stundensatz",
+      "currentRate": "Aktueller Stundensatz",
+      "notSet": "Nicht festgelegt",
+      "rateHistory": "Verlauf der Stundensätze",
+      "noRatesYet": "Noch keine Stundensätze festgelegt.",
+      "upcoming": "geplant",
+      "current": "Aktuell",
+      "past": "Vergangen",
+      "setNewRate": "Neuen Stundensatz festlegen",
+      "perHour": "/Std.",
+      "currentMonthMutableHint": "Sie können den Stundensatz des aktuellen Monats ändern oder künftige Stundensätze planen. Vergangene Stundensätze sind gesperrt.",
+      "cancel": "Abbrechen",
+      "saveRate": "Stundensatz speichern"
+    },
+    "removePerson": {
+      "title": "Mitarbeiter deaktivieren",
+      "confirmMessage": "Möchten Sie {{name}} wirklich deaktivieren? Eine Anmeldung ist dann nicht mehr möglich, die Daten bleiben aber erhalten. Sie können das Konto später wieder aktivieren.",
+      "confirmButton": "Mitarbeiter deaktivieren"
+    },
+    "setAssignmentTime": {
+      "invalidTimeTitle": "Ungültige Uhrzeit",
+      "invalidTimeMessage": "Bitte geben Sie eine gültige Uhrzeit ein (HH:MM).",
+      "title": "Ankunftszeit festlegen",
+      "info": "Die Reihenfolge bestimmt den Ablauf. Legen Sie nur dann eine Uhrzeit fest, wenn eine bestimmte Ankunftszeit wichtig ist. Ohne Uhrzeit fährt der Mitarbeiter nach dem vorherigen Projekt hierher.",
+      "hour": "Stunde",
+      "minute": "Minute",
+      "clear": "Entfernen",
+      "save": "Speichern"
     }
   },
   "support": {

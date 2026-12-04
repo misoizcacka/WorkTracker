@@ -8,6 +8,7 @@ import { useProjects } from '~/context/ProjectsContext';
 import { generateKeyBetween } from '~/utils/fractionalIndexing';
 import { SearchableDropdown } from './SearchableDropdown';
 import Toast from 'react-native-toast-message';
+import { useTranslation } from 'react-i18next';
 
 interface AddAssignmentModalProps {
   isVisible: boolean;
@@ -24,6 +25,7 @@ const AddAssignmentModal: React.FC<AddAssignmentModalProps> = ({
   workerId,
   assignedDate,
 }) => {
+  const { t } = useTranslation();
   const { assignments, insertAssignmentStep, commonLocations } = useAssignments(); // Updated destructuring
   const { projects } = useProjects();
   
@@ -38,7 +40,7 @@ const AddAssignmentModal: React.FC<AddAssignmentModalProps> = ({
 
   const handleSave = async () => {
     if (!workerId || !selectedItem) {
-      Toast.show({ type: 'error', text1: 'Missing Information', text2: 'Please select a worker and an item to assign.' });
+      Toast.show({ type: 'error', text1: t('manager.addAssignment.missingInfoTitle'), text2: t('manager.addAssignment.missingInfoMessage') });
       return;
     }
     setIsLoading(true);
@@ -50,7 +52,7 @@ const AddAssignmentModal: React.FC<AddAssignmentModalProps> = ({
     
     // Check for duplicates
     if (workerAssignmentsForDay.some((assign: AssignmentRecord) => assign.ref_id === selectedItem.value)) {
-        Toast.show({ type: 'info', text1: 'Assignment Exists', text2: 'This item is already assigned to this worker on this day.' });
+        Toast.show({ type: 'info', text1: t('manager.assignments.assignmentExistsTitle'), text2: t('manager.assignments.assignmentExistsMessage') });
         setIsLoading(false);
         return;
     }
@@ -67,12 +69,12 @@ const AddAssignmentModal: React.FC<AddAssignmentModalProps> = ({
         ref_type: assignmentType,
         start_time: null, // Default to null for new assignments
       });
-      Toast.show({ type: 'success', text1: 'Assignment Added' });
+      Toast.show({ type: 'success', text1: t('manager.assignments.assignmentAddedTitle') });
       setSelectedItem(null); // Reset for next time
       onClose();
     } catch (error) {
       console.error("Failed to save assignment:", error);
-      Toast.show({ type: 'error', text1: 'Save Failed', text2: 'Could not add the new assignment.' });
+      Toast.show({ type: 'error', text1: t('manager.addAssignment.saveFailedTitle'), text2: t('manager.addAssignment.saveFailedMessage') });
     } finally {
       setIsLoading(false);
     }
@@ -93,7 +95,7 @@ const AddAssignmentModal: React.FC<AddAssignmentModalProps> = ({
     >
       <View style={styles.centeredView}>
         <View style={styles.modalView}>
-          <Text style={styles.modalTitle} fontType="bold">Add Assignment</Text>
+          <Text style={styles.modalTitle} fontType="bold">{t('manager.addAssignment.title')}</Text>
           
           <View style={styles.toggleContainer}>
             <TouchableOpacity 
@@ -103,7 +105,7 @@ const AddAssignmentModal: React.FC<AddAssignmentModalProps> = ({
                 setSelectedItem(null);
               }}
             >
-              <Text style={[styles.toggleButtonText, assignmentType === 'project' && styles.toggleButtonTextActive]} fontType="medium">Project</Text>
+              <Text style={[styles.toggleButtonText, assignmentType === 'project' && styles.toggleButtonTextActive]} fontType="medium">{t('manager.addAssignment.typeProject')}</Text>
             </TouchableOpacity>
             <TouchableOpacity 
               style={[styles.toggleButton, assignmentType === 'common_location' && styles.toggleButtonActive]} 
@@ -112,7 +114,7 @@ const AddAssignmentModal: React.FC<AddAssignmentModalProps> = ({
                 setSelectedItem(null);
               }}
             >
-              <Text style={[styles.toggleButtonText, assignmentType === 'common_location' && styles.toggleButtonTextActive]} fontType="medium">Location</Text>
+              <Text style={[styles.toggleButtonText, assignmentType === 'common_location' && styles.toggleButtonTextActive]} fontType="medium">{t('manager.addAssignment.typeLocation')}</Text>
             </TouchableOpacity>
           </View>
 
@@ -122,16 +124,16 @@ const AddAssignmentModal: React.FC<AddAssignmentModalProps> = ({
               onSelect={handleSelectItem}
               labelExtractor={(item) => item?.label ?? ''}
               keyExtractor={(item) => item?.value ?? ''}
-              placeholder={`Search for a ${assignmentType}...`}
+              placeholder={assignmentType === 'project' ? t('manager.assignments.searchProjects') : t('manager.assignments.searchLocations')}
             />
           </View>
 
           <View style={styles.buttonContainer}>
             <TouchableOpacity style={[styles.actionButton, styles.cancelButton]} onPress={onClose} disabled={isLoading}>
-              <Text style={styles.actionButtonText} fontType="bold">Cancel</Text>
+              <Text style={styles.actionButtonText} fontType="bold">{t('common.cancel')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.actionButton, styles.saveButton]} onPress={handleSave} disabled={!selectedItem || isLoading}>
-              {isLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.actionButtonText} fontType="bold">Save</Text>}
+              {isLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.actionButtonText} fontType="bold">{t('manager.addAssignment.save')}</Text>}
             </TouchableOpacity>
           </View>
         </View>

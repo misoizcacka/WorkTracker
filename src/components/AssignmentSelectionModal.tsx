@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ProcessedAssignmentStepWithStatus } from '~/context/AssignmentsContext';
 import { Text } from './Themed';
 import { Card } from './Card';
+import { useTranslation } from 'react-i18next';
 
 interface AssignmentSelectionModalProps {
   isVisible: boolean;
@@ -21,6 +22,7 @@ const AssignmentSelectionModal: React.FC<AssignmentSelectionModalProps> = ({
   onSelectAssignment,
   currentSelectedId,
 }) => {
+  const { t } = useTranslation();
   const renderItem = ({ item }: { item: ProcessedAssignmentStepWithStatus }) => {
     const ass = item as any;
     return (
@@ -75,8 +77,8 @@ const AssignmentSelectionModal: React.FC<AssignmentSelectionModalProps> = ({
           <Card style={styles.modalView}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle} fontType="bold">Select Assignment</Text>
-                <Text style={styles.modalSubtitle}>Choose where you'll be working</Text>
+                <Text style={styles.modalTitle} fontType="bold">{t('worker.assignmentSelection.title')}</Text>
+                <Text style={styles.modalSubtitle}>{t('worker.assignmentSelection.subtitle')}</Text>
               </View>
               <TouchableOpacity onPress={onClose} style={styles.closeButton}>
                 <Ionicons name="close" size={24} color={theme.colors.bodyText} />
@@ -93,7 +95,7 @@ const AssignmentSelectionModal: React.FC<AssignmentSelectionModalProps> = ({
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
                   <Ionicons name="calendar-outline" size={48} color={theme.colors.borderColor} />
-                  <Text style={styles.emptyListText}>No assignments found for today.</Text>
+                  <Text style={styles.emptyListText}>{t('worker.assignmentSelection.noAssignmentsToday')}</Text>
                 </View>
               }
             />

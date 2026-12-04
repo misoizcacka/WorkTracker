@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, FlatList, StyleSheet, Modal } from 'react
 import { TextInput } from './Input';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '~/theme';
+import { useTranslation } from 'react-i18next';
 
 interface SearchableDropdownProps<T> {
   data: T[];
@@ -27,6 +28,7 @@ export function SearchableDropdown<T>({
   itemStyle,
   style,
 }: SearchableDropdownProps<T>) {
+  const { t } = useTranslation();
   const [searchText, setSearchText] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -72,7 +74,7 @@ export function SearchableDropdown<T>({
           <View style={styles.modalContent}>
             <TextInput
               style={styles.searchTextInput}
-              placeholder={`Search ${placeholder.toLowerCase()}`}
+              placeholder={t('common.searchableDropdown.searchPlaceholder')}
               placeholderTextColor={theme.colors.bodyText}
               value={searchText}
               onChangeText={setSearchText}
@@ -98,10 +100,10 @@ export function SearchableDropdown<T>({
                   </TouchableOpacity>
                 )
               }
-              ListEmptyComponent={<Text style={styles.emptyText}>No results found</Text>}
+              ListEmptyComponent={<Text style={styles.emptyText}>{t('common.searchableDropdown.noResults')}</Text>}
             />
             <TouchableOpacity style={styles.closeButton} onPress={() => setModalVisible(false)}>
-              <Text style={styles.closeButtonText}>Close</Text>
+              <Text style={styles.closeButtonText}>{t('common.searchableDropdown.close')}</Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>

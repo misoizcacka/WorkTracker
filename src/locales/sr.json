@@ -9,7 +9,23 @@
     "cancel": "Otkaži",
     "redirectToStripe": "Preusmeri na Stripe",
     "paymentUrl": "URL plaćanja",
-    "copied": "Kopirano!"
+    "copied": "Kopirano!",
+    "save": "Sačuvaj",
+    "create": "Kreiraj",
+    "error": "Greška",
+    "somethingWentWrong": "Nešto je pošlo po zlu. Pokušajte ponovo.",
+    "searchableDropdown": {
+      "searchPlaceholder": "Pretraži...",
+      "noResults": "Nema rezultata",
+      "close": "Zatvori"
+    },
+    "timePicker": {
+      "hourPlaceholder": "SS",
+      "minutePlaceholder": "MM",
+      "formatPlaceholder": "SS:MM",
+      "title": "Izaberite vreme",
+      "confirm": "Potvrdi"
+    }
   },
   "errors": {
     "authRequired": "Potrebna autentifikacija",
@@ -230,7 +246,9 @@
     "noSessionId": "ID sesije nije naveden.",
     "verificationFailed": "Verifikacija plaćanja nije uspela.",
     "verificationError": "Došlo je do neočekivane greške tokom verifikacije.",
-    "genericVerificationError": "Verifikacija plaćanja nije uspela zbog interne greške. Pokušajte ponovo ili kontaktirajte podršku."
+    "genericVerificationError": "Verifikacija plaćanja nije uspela zbog interne greške. Pokušajte ponovo ili kontaktirajte podršku.",
+    "sessionLost": "Osvežavanje sesije nije uspelo. Prijavite se ponovo.",
+    "redirecting": "Preusmeravanje za 2 sekunde..."
   },
   "guestHeader": {
     "getStarted": "Započni",
@@ -239,7 +257,9 @@
     "dashboard": "Kontrolna tabla",
     "home": "Početna",
     "goToDashboard": "Idi na kontrolnu tablu",
-    "goToHome": "Idi na početnu"
+    "goToHome": "Idi na početnu",
+    "openMenu": "Otvori meni",
+    "closeMenu": "Zatvori meni"
   },
   "guestFooter": {
     "tagline": "Upravljanje radnom snagom za terenske timove.",
@@ -321,7 +341,11 @@
       "checkOutFirstBeforeAutoCheckIn": "Već ste prijavljeni negde drugo. Prvo se odjavite.",
       "autoCheckinPendingOffline": "Offline ste. Automatska prijava će se desiti kada se povežete.",
       "autoCheckedInAt": "Automatski prijavljeni na {{project}}",
-      "autoCheckinStarted": "Praćenje za automatsku prijavu pokrenuto"
+      "autoCheckinStarted": "Praćenje za automatsku prijavu pokrenuto",
+      "trackingError": "Greška praćenja",
+      "trackingErrorMsg": "Praćenje lokacije nije pokrenuto. Odjavite se i ponovo se prijavite.",
+      "accountDisabled": "Vaš nalog je onemogućen. Obratite se svom menadžeru za pomoć.",
+      "disabled": "Onemogućeno"
     },
     "account": {
       "title": "Podešavanja naloga",
@@ -409,7 +433,31 @@
       "title": "Onemogući optimizaciju baterije",
       "message": "Za tačno praćenje radnih sati, onemogućite optimizaciju baterije za ovu aplikaciju. Pritisnite 'Otvori podešavanja', pronađite ovu aplikaciju i izaberite 'Neograničeno' ili 'Ne optimizuj'.",
       "openSettings": "Otvori podešavanja",
-      "later": "Kasnije"
+      "later": "Kasnije",
+      "steps": {
+        "tapOpenSettings": "Dodirnite \"Otvori podešavanja\" ispod",
+        "selectUnrestricted": "Izaberite \"Neograničeno\" ili \"Ne optimizuj\"",
+        "samsungBackgroundLimits": "Vratite se nazad, zatim idite na Baterija → Ograničenja korišćenja u pozadini",
+        "samsungSleepingApps": "Uklonite Koordinate sa listi \"Aplikacije u mirovanju\" i \"Aplikacije u dubokom mirovanju\"",
+        "xiaomiNoRestrictions": "Izaberite \"Bez ograničenja\"",
+        "xiaomiBatteryPerformance": "Vratite se na Podešavanja → Baterija i performanse",
+        "xiaomiChooseApps": "Dodirnite \"Izaberi aplikacije\" i isključite ograničenja za Koordinate",
+        "allowBackgroundActivity": "Uključite \"Dozvoli aktivnost u pozadini\"",
+        "huaweiAppLaunch": "Idite na Baterija → Pokretanje aplikacija",
+        "huaweiManageManually": "Pronađite Koordinate i izaberite \"Upravljaj ručno\"",
+        "huaweiEnableLaunch": "Uključite \"Automatsko pokretanje\", \"Sekundarno pokretanje\" i \"Pokretanje u pozadini\"",
+        "oppoBatterySaver": "Idite na Baterija → Ušteda baterije",
+        "oppoBatterySaverExceptions": "Isključite uštedu baterije ili dodajte Koordinate u izuzetke",
+        "selectDontOptimize": "Izaberite \"Ne optimizuj\"",
+        "oneplusBatteryOptimization": "Idite na Baterija → Optimizacija baterije",
+        "oneplusFindApp": "Pronađite Koordinate i izaberite \"Ne optimizuj\"",
+        "accurateTracking": "Tako će vaša lokacija biti tačno praćena tokom cele smene",
+        "findAppInList": "Pronađite Koordinate na listi (prebacite na \"Sve aplikacije\" ako je ne vidite)"
+      },
+      "setupRequired": "Potrebno podešavanje za {{device}}",
+      "description": "Za tačno praćenje radnih sati, onemogućite optimizaciju baterije za ovu aplikaciju:",
+      "whyTitle": "Zašto je ovo potrebno?",
+      "whyText": "{{device}} uređaji strogo ograničavaju aplikacije u pozadini radi uštede baterije. Bez ovog podešavanja vaši radni sati možda neće biti tačno zabeleženi."
     },
     "permissions": {
       "setupRequired": "Potrebno podešavanje",
@@ -429,6 +477,28 @@
       "whyNeededDesc": "Dozvole lokacije i podešavanja optimizacije baterije osiguravaju da možemo precizno pratiti vaše radne sate, čak i kada je ekran telefona isključen ili je aplikacija u pozadini.",
       "continueCheckIn": "Nastavi sa prijavom",
       "refreshStatus": "Osveži status"
+    },
+    "assignmentSelection": {
+      "title": "Izaberite zadatak",
+      "subtitle": "Izaberite gde ćete raditi",
+      "noAssignmentsToday": "Nema zadataka za danas."
+    },
+    "breakDuration": {
+      "durationMinutes": "{{minutes}}m",
+      "durationHours": "{{hours}}h",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "errorRequired": "Unesite trajanje pauze.",
+      "errorNegative": "Trajanje pauze ne može biti negativno.",
+      "errorExceedsWorked": "Pauza ne može biti duža od vremena rada.",
+      "title": "Trajanje pauze",
+      "subtitle": "Koliko je trajala vaša pauza?",
+      "inputLabel": "Trajanje pauze (minuti)",
+      "minutesSuffix": "min",
+      "quickSelect": "Brzi izbor",
+      "workedTime": "Vreme rada",
+      "breakTime": "Vreme pauze",
+      "payableTime": "Vreme za isplatu",
+      "confirmCheckout": "Potvrdi odjavu"
     }
   },
   "subscriptionSetup": {
@@ -560,7 +630,13 @@
       "workerFallback": "radnik",
       "workerAppBanner": "Vašim radnicima je potrebna Koordinate mobilna aplikacija",
       "shareDownloadLink": "Podelite ovaj link sa svojim radnicima",
-      "linkCopied": "Link za preuzimanje kopiran u clipboard"
+      "linkCopied": "Link za preuzimanje kopiran u clipboard",
+      "loading": "Učitavanje...",
+      "roleWorker": "Radnik",
+      "roleManager": "Menadžer",
+      "roleOwner": "Vlasnik",
+      "notAvailable": "N/D",
+      "colEmployeeNumber": "Br. zaposlenog"
     },
     "assignments": {
       "title": "Dodeljivanja",
@@ -624,7 +700,18 @@
       "failedToCheckOut": "Odjava radnika nije uspela",
       "successTitle": "Uspeh",
       "sessionUpdated": "Radna sesija ažurirana.",
-      "errorUpdatingSession": "Greška pri ažuriranju sesije"
+      "errorUpdatingSession": "Greška pri ažuriranju sesije",
+      "colDuration": "Trajanje",
+      "colBreak": "Pauza",
+      "colCorrection": "Korekcija",
+      "activeBadge": "U TOKU",
+      "hoursShort": "{{value}}h",
+      "minutesShort": "{{value}}m",
+      "endButton": "ZAVRŠI",
+      "active": "U toku",
+      "breakPlaceholder": "npr. 30",
+      "correctionStepperHint": "Dodajte (+) ili oduzmite (-) vreme. Koristite dugmad ili unesite ručno.",
+      "remoteCheckoutHint": "Radnik će biti odjavljen sa trenutnim vremenom."
     },
     "mapOverview": {
       "title": "Pregled mape",
@@ -730,7 +817,16 @@
       "selectWorkerError": "Izaberite radnika.",
       "multipleDays": "Više dana (raspon datuma)",
       "startDate": "Početni datum",
-      "endDate": "Krajnji datum"
+      "endDate": "Krajnji datum",
+      "invalidDateRange": "Nevažeći period",
+      "endBeforeStart": "Krajnji datum ne može biti pre početnog datuma.",
+      "rangeTooLarge": "Period je predug",
+      "rangeTooLargeMessage": "Najveći broj dana odjednom: {{max}}. Koristite kraće periode.",
+      "timeOffCreated": "Odsustvo kreirano",
+      "daysCreatedWithSkipped": "Kreirano dana: {{created}}. Preskočeno (već postoje): {{skipped}}",
+      "daysCreated": "Kreirano dana: {{created}}",
+      "createFailedTitle": "Kreiranje nije uspelo",
+      "allDatesExist": "Za sve izabrane datume već postoji zapis o odsustvu."
     },
     "reports": {
       "title": "Centar izveštaja",
@@ -774,13 +870,11 @@
       "payable": "Za isplatu",
       "workedHours": "Radilo",
       "timeOffHours": "Odsustvo",
-      "totalHours": "Ukupno",
+      "totalHours": "Ukupno sati",
       "noData": "Nisu pronađeni podaci o radu za izabrane kriterijume.",
       "noActivity": "Nema aktivnosti",
       "selectWorkerHint": "Izaberite jednog ili više radnika sa liste da vidite rezime njihovih radnih sati.",
       "totalWorkHours": "Ukupno radnih sati",
-      "workedHours": "Radilo",
-      "timeOffHours": "Odsustvo",
       "totalBreakTime": "Ukupno vreme pauze",
       "totalCorrection": "Ukupno korekcija",
       "totalPayableHours": "Ukupno za isplatu",
@@ -792,10 +886,9 @@
       "totalPay": "Ukupna isplata",
       "noDataPeriod": "Nema dostupnih podataka za izabrani period.",
       "noLaborData": "Nisu pronađeni podaci o radu za ovaj projekat.",
-      "noSessionsMonth": "Nema sesija za ovaj mesec",
+      "noSessionsMonth": "Nema radnih sesija za ovaj mesec",
       "activityTimeline": "Vremenska linija aktivnosti",
       "locationReplay": "Ponovljen prikaz lokacije",
-      "totalHours": "Ukupno sati",
       "laborCost": "Troškovi rada",
       "hoursLogged": "Evidentirani sati",
       "noRatesSet": "Satnice nisu postavljene",
@@ -817,7 +910,6 @@
       "workSessions": "Radne sesije",
       "paidTimeOff": "Plaćeno odsustvo",
       "hours": "Sati",
-      "noSessionsMonth": "Nema radnih sesija za ovaj mesec",
       "excelReport": "Excel izveštaj",
       "excelReportDesc": "Stilizovana tabela sa rezimeom",
       "datevCsv": "DATEV CSV",
@@ -914,7 +1006,7 @@
       "noProfileChanges": "Nema izmena profila za čuvanje.",
       "profileSaved": "Profil sačuvan",
       "profileSavedDesc": "Detalji vašeg profila su ažurirani.",
-      "errSaveFailed": "ÄŒuvanje nije uspelo",
+      "errSaveFailed": "Čuvanje nije uspelo",
       "errFailedToSaveProfile": "Nije uspelo čuvanje izmena profila.",
       "errPasswordRequired": "Lozinka je obavezna",
       "errEnterNewPassword": "Unesite novu lozinku.",
@@ -1001,7 +1093,15 @@
       "difference": "Razlika:",
       "confirmChanges": "Potvrdi promene",
       "cancelScheduled": "Otkaži zakazano smanjenje",
-      "footerNote": "Sve cene uključuju PDV gde je primenljivo. Stripe proporcionalno naplaćuje nadogradnje odmah, dok se smanjenja primenjuju pri sledećem obnavljanju."
+      "footerNote": "Sve cene uključuju PDV gde je primenljivo. Stripe proporcionalno naplaćuje nadogradnje odmah, dok se smanjenja primenjuju pri sledećem obnavljanju.",
+      "cancelTitle": "Otkazati pretplatu?",
+      "cancelMessage": "Vaša pretplata ostaje aktivna do {{date}}, a zatim će biti otkazana. Možete je ponovo aktivirati u bilo kom trenutku.",
+      "cancelConfirm": "Da, otkaži pretplatu",
+      "cancelSuccess": "Pretplata otkazana",
+      "cancelSuccessMessage": "Vaša pretplata će se završiti na kraju tekućeg perioda. Možete je ponovo aktivirati u bilo kom trenutku.",
+      "cancelError": "Otkazivanje nije uspelo",
+      "cancelErrorMessage": "Nije moguće otkazati pretplatu. Kontaktirajte podršku.",
+      "cancelSubscription": "Otkaži pretplatu"
     },
     "companySetup": {
       "title": "Podešavanje kompanije",
@@ -1018,7 +1118,8 @@
     "dailyDetails": {
       "mockLocationTitle": "Otkrivena moguća lažna GPS lokacija",
       "mockLocationMessage_one": "Telefon je označio {{count}} očitavanje lokacije ovog dana kao da dolazi iz aplikacije za lažnu lokaciju. Pregledajte vremena pre nego što im verujete.",
-      "mockLocationMessage_other": "Telefon je označio {{count}} očitavanja lokacija ovog dana kao da dolaze iz aplikacije za lažnu lokaciju. Pregledajte vremena pre nego što im verujete."
+      "mockLocationMessage_other": "Telefon je označio {{count}} očitavanja lokacija ovog dana kao da dolaze iz aplikacije za lažnu lokaciju. Pregledajte vremena pre nego što im verujete.",
+      "mockLocationMessage_few": "Telefon je označio {{count}} očitavanja lokacija ovog dana kao da dolaze iz aplikacije za lažnu lokaciju. Pregledajte vremena pre nego što im verujete."
     },
     "deleteCompany": {
       "dangerTitle": "Zona opasnosti",
@@ -1055,6 +1156,111 @@
       "lockDeletionDate": "Osim ako ne obnovite, podaci vaše kompanije će biti obrisani {{date}}.",
       "lockDeleteButton": "Obriši moju kompaniju sada",
       "errActive": "Vaša pretplata je još uvek aktivna. Kompanija može biti obrisana samo na kraju plaćenog perioda."
+    },
+    "addAssignment": {
+      "missingInfoTitle": "Nedostaju podaci",
+      "missingInfoMessage": "Izaberite radnika i stavku za dodeljivanje.",
+      "saveFailedTitle": "Čuvanje nije uspelo",
+      "saveFailedMessage": "Nije moguće dodati novo dodeljivanje.",
+      "title": "Dodaj dodeljivanje",
+      "typeProject": "Projekat",
+      "typeLocation": "Lokacija",
+      "save": "Sačuvaj"
+    },
+    "commonLocationModal": {
+      "requiredFields": "Unesite naziv lokacije i adresu i izaberite važeću lokaciju.",
+      "createFailed": "Kreiranje zajedničke lokacije nije uspelo.",
+      "title": "Dodaj zajedničku lokaciju",
+      "namePlaceholder": "Naziv lokacije (npr. Skladište) *",
+      "addressPlaceholder": "Adresa *",
+      "selectedLocation": "Izabrana lokacija"
+    },
+    "projectModal": {
+      "maxPhotos": "Možete izabrati najviše 10 fotografija.",
+      "nameRequired": "Naziv projekta je obavezan.",
+      "coordsRequired": "Unesite geografsku širinu i dužinu.",
+      "coordsInvalid": "Koordinate moraju biti važeći brojevi.",
+      "latitudeRange": "Geografska širina mora biti između -90 i 90.",
+      "longitudeRange": "Geografska dužina mora biti između -180 i 180.",
+      "addressRequired": "Potražite i izaberite važeću adresu iz predloga.",
+      "updateFailed": "Ažuriranje projekta nije uspelo",
+      "createFailed": "Kreiranje projekta nije uspelo",
+      "tryAgainLater": "Pokušajte ponovo kasnije",
+      "editTitle": "Izmeni projekat",
+      "createTitle": "Kreiraj novi projekat",
+      "namePlaceholder": "Naziv projekta *",
+      "modeAddress": "Adresa",
+      "modeCoordinates": "Koordinate",
+      "addressPlaceholder": "Pretraži adresu *",
+      "latitude": "Geografska širina",
+      "latitudePlaceholder": "npr. 48.8566",
+      "longitude": "Geografska dužina",
+      "longitudePlaceholder": "npr. 2.3522",
+      "selectedLocation": "Izabrana lokacija",
+      "checkInRadius": "Radijus prijave",
+      "checkInRadiusHint": "Radnici moraju biti unutar ove udaljenosti da bi se prijavili. Krug je prikazan na mapi iznad.",
+      "explanationPlaceholder": "Opis",
+      "status": "Status",
+      "selectStatus": "Izaberite status",
+      "uploadPhotos": "Otpremi fotografije (do 10)",
+      "chooseImages": "Izaberi slike"
+    },
+    "editInvite": {
+      "allFieldsRequired": "Sva polja su obavezna.",
+      "noInviteSelected": "Nije izabrana pozivnica za izmenu.",
+      "saveFailed": "Čuvanje izmena nije uspelo. Pokušajte ponovo.",
+      "title": "Izmeni pozivnicu"
+    },
+    "invitePerson": {
+      "fullNamePlaceholder": "Puno ime *",
+      "selectRole": "Izaberite ulogu",
+      "ownerOnlyManagers": "Samo vlasnici mogu pozivati menadžere.",
+      "invalidManagerEmail": "Unesite važeću email adresu menadžera.",
+      "linkCopiedMessage": "Link pozivnice je spreman za slanje radniku.",
+      "shareFailedTitle": "Deljenje nije uspelo",
+      "shareFailedMessage": "Nije moguće kopirati ili podeliti link pozivnice.",
+      "noInviteLink": "Link pozivnice nije dobijen.",
+      "inviteReadyTitle": "Pozivnica spremna",
+      "inviteReadyMessage": "Podelite link za pristup ili kod pozivnice sa {{name}}.",
+      "inviteFailedMessage": "Nismo mogli da generišemo link pozivnice. Pokušajte ponovo.",
+      "inviteFailedTitle": "Kreiranje pozivnice nije uspelo",
+      "linkReadyTitle": "Link pozivnice spreman",
+      "title": "Generiši pozivnicu",
+      "shareLinkDesc": "Podelite ovaj link sa {{name}} da se pridruži vašem timu.",
+      "codeHint": "Radnik može da unese ovaj kod u aplikaciji",
+      "inviteLink": "Link pozivnice",
+      "workersOnlyNotice": "Menadžeri mogu pozivati samo radnike.",
+      "managerEmailPlaceholder": "Email menadžera *",
+      "generateButton": "Generiši pozivnicu"
+    },
+    "editPerson": {
+      "invalidPhone": "Unesite važeći broj telefona.",
+      "saveFailedTitle": "Čuvanje izmena nije uspelo",
+      "title": "Izmeni zaposlenog",
+      "subtitle": "Ažurirajte podatke profila i ulogu",
+      "fullNamePlaceholder": "Unesite puno ime",
+      "emailPlaceholder": "Unesite email adresu",
+      "emailOwnerOnly": "Samo vlasnici mogu menjati email adrese zaposlenih.",
+      "phonePlaceholder": "Unesite broj telefona",
+      "employeeNumberLabel": "Broj zaposlenog (opciono)",
+      "employeeNumberPlaceholder": "npr. 1001, E-0042",
+      "employeeNumberHint": "Koristi se za izvoz obračuna plata (DATEV Personalnummer)",
+      "selectSupervisor": "Izaberite nadređenog"
+    },
+    "removePerson": {
+      "title": "Onemogući zaposlenog",
+      "confirmMessage": "Da li ste sigurni da želite da onemogućite nalog korisnika {{name}}? Prijava više neće biti moguća, ali podaci ostaju sačuvani. Nalog možete kasnije ponovo omogućiti.",
+      "confirmButton": "Onemogući zaposlenog"
+    },
+    "setAssignmentTime": {
+      "invalidTimeTitle": "Nevažeće vreme",
+      "invalidTimeMessage": "Unesite važeće vreme (SS:MM).",
+      "title": "Podesi vreme dolaska",
+      "info": "Redosled određuje tok rada. Vreme podesite samo ako je tačno vreme dolaska važno. Ako vreme nije podešeno, radnik dolazi ovde posle prethodnog projekta.",
+      "hour": "Sat",
+      "minute": "Minut",
+      "clear": "Obriši",
+      "save": "Sačuvaj"
     }
   },
   "landing": {

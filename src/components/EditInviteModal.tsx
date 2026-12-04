@@ -6,6 +6,7 @@ import { theme } from '../theme';
 import { Invite } from '../types';
 import { Ionicons } from '@expo/vector-icons';
 import { Dropdown } from './Dropdown';
+import { useTranslation } from 'react-i18next';
 
 interface EditInviteModalProps {
   visible: boolean;
@@ -16,14 +17,15 @@ interface EditInviteModalProps {
 }
 
 const EditInviteModal: React.FC<EditInviteModalProps> = ({ visible, onClose, invite, onSave, loading }) => {
+  const { t } = useTranslation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'worker' | 'manager'>('worker');
   const [error, setError] = useState('');
 
   const roleOptions = [
-    { label: 'Worker', value: 'worker' },
-    { label: 'Manager', value: 'manager' },
+    { label: t('manager.employees.roleWorker'), value: 'worker' },
+    { label: t('manager.employees.roleManager'), value: 'manager' },
   ];
 
   useEffect(() => {
@@ -37,11 +39,11 @@ const EditInviteModal: React.FC<EditInviteModalProps> = ({ visible, onClose, inv
 
   const handleSave = async () => {
     if (!fullName || !email || !role) {
-      setError('All fields are required.');
+      setError(t('manager.editInvite.allFieldsRequired'));
       return;
     }
     if (!invite) {
-      Alert.alert("Error", "No invite selected for editing.");
+      Alert.alert(t('manager.employees.errorTitle'), t('manager.editInvite.noInviteSelected'));
       return;
     }
 
@@ -57,7 +59,7 @@ const EditInviteModal: React.FC<EditInviteModalProps> = ({ visible, onClose, inv
       onClose();
     } catch (e: any) {
       console.error("Failed to save invite changes:", e);
-      setError(e.message || 'Failed to save changes. Please try again.');
+      setError(e.message || t('manager.editInvite.saveFailed'));
     }
   };
 
@@ -73,16 +75,16 @@ const EditInviteModal: React.FC<EditInviteModalProps> = ({ visible, onClose, inv
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
             <Ionicons name="close-circle-outline" size={30} color={theme.colors.bodyText} />
           </TouchableOpacity>
-          <Text style={styles.modalText}>Edit Invite</Text>
+          <Text style={styles.modalText}>{t('manager.editInvite.title')}</Text>
 
           {error && <Text style={styles.errorText}>{error}</Text>}
 
           <View style={styles.formContainer}>
             <View style={styles.fieldRow}>
-              <Text style={styles.label}>Full Name</Text>
+              <Text style={styles.label}>{t('manager.account.fullName')}</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Full Name *"
+                placeholder={t('manager.invitePerson.fullNamePlaceholder')}
                 value={fullName}
                 onChangeText={setFullName}
                 placeholderTextColor="#999"
@@ -90,10 +92,10 @@ const EditInviteModal: React.FC<EditInviteModalProps> = ({ visible, onClose, inv
               />
             </View>
             <View style={styles.fieldRow}>
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>{t('signup.emailLabel')}</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Email Address *"
+                placeholder={t('signup.emailAddressPlaceholder')}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -103,7 +105,7 @@ const EditInviteModal: React.FC<EditInviteModalProps> = ({ visible, onClose, inv
               />
             </View>
             <View style={styles.fieldRow}>
-              <Text style={styles.label}>Role</Text>
+              <Text style={styles.label}>{t('manager.employees.colRole')}</Text>
               <Dropdown
                 style={styles.dropdown}
                 placeholderStyle={styles.placeholderStyle}
@@ -114,8 +116,8 @@ const EditInviteModal: React.FC<EditInviteModalProps> = ({ visible, onClose, inv
                 maxHeight={300}
                 labelField="label"
                 valueField="value"
-                placeholder="Select role"
-                searchPlaceholder="Search..."
+                placeholder={t('manager.invitePerson.selectRole')}
+                searchPlaceholder={t('manager.companySetup.searchPlaceholder')}
                 value={role}
                 onChange={item => {
                   setRole(item.value);
@@ -127,7 +129,7 @@ const EditInviteModal: React.FC<EditInviteModalProps> = ({ visible, onClose, inv
           
           <View style={styles.buttonContainer}>
             <Button onPress={handleSave} disabled={loading} style={styles.saveButton}>
-              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Save Changes</Text>}
+              {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t('manager.account.saveChanges')}</Text>}
             </Button>
           </View>
         </View>

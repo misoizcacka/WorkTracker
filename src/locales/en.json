@@ -9,7 +9,23 @@
     "cancel": "Cancel",
     "redirectToStripe": "Redirect to Stripe",
     "paymentUrl": "Payment URL",
-    "copied": "Copied!"
+    "copied": "Copied!",
+    "searchableDropdown": {
+      "searchPlaceholder": "Search...",
+      "noResults": "No results found",
+      "close": "Close"
+    },
+    "timePicker": {
+      "title": "Select Time",
+      "formatPlaceholder": "HH:MM",
+      "hourPlaceholder": "HH",
+      "minutePlaceholder": "MM",
+      "confirm": "Confirm"
+    },
+    "save": "Save",
+    "create": "Create",
+    "error": "Error",
+    "somethingWentWrong": "Something went wrong. Please try again."
   },
   "errors": {
     "authRequired": "Authentication Required",
@@ -230,7 +246,9 @@
     "noSessionId": "No session ID provided.",
     "verificationFailed": "Payment verification failed.",
     "verificationError": "An unexpected error occurred during verification.",
-    "genericVerificationError": "Payment verification failed due to an internal error. Please try again or contact support."
+    "genericVerificationError": "Payment verification failed due to an internal error. Please try again or contact support.",
+    "sessionLost": "Session refresh failed. Please log in again.",
+    "redirecting": "Redirecting in 2 seconds..."
   },
   "guestHeader": {
     "getStarted": "Get Started",
@@ -239,7 +257,9 @@
     "dashboard": "Dashboard",
     "home": "Home",
     "goToDashboard": "Go to Dashboard",
-    "goToHome": "Go to Home"
+    "goToHome": "Go to Home",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
   },
   "guestFooter": {
     "tagline": "Workforce management for field teams.",
@@ -321,7 +341,11 @@
       "checkOutFirstBeforeAutoCheckIn": "You are already checked in elsewhere. Please check out first.",
       "autoCheckinPendingOffline": "You're offline. Auto check-in will happen when you reconnect.",
       "autoCheckedInAt": "Auto checked in at {{project}}",
-      "autoCheckinStarted": "Auto check-in monitoring started"
+      "autoCheckinStarted": "Auto check-in monitoring started",
+      "trackingError": "Tracking Error",
+      "trackingErrorMsg": "Location tracking failed to start. Please check out and check in again.",
+      "accountDisabled": "Your account has been disabled. Contact your manager for assistance.",
+      "disabled": "Disabled"
     },
     "account": {
       "title": "Account Settings",
@@ -409,7 +433,31 @@
       "title": "Disable Battery Optimization",
       "message": "For accurate work hour tracking, please disable battery optimization for this app. Tap 'Open Settings', find this app, and select 'Unrestricted' or 'Don't optimize'.",
       "openSettings": "Open Settings",
-      "later": "Later"
+      "later": "Later",
+      "setupRequired": "{{device}} Setup Required",
+      "description": "For accurate work hour tracking, please disable battery optimization for this app:",
+      "whyTitle": "Why is this needed?",
+      "whyText": "{{device}} devices aggressively restrict background apps to save battery. Without this setting, your work hours may not be tracked accurately.",
+      "steps": {
+        "tapOpenSettings": "Tap \"Open Settings\" below",
+        "findAppInList": "Find Koordinate in the list (switch to \"All apps\" if you don't see it)",
+        "selectUnrestricted": "Select \"Unrestricted\" or \"Don't optimize\"",
+        "selectDontOptimize": "Select \"Don't optimize\"",
+        "allowBackgroundActivity": "Enable \"Allow background activity\"",
+        "accurateTracking": "This ensures accurate location tracking throughout your shift",
+        "samsungBackgroundLimits": "Press back, then go to Battery → Background usage limits",
+        "samsungSleepingApps": "Remove Koordinate from \"Sleeping apps\" and \"Deep sleeping apps\"",
+        "xiaomiNoRestrictions": "Select \"No restrictions\"",
+        "xiaomiBatteryPerformance": "Go back to Settings → Battery & performance",
+        "xiaomiChooseApps": "Tap \"Choose apps\" and disable restrictions for Koordinate",
+        "huaweiAppLaunch": "Go to Battery → App launch",
+        "huaweiManageManually": "Find Koordinate and select \"Manage manually\"",
+        "huaweiEnableLaunch": "Enable \"Auto-launch\", \"Secondary launch\", and \"Run in background\"",
+        "oppoBatterySaver": "Go to Battery → Battery Saver",
+        "oppoBatterySaverExceptions": "Disable battery saver or add Koordinate to exceptions",
+        "oneplusBatteryOptimization": "Go to Battery → Battery optimization",
+        "oneplusFindApp": "Find Koordinate and select \"Don't optimize\""
+      }
     },
     "permissions": {
       "setupRequired": "Setup Required",
@@ -429,6 +477,28 @@
       "whyNeededDesc": "Location permissions and battery optimization settings ensure we can accurately track your work hours, even when your phone screen is off or the app is in the background.",
       "continueCheckIn": "Continue to Check In",
       "refreshStatus": "Refresh Status"
+    },
+    "breakDuration": {
+      "title": "Break Duration",
+      "subtitle": "How long did you take a break?",
+      "inputLabel": "Break duration (minutes)",
+      "minutesSuffix": "min",
+      "quickSelect": "Quick Select",
+      "workedTime": "Worked time",
+      "breakTime": "Break time",
+      "payableTime": "Payable time",
+      "confirmCheckout": "Confirm Checkout",
+      "errorRequired": "Please enter break duration.",
+      "errorNegative": "Break duration cannot be negative.",
+      "errorExceedsWorked": "Break duration cannot exceed worked time.",
+      "durationMinutes": "{{minutes}}m",
+      "durationHours": "{{hours}}h",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m"
+    },
+    "assignmentSelection": {
+      "title": "Select Assignment",
+      "subtitle": "Choose where you'll be working",
+      "noAssignmentsToday": "No assignments found for today."
     }
   },
   "subscriptionSetup": {
@@ -560,7 +630,13 @@
       "workerFallback": "the worker",
       "workerAppBanner": "Your Workers Need the Koordinate Mobile App",
       "shareDownloadLink": "Share this link with your workers",
-      "linkCopied": "Download link copied to clipboard"
+      "linkCopied": "Download link copied to clipboard",
+      "loading": "Loading...",
+      "colEmployeeNumber": "Employee #",
+      "notAvailable": "N/A",
+      "roleWorker": "Worker",
+      "roleManager": "Manager",
+      "roleOwner": "Owner"
     },
     "assignments": {
       "title": "Assignments",
@@ -624,7 +700,18 @@
       "failedToCheckOut": "Failed to check out worker",
       "successTitle": "Success",
       "sessionUpdated": "Work session updated.",
-      "errorUpdatingSession": "Error updating session"
+      "errorUpdatingSession": "Error updating session",
+      "colDuration": "Duration",
+      "colBreak": "Break",
+      "colCorrection": "Correction",
+      "activeBadge": "ACTIVE",
+      "active": "Active",
+      "endButton": "END",
+      "hoursShort": "{{value}}h",
+      "minutesShort": "{{value}}m",
+      "breakPlaceholder": "e.g. 30",
+      "correctionStepperHint": "Add (+) or subtract (-) time. Use buttons or type manually.",
+      "remoteCheckoutHint": "The session will be checked out with the current time."
     },
     "mapOverview": {
       "title": "Map Overview",
@@ -730,7 +817,16 @@
       "selectWorkerError": "Please select a worker.",
       "multipleDays": "Multiple days (date range)",
       "startDate": "Start Date",
-      "endDate": "End Date"
+      "endDate": "End Date",
+      "invalidDateRange": "Invalid Date Range",
+      "endBeforeStart": "End date must be on or after start date.",
+      "rangeTooLarge": "Range Too Large",
+      "rangeTooLargeMessage": "Cannot create more than {{max}} days at once. Please use shorter ranges.",
+      "timeOffCreated": "Time Off Created",
+      "daysCreated": "Days created: {{created}}",
+      "daysCreatedWithSkipped": "Days created: {{created}}. Skipped (already exist): {{skipped}}",
+      "createFailedTitle": "Failed to Create",
+      "allDatesExist": "All selected dates already have time off records."
     },
     "reports": {
       "title": "Reports Hub",
@@ -774,13 +870,11 @@
       "payable": "Payable",
       "workedHours": "Worked",
       "timeOffHours": "Time Off",
-      "totalHours": "Total",
+      "totalHours": "Total Hours",
       "noData": "No work data found for the selected criteria.",
       "noActivity": "No activity",
       "selectWorkerHint": "Select one or more workers from the list to view their work hours summary.",
       "totalWorkHours": "Total Work Hours",
-      "workedHours": "Worked",
-      "timeOffHours": "Time Off",
       "totalBreakTime": "Total Break Time",
       "totalCorrection": "Total Correction",
       "totalPayableHours": "Total Payable",
@@ -792,10 +886,9 @@
       "totalPay": "Total Pay",
       "noDataPeriod": "No data available for the selected period.",
       "noLaborData": "No labor data found for this project.",
-      "noSessionsMonth": "No sessions for this month",
+      "noSessionsMonth": "No work sessions for this month",
       "activityTimeline": "Activity Timeline",
       "locationReplay": "Location Replay",
-      "totalHours": "Total Hours",
       "laborCost": "Labor Cost",
       "hoursLogged": "Hours Logged",
       "noRatesSet": "No rates set",
@@ -817,7 +910,6 @@
       "workSessions": "Work Sessions",
       "paidTimeOff": "Paid Time Off",
       "hours": "Hours",
-      "noSessionsMonth": "No work sessions for this month",
       "excelReport": "Excel Report",
       "excelReportDesc": "Styled spreadsheet with summary",
       "datevCsv": "DATEV CSV",
@@ -1063,6 +1155,111 @@
       "lockDeletionDate": "Unless you renew, your company data will be deleted on {{date}}.",
       "lockDeleteButton": "Delete my company now",
       "errActive": "Your subscription is still active. The company can only be deleted at the end of the paid period."
+    },
+    "projectModal": {
+      "createTitle": "Create New Project",
+      "editTitle": "Edit Project",
+      "namePlaceholder": "Project Name *",
+      "modeAddress": "Address",
+      "modeCoordinates": "Coordinates",
+      "addressPlaceholder": "Search address *",
+      "latitude": "Latitude",
+      "longitude": "Longitude",
+      "latitudePlaceholder": "e.g. 48.8566",
+      "longitudePlaceholder": "e.g. 2.3522",
+      "selectedLocation": "Selected Location",
+      "checkInRadius": "Check-in Radius",
+      "checkInRadiusHint": "Workers must be within this distance to check in. The circle is shown on the map preview above.",
+      "explanationPlaceholder": "Explanation",
+      "status": "Status",
+      "selectStatus": "Select status",
+      "uploadPhotos": "Upload Photos (up to 10)",
+      "chooseImages": "Choose Images",
+      "maxPhotos": "You can only select a maximum of 10 photos.",
+      "nameRequired": "Project name is required.",
+      "coordsRequired": "Please enter both latitude and longitude.",
+      "coordsInvalid": "Coordinates must be valid numbers.",
+      "latitudeRange": "Latitude must be between -90 and 90.",
+      "longitudeRange": "Longitude must be between -180 and 180.",
+      "addressRequired": "Search and select a valid address from the suggestions.",
+      "createFailed": "Failed to create project",
+      "updateFailed": "Failed to update project",
+      "tryAgainLater": "Please try again later"
+    },
+    "commonLocationModal": {
+      "title": "Add Common Location",
+      "namePlaceholder": "Location Name (e.g. Warehouse) *",
+      "addressPlaceholder": "Address *",
+      "selectedLocation": "Selected Location",
+      "requiredFields": "Location name, address, and a valid location are required.",
+      "createFailed": "Failed to create common location."
+    },
+    "addAssignment": {
+      "title": "Add Assignment",
+      "typeProject": "Project",
+      "typeLocation": "Location",
+      "save": "Save",
+      "missingInfoTitle": "Missing Information",
+      "missingInfoMessage": "Please select a worker and an item to assign.",
+      "saveFailedTitle": "Save Failed",
+      "saveFailedMessage": "Could not add the new assignment."
+    },
+    "setAssignmentTime": {
+      "title": "Set Arrival Time",
+      "info": "Order defines flow. Set a time only if a specific arrival is critical. If no time is set, the worker goes here after the previous project.",
+      "hour": "Hour",
+      "minute": "Minute",
+      "clear": "Clear",
+      "save": "Save",
+      "invalidTimeTitle": "Invalid Time",
+      "invalidTimeMessage": "Please enter a valid time (HH:MM)."
+    },
+    "editInvite": {
+      "title": "Edit Invite",
+      "allFieldsRequired": "All fields are required.",
+      "noInviteSelected": "No invite selected for editing.",
+      "saveFailed": "Failed to save changes. Please try again."
+    },
+    "editPerson": {
+      "title": "Edit Employee",
+      "subtitle": "Update profile and role details",
+      "invalidPhone": "Please enter a valid phone number.",
+      "saveFailedTitle": "Could Not Save Changes",
+      "fullNamePlaceholder": "Enter full name",
+      "emailPlaceholder": "Enter email address",
+      "emailOwnerOnly": "Only owners can change employee email addresses.",
+      "phonePlaceholder": "Enter phone number",
+      "employeeNumberLabel": "Employee Number (Optional)",
+      "employeeNumberPlaceholder": "e.g., 1001, E-0042",
+      "employeeNumberHint": "Used for payroll exports (DATEV Personalnummer)",
+      "selectSupervisor": "Select supervisor"
+    },
+    "invitePerson": {
+      "title": "Generate Invite",
+      "linkReadyTitle": "Invite Link Ready",
+      "generateButton": "Generate Invite",
+      "ownerOnlyManagers": "Only owners can invite managers.",
+      "invalidManagerEmail": "Please enter a valid manager email address.",
+      "linkCopiedMessage": "The invite link is ready to send to the worker.",
+      "shareFailedTitle": "Share Failed",
+      "shareFailedMessage": "Could not copy or share the invite link.",
+      "noInviteLink": "Invite link was not returned.",
+      "inviteReadyTitle": "Invite Ready",
+      "inviteReadyMessage": "Share the access link or invite code with {{name}}.",
+      "inviteFailedTitle": "Invite Failed",
+      "inviteFailedMessage": "We could not generate the invite link. Please try again.",
+      "shareLinkDesc": "Share this link with {{name}} to join your team.",
+      "codeHint": "Worker can enter this code in the app",
+      "inviteLink": "Invite Link",
+      "fullNamePlaceholder": "Full Name *",
+      "selectRole": "Select role",
+      "workersOnlyNotice": "Managers can invite workers only.",
+      "managerEmailPlaceholder": "Manager Email *"
+    },
+    "removePerson": {
+      "title": "Disable Employee",
+      "confirmMessage": "Are you sure you want to disable {{name}}? They won't be able to sign in, but their data will be preserved. You can re-enable them later.",
+      "confirmButton": "Disable Employee"
     }
   },
   "landing": {

@@ -4,6 +4,7 @@ import { Text } from './Themed';
 import { theme } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as BackgroundLocation from '../../modules/background-location';
+import { useTranslation } from 'react-i18next';
 
 interface BatteryOptimizationPromptProps {
   visible: boolean;
@@ -16,6 +17,7 @@ const BatteryOptimizationPrompt: React.FC<BatteryOptimizationPromptProps> = ({
   onDismiss,
   onSettingsOpened
 }) => {
+  const { t } = useTranslation();
   const [manufacturer, setManufacturer] = useState('');
 
   useEffect(() => {
@@ -38,53 +40,53 @@ const BatteryOptimizationPrompt: React.FC<BatteryOptimizationPromptProps> = ({
     switch (manufacturer) {
       case 'samsung':
         return [
-          'Tap "Open Settings" below',
-          'Select "Unrestricted" or "Don\'t optimize"',
-          'Press back, then go to Battery → Background usage limits',
-          'Remove Koordinate from "Sleeping apps" and "Deep sleeping apps"',
+          t('worker.batteryOptimization.steps.tapOpenSettings'),
+          t('worker.batteryOptimization.steps.selectUnrestricted'),
+          t('worker.batteryOptimization.steps.samsungBackgroundLimits'),
+          t('worker.batteryOptimization.steps.samsungSleepingApps'),
         ];
       
       case 'xiaomi':
       case 'redmi':
         return [
-          'Tap "Open Settings" below',
-          'Select "No restrictions"',
-          'Go back to Settings → Battery & performance',
-          'Tap "Choose apps" and disable restrictions for Koordinate',
+          t('worker.batteryOptimization.steps.tapOpenSettings'),
+          t('worker.batteryOptimization.steps.xiaomiNoRestrictions'),
+          t('worker.batteryOptimization.steps.xiaomiBatteryPerformance'),
+          t('worker.batteryOptimization.steps.xiaomiChooseApps'),
         ];
       
       case 'huawei':
       case 'honor':
         return [
-          'Tap "Open Settings" below',
-          'Enable "Allow background activity"',
-          'Go to Battery → App launch',
-          'Find Koordinate and select "Manage manually"',
-          'Enable "Auto-launch", "Secondary launch", and "Run in background"',
+          t('worker.batteryOptimization.steps.tapOpenSettings'),
+          t('worker.batteryOptimization.steps.allowBackgroundActivity'),
+          t('worker.batteryOptimization.steps.huaweiAppLaunch'),
+          t('worker.batteryOptimization.steps.huaweiManageManually'),
+          t('worker.batteryOptimization.steps.huaweiEnableLaunch'),
         ];
       
       case 'oppo':
       case 'realme':
         return [
-          'Tap "Open Settings" below',
-          'Enable "Allow background activity"',
-          'Go to Battery → Battery Saver',
-          'Disable battery saver or add Koordinate to exceptions',
+          t('worker.batteryOptimization.steps.tapOpenSettings'),
+          t('worker.batteryOptimization.steps.allowBackgroundActivity'),
+          t('worker.batteryOptimization.steps.oppoBatterySaver'),
+          t('worker.batteryOptimization.steps.oppoBatterySaverExceptions'),
         ];
       
       case 'oneplus':
         return [
-          'Tap "Open Settings" below',
-          'Select "Don\'t optimize"',
-          'Go to Battery → Battery optimization',
-          'Find Koordinate and select "Don\'t optimize"',
+          t('worker.batteryOptimization.steps.tapOpenSettings'),
+          t('worker.batteryOptimization.steps.selectDontOptimize'),
+          t('worker.batteryOptimization.steps.oneplusBatteryOptimization'),
+          t('worker.batteryOptimization.steps.oneplusFindApp'),
         ];
       
       default:
         return [
-          'Tap "Open Settings" below',
-          'Select "Unrestricted" or "Don\'t optimize"',
-          'This ensures accurate location tracking throughout your shift',
+          t('worker.batteryOptimization.steps.tapOpenSettings'),
+          t('worker.batteryOptimization.steps.selectUnrestricted'),
+          t('worker.batteryOptimization.steps.accurateTracking'),
         ];
     }
   };
@@ -93,7 +95,7 @@ const BatteryOptimizationPrompt: React.FC<BatteryOptimizationPromptProps> = ({
   // first has to find the app in that list.
   const getInstructions = () => {
     const [first, ...rest] = getDeviceSteps();
-    return [first, 'Find Koordinate in the list (switch to "All apps" if you don\'t see it)', ...rest];
+    return [first, t('worker.batteryOptimization.steps.findAppInList'), ...rest];
   };
 
   const getDeviceName = () => {
@@ -128,16 +130,16 @@ const BatteryOptimizationPrompt: React.FC<BatteryOptimizationPromptProps> = ({
               <Ionicons name="battery-charging" size={32} color={theme.colors.warning} />
             </View>
             <Text style={styles.title} fontType="bold">
-              Disable Battery Optimization
+              {t('worker.batteryOptimization.title')}
             </Text>
             <Text style={styles.subtitle} fontType="regular">
-              {getDeviceName()} Setup Required
+              {t('worker.batteryOptimization.setupRequired', { device: getDeviceName() })}
             </Text>
           </View>
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             <Text style={styles.description} fontType="regular">
-              For accurate work hour tracking, please disable battery optimization for this app:
+              {t('worker.batteryOptimization.description')}
             </Text>
 
             <View style={styles.instructionsList}>
@@ -156,7 +158,7 @@ const BatteryOptimizationPrompt: React.FC<BatteryOptimizationPromptProps> = ({
             <View style={styles.whyBox}>
               <Ionicons name="information-circle" size={20} color={theme.colors.primary} style={styles.whyIcon} />
               <Text style={styles.whyText} fontType="regular">
-                <Text fontType="bold">Why is this needed?</Text> {getDeviceName()} devices aggressively restrict background apps to save battery. Without this setting, your work hours may not be tracked accurately.
+                <Text fontType="bold">{t('worker.batteryOptimization.whyTitle')}</Text> {t('worker.batteryOptimization.whyText', { device: getDeviceName() })}
               </Text>
             </View>
           </ScrollView>
@@ -166,14 +168,14 @@ const BatteryOptimizationPrompt: React.FC<BatteryOptimizationPromptProps> = ({
               style={[styles.button, styles.buttonSecondary]}
               onPress={onDismiss}
             >
-              <Text style={styles.buttonTextSecondary} fontType="medium">Later</Text>
+              <Text style={styles.buttonTextSecondary} fontType="medium">{t('worker.batteryOptimization.later')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.button, styles.buttonPrimary]}
               onPress={handleOpenSettings}
             >
               <Ionicons name="settings-outline" size={18} color="white" style={styles.buttonIcon} />
-              <Text style={styles.buttonTextPrimary} fontType="bold">Open Settings</Text>
+              <Text style={styles.buttonTextPrimary} fontType="bold">{t('worker.batteryOptimization.openSettings')}</Text>
             </TouchableOpacity>
           </View>
         </View>

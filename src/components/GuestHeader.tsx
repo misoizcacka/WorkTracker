@@ -96,7 +96,7 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
             <TouchableOpacity
               style={styles.hamburger}
               onPress={() => setMenuOpen(true)}
-              accessibilityLabel="Open menu"
+              accessibilityLabel={t('guestHeader.openMenu')}
               accessibilityRole="button"
             >
               <Ionicons name="menu-outline" size={26} color={theme.colors.headingText} />
@@ -143,7 +143,7 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
             <TouchableOpacity
               style={styles.closeBtn}
               onPress={closeMenu}
-              accessibilityLabel="Close menu"
+              accessibilityLabel={t('guestHeader.closeMenu')}
               accessibilityRole="button"
             >
               <Ionicons name="close-outline" size={28} color={theme.colors.headingText} />
@@ -154,7 +154,7 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
           <View style={styles.menuItems}>
             <Link href="/(guest)" asChild>
               <TouchableOpacity style={styles.menuItem} onPress={closeMenu}>
-                <Text style={styles.menuItemText} fontType="medium">Home</Text>
+                <Text style={styles.menuItemText} fontType="medium">{t('guestHeader.home')}</Text>
                 <Ionicons name="chevron-forward" size={18} color={theme.colors.disabledText} />
               </TouchableOpacity>
             </Link>

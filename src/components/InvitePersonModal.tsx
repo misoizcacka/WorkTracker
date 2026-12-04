@@ -10,6 +10,7 @@ import Toast from 'react-native-toast-message';
 import { Text } from './Themed';
 import { Invite } from '../types';
 import { useSession } from '../context/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 interface InvitePersonModalProps {
   visible: boolean;
@@ -17,6 +18,7 @@ interface InvitePersonModalProps {
 }
 
 const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose }) => {
+  const { t } = useTranslation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'worker' | 'manager'>('worker');
@@ -48,15 +50,15 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (trimmedName.length < 2) {
-      return 'Please enter a valid full name.';
+      return t('manager.account.errEnterValidName');
     }
 
     if (role === 'manager' && !isOwner) {
-      return 'Only owners can invite managers.';
+      return t('manager.invitePerson.ownerOnlyManagers');
     }
 
     if (role === 'manager' && !emailPattern.test(trimmedEmail)) {
-      return 'Please enter a valid manager email address.';
+      return t('manager.invitePerson.invalidManagerEmail');
     }
 
     return null;
@@ -72,8 +74,8 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
         await navigator.clipboard.writeText(generatedLink);
         Toast.show({
           type: 'success',
-          text1: 'Link Copied',
-          text2: 'The invite link is ready to send to the worker.'
+          text1: t('manager.employees.linkCopiedTitle'),
+          text2: t('manager.invitePerson.linkCopiedMessage')
         });
         return;
       }
@@ -85,8 +87,8 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
     } catch (e) {
       Toast.show({
         type: 'error',
-        text1: 'Share Failed',
-        text2: 'Could not copy or share the invite link.'
+        text1: t('manager.invitePerson.shareFailedTitle'),
+        text2: t('manager.invitePerson.shareFailedMessage')
       });
     }
   };
@@ -108,7 +110,7 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
       });
 
       if (!result?.inviteLink) {
-        throw new Error('Invite link was not returned.');
+        throw new Error(t('manager.invitePerson.noInviteLink'));
       }
 
       setGeneratedLink(result.inviteLink);
@@ -116,15 +118,15 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
 
       Toast.show({
         type: 'success',
-        text1: 'Invite Ready',
-        text2: `Share the access link or invite code with ${fullName.trim()}.`
+        text1: t('manager.invitePerson.inviteReadyTitle'),
+        text2: t('manager.invitePerson.inviteReadyMessage', { name: fullName.trim() })
       });
     } catch (e: any) {
       console.error('InvitePersonModal: failed to create invite', e);
       
       // Parse error response for seat limit errors
-      let errorMessage = 'We could not generate the invite link. Please try again.';
-      let toastMessage = 'We could not generate the invite link. Please try again.';
+      let errorMessage = t('manager.invitePerson.inviteFailedMessage');
+      let toastMessage = t('manager.invitePerson.inviteFailedMessage');
       
       if (e?.message) {
         errorMessage = e.message;
@@ -134,7 +136,7 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
       setError(errorMessage);
       Toast.show({
         type: 'error',
-        text1: 'Invite Failed',
+        text1: t('manager.invitePerson.inviteFailedTitle'),
         text2: toastMessage.length > 100 ? toastMessage.substring(0, 97) + '...' : toastMessage
       });
     } finally {
@@ -145,10 +147,10 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
   // ... (rest of the component is the same)
   const roleOptions = isOwner
     ? [
-        { label: 'Worker', value: 'worker' },
-        { label: 'Manager', value: 'manager' },
+        { label: t('manager.employees.roleWorker'), value: 'worker' },
+        { label: t('manager.employees.roleManager'), value: 'manager' },
       ]
-    : [{ label: 'Worker', value: 'worker' }];
+    : [{ label: t('manager.employees.roleWorker'), value: 'worker' }];
 
   return (
     <Modal
@@ -162,26 +164,26 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
           <TouchableOpacity style={styles.closeButton} onPress={onClose}>
             <Ionicons name="close-circle-outline" size={24} color={theme.colors.bodyText} />
           </TouchableOpacity>
-          <Text style={styles.modalText}>{generatedLink ? 'Invite Link Ready' : 'Generate Invite'}</Text>
+          <Text style={styles.modalText}>{generatedLink ? t('manager.invitePerson.linkReadyTitle') : t('manager.invitePerson.title')}</Text>
 
           {generatedLink ? (
             <>
               <Text style={styles.successText}>
-                Share this link with {fullName.trim() || 'the worker'} to join your team.
+                {t('manager.invitePerson.shareLinkDesc', { name: fullName.trim() || t('manager.employees.workerFallback') })}
               </Text>
               
               {generatedInvite?.invite_code ? (
                 <View style={styles.codeCard}>
-                  <Text style={styles.codeLabel} fontType="bold">Invite Code</Text>
+                  <Text style={styles.codeLabel} fontType="bold">{t('manager.employees.inviteCode')}</Text>
                   <Text style={styles.codeValue} fontType="bold">{generatedInvite.invite_code}</Text>
-                  <Text style={styles.codeHint}>Worker can enter this code in the app</Text>
+                  <Text style={styles.codeHint}>{t('manager.invitePerson.codeHint')}</Text>
                 </View>
               ) : null}
 
               <View style={styles.linkCard}>
                 <View style={styles.linkHeader}>
                   <Ionicons name="link-outline" size={18} color={theme.colors.bodyText} />
-                  <Text style={styles.linkLabel} fontType="bold">Invite Link</Text>
+                  <Text style={styles.linkLabel} fontType="bold">{t('manager.invitePerson.inviteLink')}</Text>
                 </View>
                 <Text style={styles.linkValue} numberOfLines={2} ellipsizeMode="middle">
                   {generatedLink}
@@ -191,7 +193,7 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
               <View style={styles.buttonContainer}>
                 <Button
                   onPress={handleShareLink}
-                  title={Platform.OS === 'web' ? 'Copy Link' : 'Share Link'}
+                  title={Platform.OS === 'web' ? t('manager.employees.copyLink') : t('manager.employees.shareLink')}
                   style={styles.primaryButton}
                   textStyle={styles.primaryButtonText}
                 />
@@ -199,7 +201,7 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
               <View style={styles.buttonContainer}>
                 <Button
                   onPress={onClose}
-                  title="Done"
+                  title={t('manager.employees.done')}
                   type="secondary"
                   style={styles.secondaryButton}
                   textStyle={styles.secondaryButtonText}
@@ -212,7 +214,7 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
 
               <TextInput
                 style={styles.input}
-                placeholder="Full Name *"
+                placeholder={t('manager.invitePerson.fullNamePlaceholder')}
                 value={fullName}
                 onChangeText={setFullName}
                 placeholderTextColor={theme.colors.bodyText}
@@ -227,7 +229,7 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
                   maxHeight={300}
                   labelField="label"
                   valueField="value"
-                  placeholder="Select Role"
+                  placeholder={t('manager.invitePerson.selectRole')}
                   value={role}
                   onChange={item => {
                     const nextRole = item.value as 'worker' | 'manager';
@@ -239,14 +241,14 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
                 />
               ) : (
                 <View style={styles.roleNotice}>
-                  <Text style={styles.roleNoticeText} fontType="regular">Managers can invite workers only.</Text>
+                  <Text style={styles.roleNoticeText} fontType="regular">{t('manager.invitePerson.workersOnlyNotice')}</Text>
                 </View>
               )}
 
               {role === 'manager' ? (
                 <TextInput
                   style={styles.input}
-                  placeholder="Manager Email *"
+                  placeholder={t('manager.invitePerson.managerEmailPlaceholder')}
                   value={email}
                   onChangeText={setEmail}
                   keyboardType="email-address"
@@ -260,7 +262,7 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
                   onPress={handleInvite}
                   disabled={loading}
                   loading={loading}
-                  title="Generate Invite"
+                  title={t('manager.invitePerson.generateButton')}
                   style={styles.primaryButton}
                   textStyle={styles.primaryButtonText}
                 />

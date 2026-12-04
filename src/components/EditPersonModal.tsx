@@ -13,6 +13,7 @@ import { uploadAvatar } from '../services/profile';
 import UserAvatar from './UserAvatar';
 import Toast from 'react-native-toast-message';
 import { useSession } from '~/context/AuthContext';
+import { useTranslation } from 'react-i18next';
 
 interface EditPersonModalProps {
   visible: boolean;
@@ -24,6 +25,7 @@ interface EditPersonModalProps {
 
 const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, employee, onSave, allEmployees }) => {
   const { userRole } = useSession();
+  const { t } = useTranslation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -58,15 +60,15 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
     const isPlaceholderEmail = trimmedEmail.includes('@koord.local');
 
     if (trimmedName.length < 2) {
-      return 'Please enter a valid full name.';
+      return t('manager.account.errEnterValidName');
     }
 
     if (!isPlaceholderEmail && !emailPattern.test(trimmedEmail)) {
-      return 'Please enter a valid email address.';
+      return t('manager.account.errEnterValidEmail');
     }
 
     if (trimmedPhone && !phonePattern.test(trimmedPhone)) {
-      return 'Please enter a valid phone number.';
+      return t('manager.editPerson.invalidPhone');
     }
 
     return null;
@@ -77,7 +79,7 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission Denied', 'Sorry, we need camera roll permissions to make this work!');
+      Alert.alert(t('manager.account.errPermissionDenied'), t('manager.account.errCameraRollPermission'));
       return;
     }
 
@@ -96,7 +98,7 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
         setAvatarUrl(storagePath);
       } catch (error: any) {
         console.error("Error uploading avatar:", error);
-        Alert.alert("Upload Failed", error.message || "Failed to upload avatar.");
+        Alert.alert(t('manager.account.errUploadFailed'), error.message || t('manager.account.errFailedToUploadAvatar'));
       } finally {
         setIsUploadingAvatar(false);
       }
@@ -133,8 +135,8 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
       setLoading(false);
       Toast.show({
         type: 'error',
-        text1: 'Could Not Save Changes',
-        text2: e?.message || 'Please try again.'
+        text1: t('manager.editPerson.saveFailedTitle'),
+        text2: e?.message || t('manager.hourlyRate.tryAgain')
       });
     }
   };
@@ -151,8 +153,8 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
           <Card style={styles.modalView}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle} fontType="bold">Edit Employee</Text>
-                <Text style={styles.modalSubtitle}>Update profile and role details</Text>
+                <Text style={styles.modalTitle} fontType="bold">{t('manager.editPerson.title')}</Text>
+                <Text style={styles.modalSubtitle}>{t('manager.editPerson.subtitle')}</Text>
               </View>
               <TouchableOpacity style={styles.closeButton} onPress={onClose}>
                 <Ionicons name="close" size={24} color={theme.colors.bodyText} />
@@ -183,10 +185,10 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
 
               <View style={styles.form}>
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label} fontType="bold">Full Name</Text>
+                  <Text style={styles.label} fontType="bold">{t('manager.account.fullName')}</Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="Enter full name"
+                    placeholder={t('manager.editPerson.fullNamePlaceholder')}
                     value={fullName}
                     onChangeText={setFullName}
                     placeholderTextColor={theme.colors.disabledText}
@@ -196,10 +198,10 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
                 {/* Only show email field when it's a real email, not an internal placeholder */}
                 {email && !email.includes('@koord.local') && (
                   <View style={styles.inputGroup}>
-                    <Text style={styles.label} fontType="bold">Email Address</Text>
+                    <Text style={styles.label} fontType="bold">{t('manager.account.emailAddress')}</Text>
                     <TextInput
                       style={styles.input}
-                      placeholder="Enter email address"
+                      placeholder={t('manager.editPerson.emailPlaceholder')}
                       value={email}
                       onChangeText={setEmail}
                       editable={userRole === 'owner'}
@@ -208,16 +210,16 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
                       placeholderTextColor={theme.colors.disabledText}
                     />
                     {userRole !== 'owner' && (
-                      <Text style={styles.fieldHint}>Only owners can change employee email addresses.</Text>
+                      <Text style={styles.fieldHint}>{t('manager.editPerson.emailOwnerOnly')}</Text>
                     )}
                   </View>
                 )}
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label} fontType="bold">Phone Number</Text>
+                  <Text style={styles.label} fontType="bold">{t('manager.account.phoneNumber')}</Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="Enter phone number"
+                    placeholder={t('manager.editPerson.phonePlaceholder')}
                     value={phone}
                     onChangeText={setPhone}
                     keyboardType="phone-pad"
@@ -226,20 +228,20 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
                 </View>
 
                 <View style={styles.inputGroup}>
-                  <Text style={styles.label} fontType="bold">Employee Number (Optional)</Text>
+                  <Text style={styles.label} fontType="bold">{t('manager.editPerson.employeeNumberLabel')}</Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="e.g., 1001, E-0042"
+                    placeholder={t('manager.editPerson.employeeNumberPlaceholder')}
                     value={employeeNumber}
                     onChangeText={setEmployeeNumber}
                     placeholderTextColor={theme.colors.disabledText}
                   />
-                  <Text style={styles.fieldHint}>Used for payroll exports (DATEV Personalnummer)</Text>
+                  <Text style={styles.fieldHint}>{t('manager.editPerson.employeeNumberHint')}</Text>
                 </View>
 
                 {employee?.role === 'worker' && (
                   <View style={styles.inputGroup}>
-                    <Text style={styles.label} fontType="bold">Reporting To</Text>
+                    <Text style={styles.label} fontType="bold">{t('manager.employees.colReportingTo')}</Text>
                     <Dropdown
                       style={styles.dropdown}
                       placeholderStyle={styles.placeholderStyle}
@@ -251,8 +253,8 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
                       maxHeight={300}
                       labelField="label"
                       valueField="value"
-                      placeholder="Select supervisor"
-                      searchPlaceholder="Search..."
+                      placeholder={t('manager.editPerson.selectSupervisor')}
+                      searchPlaceholder={t('manager.companySetup.searchPlaceholder')}
                       value={reportingTo}
                       onChange={item => setReportingTo(item.value)}
                     />
@@ -267,7 +269,7 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
                 onPress={handleSave} 
                 disabled={loading || isUploadingAvatar} 
                 style={styles.saveButton}
-                title="Save Changes"
+                title={t('manager.account.saveChanges')}
                 loading={loading}
               />
             </View>

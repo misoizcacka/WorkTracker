@@ -7,6 +7,7 @@ import { Text } from './Themed';
 import { Card } from './Card';
 import { Button } from './Button';
 import { theme } from '../theme';
+import { useTranslation } from 'react-i18next';
 
 const QUICK_SELECT = [0, 15, 30, 45, 60];
 const DEFAULT_BREAK_MINUTES = 30;
@@ -19,13 +20,6 @@ interface BreakDurationModalProps {
   isLoading?: boolean;
 }
 
-function formatDuration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
-}
 
 const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
   visible,
@@ -34,8 +28,17 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
   onCancel,
   isLoading = false,
 }) => {
+  const { t } = useTranslation();
   const [inputValue, setInputValue] = useState(String(DEFAULT_BREAK_MINUTES));
     const insets = useSafeAreaInsets();
+
+  const formatDuration = (minutes: number): string => {
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    if (hours === 0) return t('worker.breakDuration.durationMinutes', { minutes: mins });
+    if (mins === 0) return t('worker.breakDuration.durationHours', { hours });
+    return t('worker.breakDuration.durationHoursMinutes', { hours, minutes: mins });
+  };
 
   // Reset to default each time modal opens
   useEffect(() => {
@@ -55,12 +58,12 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
   }, [workedMinutes, breakMinutes]);
 
   const validationError = useMemo(() => {
-    if (inputValue === '' || inputValue === null) return 'Please enter break duration.';
-    if (breakMinutes === null || isNaN(breakMinutes)) return 'Please enter break duration.';
-    if (breakMinutes < 0) return 'Break duration cannot be negative.';
-    if (breakMinutes > workedMinutes) return 'Break duration cannot exceed worked time.';
+    if (inputValue === '' || inputValue === null) return t('worker.breakDuration.errorRequired');
+    if (breakMinutes === null || isNaN(breakMinutes)) return t('worker.breakDuration.errorRequired');
+    if (breakMinutes < 0) return t('worker.breakDuration.errorNegative');
+    if (breakMinutes > workedMinutes) return t('worker.breakDuration.errorExceedsWorked');
     return null;
-  }, [inputValue, breakMinutes, workedMinutes]);
+  }, [inputValue, breakMinutes, workedMinutes, t]);
 
   const isValid = validationError === null && breakMinutes !== null;
 
@@ -93,8 +96,8 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
             {/* Header */}
             <View style={styles.header}>
               <View>
-                <Text style={styles.title} fontType="bold">Break Duration</Text>
-                <Text style={styles.subtitle}>How long did you take a break?</Text>
+                <Text style={styles.title} fontType="bold">{t('worker.breakDuration.title')}</Text>
+                <Text style={styles.subtitle}>{t('worker.breakDuration.subtitle')}</Text>
               </View>
               <TouchableOpacity style={styles.closeButton} onPress={onCancel} disabled={isLoading}>
                 <Ionicons name="close" size={22} color={theme.colors.bodyText} />
@@ -103,7 +106,7 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
 
             <View style={styles.body}>
               {/* Numeric input */}
-              <Text style={styles.inputLabel} fontType="bold">Break duration (minutes)</Text>
+              <Text style={styles.inputLabel} fontType="bold">{t('worker.breakDuration.inputLabel')}</Text>
               <View style={[styles.inputWrapper, validationError && styles.inputWrapperError]}>
                 <TextInput
                   style={styles.input}
@@ -115,14 +118,14 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
                   placeholderTextColor={theme.colors.disabledText}
                   editable={!isLoading}
                 />
-                <Text style={styles.inputSuffix}>min</Text>
+                <Text style={styles.inputSuffix}>{t('worker.breakDuration.minutesSuffix')}</Text>
               </View>
               {validationError ? (
                 <Text style={styles.errorText}>{validationError}</Text>
               ) : null}
 
               {/* Quick select */}
-              <Text style={styles.quickLabel} fontType="bold">Quick Select</Text>
+              <Text style={styles.quickLabel} fontType="bold">{t('worker.breakDuration.quickSelect')}</Text>
               <View style={styles.quickRow}>
                 {QUICK_SELECT.map(val => {
                   const isSelected = inputValue === String(val);
@@ -147,19 +150,19 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
               {/* Live summary */}
               <View style={styles.summary}>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Worked time</Text>
+                  <Text style={styles.summaryLabel}>{t('worker.breakDuration.workedTime')}</Text>
                   <Text style={styles.summaryValue} fontType="medium">
                     {formatDuration(workedMinutes)}
                   </Text>
                 </View>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>Break time</Text>
+                  <Text style={styles.summaryLabel}>{t('worker.breakDuration.breakTime')}</Text>
                   <Text style={styles.summaryValue} fontType="medium">
-                    {breakMinutes !== null && breakMinutes >= 0 ? formatDuration(breakMinutes) : 'â€”'}
+                    {breakMinutes !== null && breakMinutes >= 0 ? formatDuration(breakMinutes) : '—'}
                   </Text>
                 </View>
                 <View style={[styles.summaryRow, styles.summaryRowPayable]}>
-                  <Text style={styles.payableLabel} fontType="bold">Payable time</Text>
+                  <Text style={styles.payableLabel} fontType="bold">{t('worker.breakDuration.payableTime')}</Text>
                   <Text
                     style={[
                       styles.payableValue,
@@ -167,7 +170,7 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
                     ]}
                     fontType="bold"
                   >
-                    {isValid && payableMinutes !== null ? formatDuration(payableMinutes) : '0h 0m'}
+                    {isValid && payableMinutes !== null ? formatDuration(payableMinutes) : t('worker.breakDuration.durationHoursMinutes', { hours: 0, minutes: 0 })}
                   </Text>
                 </View>
               </View>
@@ -180,7 +183,7 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
                 onPress={onCancel}
                 disabled={isLoading}
               >
-                <Text style={styles.cancelText} fontType="medium">Cancel</Text>
+                <Text style={styles.cancelText} fontType="medium">{t('common.cancel')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.confirmButton, (!isValid || isLoading) && styles.confirmButtonDisabled]}
@@ -191,7 +194,7 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
                 {isLoading ? (
                   <ActivityIndicator size="small" color="white" />
                 ) : (
-                  <Text style={styles.confirmText} fontType="bold">Confirm Checkout</Text>
+                  <Text style={styles.confirmText} fontType="bold">{t('worker.breakDuration.confirmCheckout')}</Text>
                 )}
               </TouchableOpacity>
             </View>
