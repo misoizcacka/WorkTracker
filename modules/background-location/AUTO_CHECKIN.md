@@ -241,3 +241,18 @@ stopped, because the server says `open`.
 - iOS: throttled to once per 15 min (timestamp in the state store) from location-update processing
   while a session is tracked, and from the BGAppRefreshTask handler. URL/key from
   `stateStore.supabaseConfig`.
+
+## Tests
+
+- App side: `npm test` (Jest, `jest-expo` preset) in `frontend`.
+  `src/utils/__tests__/autoCheckIn.test.ts` covers `importAutoCheckIns` for every status (including
+  the app's check-out takeover, 6) and `refreshAutoCheckIn` (throttle, permission switch-off, the
+  offline retry of the switch-off, cached sites, the sign-out/switch-off guard). The native module,
+  the app database and Supabase are in-memory fakes there.
+  `src/locales/__tests__/nativeNotifications.test.ts` checks every language keeps the `{{name}}` /
+  `{{time}}` placeholders the native code fills in.
+- Server side: `supabase/tests/run-tests.ps1` in the parent repo runs
+  `supabase/tests/auto_checkin_device_rpcs.sql` against the dev project (never production). It
+  covers `start_work_session_from_device`, `get_work_session_state_from_device` and the
+  `check_in_method` trigger, all inside one transaction that is rolled back.
+- Native code has no automated tests; test it on devices.
