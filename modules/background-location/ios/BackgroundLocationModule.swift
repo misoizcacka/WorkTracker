@@ -6,7 +6,8 @@ public class BackgroundLocationModule: Module {
 
     // Fired when native code checks in automatically and when the server answers the upload.
     // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "open_session_earlier" | "rejected"
-    //         | "disabled_permissions" (sessionId "") | "session_ended" }.
+    //         | "disabled_permissions" (sessionId "") | "session_ended"
+    //         | "checked_out" | "checkout_synced" | "checkout_already_ended" | "checkout_rejected" }.
     Events("onAutoCheckIn")
 
     OnCreate {
@@ -151,6 +152,27 @@ public class BackgroundLocationModule: Module {
     // The worker switched auto check-in on again; startGeofenceMonitoring() may enable it now.
     AsyncFunction("clearAutoCheckInDisabledReason") {
       AutoCheckInStore.shared.clearDisabledReason()
+    }
+
+    // ─── Automatic check-out ────────────────────────────────────────────────
+    // The last site of each day plus what native code needs to check out on its own, or
+    // { "enabled": false }. See AutoCheckOutManager.
+    AsyncFunction("setAutoCheckOutConfig") { (configJson: String) in
+      guard let data = configJson.data(using: .utf8) else {
+        throw NSError(domain: "BackgroundLocation", code: 2, userInfo: [NSLocalizedDescriptionKey: "Invalid auto check-out config."])
+      }
+      let config = try JSONDecoder().decode(AutoCheckOutConfig.self, from: data)
+      AutoCheckOutManager.shared.configure(config)
+    }
+
+    // Auto check-outs whose current status the app hasn't acknowledged yet.
+    AsyncFunction("getAutoCheckOuts") { () -> [[String: Any]] in
+      return AutoCheckInDb.shared.unseenCheckOuts()
+    }
+
+    // JSON array [{ "sessionId": "...", "status": 1 }]: statuses the app has imported.
+    AsyncFunction("ackAutoCheckOuts") { (json: String) in
+      AutoCheckInDb.shared.ackCheckOuts(json: json)
     }
   }
 }

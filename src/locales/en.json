@@ -351,7 +351,16 @@
       "autoCheckinPermissionTitle": "Permissions needed",
       "autoCheckinPermissionMessage": "Automatic check-in needs location access all the time and notifications. Please allow both in the settings, then switch it on again.",
       "autoCheckinOpenSettings": "Open settings",
-      "autoCheckinPermissionCancel": "Not now"
+      "autoCheckinPermissionCancel": "Not now",
+      "autoCheckinNoticeWithCheckout": "You're checked in automatically shortly after you arrive at a scheduled work site, even when the app is closed. You get a notification.",
+      "autoCheckout": "Automatic Check-Out",
+      "autoCheckoutDescription": "Check out automatically when you leave your last site of the day",
+      "autoCheckoutNotice": "You're checked out automatically 5 minutes after you leave the last site on your day's list, even when the app is closed. The time you left counts, no break is recorded. You get a notification.",
+      "autoCheckoutEnabled": "Auto check-out is enabled",
+      "autoCheckoutDisabled": "Auto check-out is disabled",
+      "autoCheckoutConsentTitle": "Enable Automatic Check-Out?",
+      "autoCheckoutConsentMessage": "While you're checked in, your location is used to notice when you leave the last work site on your day's list. 5 minutes after you leave, you'll be checked out automatically with the time you left, even if the app is closed. No break is recorded.\n\nYou'll get a notification when it happens, and you can turn this off anytime.",
+      "autoCheckoutPermissionMessage": "Automatic check-out needs location access all the time and notifications. Please allow both in the settings, then switch it on again."
     },
     "dashboard": {
       "title": "Personal Dashboard",
@@ -1139,6 +1148,12 @@
     "autoCheckInOpenSessionTitle": "You're still checked in",
     "autoCheckInOpenSessionBody": "Your session from an earlier day is still open. Check out in the app first.",
     "autoCheckInDisabledTitle": "Automatic check-in turned off",
-    "autoCheckInDisabledBody": "Koordinate no longer has the permissions it needs (location all the time and notifications). Turn it back on in your account."
+    "autoCheckInDisabledBody": "Koordinate no longer has the permissions it needs (location all the time and notifications). Turn it back on in your account.",
+    "autoCheckedOutTitle": "Checked out automatically",
+    "autoCheckedOutBody": "{{name}} at {{time}}",
+    "autoCheckOutFailedTitle": "Automatic check-out failed",
+    "autoCheckOutFailedBody": "You're still checked in. Please check out in the app.",
+    "autoCheckOutDisabledTitle": "Automatic check-out turned off",
+    "autoCheckInOutDisabledTitle": "Automatic check-in and check-out turned off"
   }
 }

@@ -87,6 +87,8 @@ class PeriodicLocationTrackingService : Service() {
     private var lastLocationSentTime: Long = 0L
     // Auto check-ins being verified in this service (ACTION_AUTO_CHECKIN).
     private val autoCheckInsRunning = java.util.concurrent.atomic.AtomicInteger(0)
+    // An automatic check-out exit candidate is open: ACTIVE mode then uses no distance filter.
+    private var autoCheckOutPending = false
 
     private val geofencePendingIntent: PendingIntent by lazy {
         val intent = Intent(this, GeofenceBroadcastReceiver::class.java)
@@ -118,6 +120,8 @@ class PeriodicLocationTrackingService : Service() {
         Log.d("PeriodicLocationTrackingService", "Battery Optimization Ignored: $isIgnoringBatteryOptimizations (Geofencing works best when TRUE)")
 
         loadAssignmentsFromPrefs()
+        // Survives a service restart, so a restarted ACTIVE request keeps fixes coming.
+        autoCheckOutPending = AutoCheckOutManager.isPending(applicationContext)
 
         // Build the single shared SupabaseService now that prefs are available.
         // If credentials are not stored yet (first cold start before JS calls start()),
@@ -141,6 +145,9 @@ class PeriodicLocationTrackingService : Service() {
     }
 
     private fun handleLocationResult(locationResult: LocationResult) {
+        // Automatic check-out: every fix, before anything below can return early or throttle.
+        evaluateAutoCheckOut(locationResult)
+
         val location = locationResult.lastLocation ?: return
         val currentTime = System.currentTimeMillis()
 
@@ -501,6 +508,26 @@ class PeriodicLocationTrackingService : Service() {
         }
     }
 
+    /**
+     * Feeds every fix of this result to automatic check-out. While an exit candidate is open the
+     * ACTIVE request drops its 20 m distance filter, so fixes keep coming when the worker stands
+     * still just outside the site (otherwise the 5 minutes / 3 fixes could never be reached).
+     */
+    private fun evaluateAutoCheckOut(locationResult: LocationResult) {
+        try {
+            for (fix in locationResult.locations) {
+                AutoCheckOutManager.onLocation(applicationContext, fix)
+            }
+            val pending = AutoCheckOutManager.isPending(applicationContext)
+            if (pending != autoCheckOutPending) {
+                autoCheckOutPending = pending
+                if (currentMode == TrackingMode.ACTIVE) switchToMode(TrackingMode.ACTIVE, force = true)
+            }
+        } catch (e: Exception) {
+            Log.e("PeriodicLocationTrackingService", "Auto check-out evaluation failed: ${e.message}", e)
+        }
+    }
+
     private fun loadAssignmentsFromPrefs() {
         try {
             val sharedPrefs = getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
@@ -811,8 +838,8 @@ class PeriodicLocationTrackingService : Service() {
      * EXIT_PENDING: Verifying exit - HIGH ACCURACY GPS, 30-sec updates
      * ACTIVE: Outside geofence - high accuracy GPS, 1-min updates
      */
-    private fun switchToMode(newMode: TrackingMode) {
-        if (currentMode == newMode) {
+    private fun switchToMode(newMode: TrackingMode, force: Boolean = false) {
+        if (currentMode == newMode && !force) {
             Log.d("PeriodicLocationTrackingService", "Already in $newMode mode. Skipping restart.")
             return
         }
@@ -878,7 +905,9 @@ class PeriodicLocationTrackingService : Service() {
                     Priority.PRIORITY_HIGH_ACCURACY,  // FORCE GPS
                     Constants.ACTIVE_TRACKING_INTERVAL_MS / 2,  // Allow faster updates
                     Constants.ACTIVE_TRACKING_INTERVAL_MS,  // No batching delay
-                    20f  // Only update when moved 20m (prevents stationary throttle)
+                    // Only update when moved 20m (prevents stationary throttle). None while an
+                    // automatic check-out candidate is open: it needs fixes while standing still.
+                    if (autoCheckOutPending) 0f else 20f
                 )
             }
         }

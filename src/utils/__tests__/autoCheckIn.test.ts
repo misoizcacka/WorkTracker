@@ -14,6 +14,7 @@ type Row = Record<string, any>;
 const mockDb = {
   sessions: new Map<string, Row>(),
   mirror: new Map<string, number>(),
+  checkOutMirror: new Map<string, number>(),
   calls: [] as string[],
   failIds: new Set<string>(), // reading these sessions throws
 };
@@ -25,12 +26,16 @@ const mockNative = {
   disabledReason: null as string | null,
   started: [] as Row[],
   stopCount: 0,
+  checkOutConfigs: [] as Row[],
+  checkOuts: [] as Row[],
+  checkOutAcks: [] as { sessionId: string; status: number }[][],
   getAutoCheckIns: async (): Promise<Row[]> => mockNative.records.map(r => ({ ...r })),
 };
 
 const mockServer = {
   offline: false,
   autoEnabled: true,
+  autoCheckOutEnabled: false,
   employeeUpdates: [] as Row[],
   assignments: [] as Row[],
   projects: [] as Row[],
@@ -54,6 +59,7 @@ const mockToast = { show: jest.fn() };
 
 jest.mock('background-location', () => ({
   AutoCheckInStatus: jest.requireActual<any>('../../../modules/background-location/src/AutoCheckInStatus').AutoCheckInStatus,
+  AutoCheckOutStatus: jest.requireActual<any>('../../../modules/background-location/src/AutoCheckInStatus').AutoCheckOutStatus,
   getAutoCheckIns: () => mockNative.getAutoCheckIns(),
   ackAutoCheckIns: async (items: { id: string; status: number }[]) => {
     mockNative.acks.push(items);
@@ -75,6 +81,13 @@ jest.mock('background-location', () => ({
     mockNative.disabledReason = null;
   },
   setLocalizedStrings: async () => {},
+  setAutoCheckOutConfig: async (config: Row) => {
+    mockNative.checkOutConfigs.push(config);
+  },
+  getAutoCheckOuts: async () => mockNative.checkOuts.map(r => ({ ...r })),
+  ackAutoCheckOuts: async (items: { sessionId: string; status: number }[]) => {
+    mockNative.checkOutAcks.push(items);
+  },
 }));
 
 jest.mock('../../db/database', () => ({
@@ -109,6 +122,14 @@ jest.mock('../../db/database', () => ({
     mockDb.mirror.set(id, status);
   },
   getAutoCheckInMirrorStatus: async (id: string) => mockDb.mirror.get(id) ?? null,
+  updateLocalWorkSession: async (session: Row) => {
+    mockDb.calls.push(`update:${session.id}`);
+    if (mockDb.sessions.has(session.id)) mockDb.sessions.set(session.id, { ...session });
+  },
+  setAutoCheckOutMirror: async (id: string, _endTime: string, status: number) => {
+    mockDb.checkOutMirror.set(id, status);
+  },
+  getAutoCheckOutMirrorStatus: async (id: string) => mockDb.checkOutMirror.get(id) ?? null,
 }));
 
 /** Chainable stand-in for supabase.from(...): answers from mockServer when awaited. */
@@ -120,11 +141,15 @@ function mockQuery(table: string) {
       if (table === 'employees') {
         mockServer.employeeUpdates.push(q.payload);
         if ('auto_checkin_enabled' in q.payload) mockServer.autoEnabled = q.payload.auto_checkin_enabled;
+        if ('auto_checkout_enabled' in q.payload) mockServer.autoCheckOutEnabled = q.payload.auto_checkout_enabled;
       }
       return { data: null, error: null };
     }
     switch (table) {
-      case 'employees': return { data: { auto_checkin_enabled: mockServer.autoEnabled }, error: null };
+      case 'employees': return {
+        data: { auto_checkin_enabled: mockServer.autoEnabled, auto_checkout_enabled: mockServer.autoCheckOutEnabled },
+        error: null,
+      };
       case 'worker_assignments': return { data: mockServer.assignments, error: null };
       case 'projects': return { data: mockServer.projects, error: null };
       case 'common_locations': return { data: mockServer.commonLocations, error: null };
@@ -242,6 +267,7 @@ const lastAcks = () => mockNative.acks[mockNative.acks.length - 1];
 beforeEach(() => {
   mockDb.sessions.clear();
   mockDb.mirror.clear();
+  mockDb.checkOutMirror.clear();
   mockDb.calls = [];
   mockDb.failIds.clear();
   mockNative.records = [];
@@ -250,9 +276,13 @@ beforeEach(() => {
   mockNative.disabledReason = null;
   mockNative.started = [];
   mockNative.stopCount = 0;
+  mockNative.checkOutConfigs = [];
+  mockNative.checkOuts = [];
+  mockNative.checkOutAcks = [];
   mockNative.getAutoCheckIns = async () => mockNative.records.map(r => ({ ...r }));
   mockServer.offline = false;
   mockServer.autoEnabled = true;
+  mockServer.autoCheckOutEnabled = false;
   mockServer.employeeUpdates = [];
   mockServer.assignments = [
     { id: 'assignment-1', assigned_date: TODAY, sort_key: 'a', ref_id: 'project-1', ref_type: 'project' },
@@ -569,7 +599,7 @@ describe('refreshAutoCheckIn', () => {
 
     expect(mockNative.started).toHaveLength(0);
     expect(mockNative.stopCount).toBe(1);
-    expect(mockServer.employeeUpdates).toEqual([{ auto_checkin_enabled: false }]);
+    expect(mockServer.employeeUpdates).toEqual([{ auto_checkin_enabled: false, auto_checkout_enabled: false }]);
     expect(mockStorage.get(auto.AUTO_CHECKIN_STORAGE_KEY)).toBe('false');
     expect(mockStorage.has('auto_checkin_pending_off')).toBe(false);
     expect(mockToast.show).toHaveBeenCalledWith(expect.objectContaining({
@@ -600,7 +630,7 @@ describe('refreshAutoCheckIn', () => {
     mockPermissions.background = true;
     await auto.refreshAutoCheckIn(IDENTITY, { force: true });
 
-    expect(mockServer.employeeUpdates).toEqual([{ auto_checkin_enabled: false }]);
+    expect(mockServer.employeeUpdates).toEqual([{ auto_checkin_enabled: false, auto_checkout_enabled: false }]);
     expect(mockStorage.has('auto_checkin_pending_off')).toBe(false);
     expect(mockNative.started).toHaveLength(0);
   });
@@ -610,7 +640,7 @@ describe('refreshAutoCheckIn', () => {
     await auto.refreshAutoCheckIn(IDENTITY);
 
     expect(mockNative.started).toHaveLength(0);
-    expect(mockServer.employeeUpdates).toEqual([{ auto_checkin_enabled: false }]);
+    expect(mockServer.employeeUpdates).toEqual([{ auto_checkin_enabled: false, auto_checkout_enabled: false }]);
     expect(mockNative.disabledReason).toBeNull();
     expect(mockToast.show).toHaveBeenCalledTimes(1);
   });
@@ -699,5 +729,246 @@ describe('getAutoCheckInPermissions', () => {
 
   it('reports both when granted', async () => {
     await expect(auto.getAutoCheckInPermissions(true)).resolves.toEqual({ location: true, notifications: true });
+  });
+});
+
+// ---- Automatic check-out --------------------------------------------------------------------------
+
+const TOMORROW = moment().add(1, 'day').format('YYYY-MM-DD');
+
+describe('refreshAutoCheckIn with automatic check-out', () => {
+  it('sends the last site of each day, and only check-out when check-in is off', async () => {
+    mockServer.autoEnabled = false;
+    mockServer.autoCheckOutEnabled = true;
+    mockServer.assignments.push(
+      { id: 'assignment-4', assigned_date: TOMORROW, sort_key: 'b', ref_id: 'project-1', ref_type: 'project' },
+      { id: 'assignment-5', assigned_date: TOMORROW, sort_key: 'a', ref_id: 'yard-1', ref_type: 'common_location' },
+    );
+
+    await auto.refreshAutoCheckIn(IDENTITY);
+
+    expect(mockNative.started).toHaveLength(0);
+    expect(mockNative.stopCount).toBe(1);
+    expect(mockNative.checkOutConfigs).toHaveLength(1);
+    const config = mockNative.checkOutConfigs[0];
+    expect(config).toMatchObject({
+      enabled: true,
+      workerId: WORKER,
+      supabaseUrl: 'https://example.supabase.co',
+      supabaseKey: 'publishable-key',
+      deviceToken: 'token',
+      deviceSecret: 'secret',
+    });
+    // Today's last assignment (sort key c) has no location: no entry for today rather than an
+    // earlier site. Tomorrow's last one is assignment-4 (sort key b), whatever the row order.
+    expect(config.lastSites).toEqual([
+      {
+        assignedDate: TOMORROW,
+        assignmentId: 'assignment-4',
+        siteKey: 'project:project-1',
+        latitude: 48.2,
+        longitude: 16.3,
+        radius: 80,
+        name: 'Site 1',
+      },
+    ]);
+  });
+
+  it("uses today's last site when it has a location", async () => {
+    mockServer.autoCheckOutEnabled = true;
+    mockServer.assignments = mockServer.assignments.filter(a => a.id !== 'assignment-3');
+
+    await auto.refreshAutoCheckIn(IDENTITY);
+
+    expect(mockNative.started).toHaveLength(1);
+    expect(mockNative.checkOutConfigs[0].lastSites).toEqual([
+      expect.objectContaining({ assignedDate: TODAY, assignmentId: 'assignment-2', siteKey: 'common_location:yard-1', radius: 150 }),
+    ]);
+  });
+
+  it('switches check-out off in native code when the setting is off', async () => {
+    await auto.refreshAutoCheckIn(IDENTITY);
+    expect(mockNative.started).toHaveLength(1);
+    expect(mockNative.checkOutConfigs).toEqual([{ enabled: false }]);
+  });
+
+  it('switches both off when a permission is missing, naming what was on', async () => {
+    mockServer.autoEnabled = false;
+    mockServer.autoCheckOutEnabled = true;
+    mockPermissions.notifications = false;
+
+    await auto.refreshAutoCheckIn(IDENTITY);
+
+    expect(mockServer.employeeUpdates).toEqual([{ auto_checkin_enabled: false, auto_checkout_enabled: false }]);
+    expect(mockNative.checkOutConfigs.at(-1)).toEqual({ enabled: false });
+    expect(mockStorage.get(auto.AUTO_CHECKOUT_STORAGE_KEY)).toBe('false');
+    expect(mockToast.show).toHaveBeenCalledWith(expect.objectContaining({
+      text1: 'nativeNotifications.autoCheckOutDisabledTitle',
+    }));
+  });
+
+  it('names both when both were on', async () => {
+    mockServer.autoCheckOutEnabled = true;
+    mockPermissions.background = false;
+    await auto.refreshAutoCheckIn(IDENTITY);
+    expect(mockToast.show).toHaveBeenCalledWith(expect.objectContaining({
+      text1: 'nativeNotifications.autoCheckInOutDisabledTitle',
+    }));
+  });
+
+  it('uses the cached last sites offline', async () => {
+    mockServer.autoCheckOutEnabled = true;
+    mockServer.assignments = mockServer.assignments.filter(a => a.id !== 'assignment-3');
+    await auto.refreshAutoCheckIn(IDENTITY);
+    mockServer.offline = true;
+
+    await auto.refreshAutoCheckIn(IDENTITY, { force: true });
+
+    expect(mockNative.checkOutConfigs).toHaveLength(2);
+    expect(mockNative.checkOutConfigs[1].lastSites).toEqual(mockNative.checkOutConfigs[0].lastSites);
+  });
+
+  it('disableAutoCheckOut leaves automatic check-in alone', async () => {
+    await auto.disableAutoCheckOut();
+    expect(mockNative.checkOutConfigs).toEqual([{ enabled: false }]);
+    expect(mockNative.stopCount).toBe(0);
+  });
+
+  it('signing out switches both off and forgets the cached sites', async () => {
+    await auto.refreshAutoCheckIn(IDENTITY);
+    expect(mockStorage.has('auto_checkin_sites_cache')).toBe(true);
+
+    await auto.disableAutomationOnSignOut();
+
+    expect(mockNative.stopCount).toBeGreaterThanOrEqual(1);
+    expect(mockNative.checkOutConfigs.at(-1)).toEqual({ enabled: false });
+    expect(mockStorage.has('auto_checkin_sites_cache')).toBe(false);
+    expect(mockStorage.has(auto.AUTO_CHECKIN_STORAGE_KEY)).toBe(false);
+    expect(mockStorage.has(auto.AUTO_CHECKOUT_STORAGE_KEY)).toBe(false);
+  });
+});
+
+const CHECKOUT_STATUS = { QUEUED: 0, ENDED: 1, REFUSED: 2, ALREADY_ENDED: 3 };
+const END_TIME = `${TODAY}T15:58:00.000Z`;
+
+function nativeCheckOut(overrides: Row = {}): Row {
+  return {
+    sessionId: 'session-1',
+    status: CHECKOUT_STATUS.QUEUED,
+    workerId: WORKER,
+    assignmentId: 'assignment-2',
+    endTime: END_TIME,
+    ...overrides,
+  };
+}
+
+describe('importAutoCheckOuts', () => {
+  it('does nothing when native code has no check-outs', async () => {
+    await expect(auto.importAutoCheckOuts(WORKER)).resolves.toBe(false);
+    expect(mockNative.checkOutAcks).toHaveLength(0);
+  });
+
+  it.each([
+    ['queued (0)', CHECKOUT_STATUS.QUEUED],
+    ['ended on the server (1)', CHECKOUT_STATUS.ENDED],
+  ])('%s: ends the local session and keeps its synced flag', async (_label, status) => {
+    mockDb.sessions.set('session-1', localSession({ id: 'session-1', synced: true }));
+    mockDb.sessions.set('session-2', localSession({ id: 'session-2', synced: false }));
+    mockNative.checkOuts = [
+      nativeCheckOut({ status }),
+      nativeCheckOut({ sessionId: 'session-2', status }),
+    ];
+
+    await expect(auto.importAutoCheckOuts(WORKER)).resolves.toBe(true);
+
+    expect(mockDb.sessions.get('session-1')).toMatchObject({ end_time: END_TIME, synced: true });
+    expect(mockDb.sessions.get('session-2')).toMatchObject({ end_time: END_TIME, synced: false });
+    expect(mockDb.checkOutMirror.get('session-1')).toBe(status);
+    expect(mockNative.checkOutAcks.at(-1)).toEqual([
+      { sessionId: 'session-1', status },
+      { sessionId: 'session-2', status },
+    ]);
+  });
+
+  it('does not overwrite an end time the worker already set', async () => {
+    mockDb.sessions.set('session-1', localSession({ id: 'session-1', end_time: `${TODAY}T15:30:00.000Z` }));
+    mockNative.checkOuts = [nativeCheckOut()];
+    await auto.importAutoCheckOuts(WORKER);
+    expect(mockDb.sessions.get('session-1')?.end_time).toBe(`${TODAY}T15:30:00.000Z`);
+  });
+
+  it('refused (2): reopens the session it ended', async () => {
+    mockDb.sessions.set('session-1', localSession({ id: 'session-1', end_time: END_TIME, synced: true }));
+    mockNative.checkOuts = [nativeCheckOut({ status: CHECKOUT_STATUS.REFUSED })];
+
+    await auto.importAutoCheckOuts(WORKER);
+
+    expect(mockDb.sessions.get('session-1')).toMatchObject({ end_time: null, synced: true });
+    expect(mockDb.checkOutMirror.get('session-1')).toBe(CHECKOUT_STATUS.REFUSED);
+  });
+
+  it('refused (2): leaves a check-out by hand alone', async () => {
+    mockDb.sessions.set('session-1', localSession({ id: 'session-1', end_time: `${TODAY}T16:30:00.000Z` }));
+    mockNative.checkOuts = [nativeCheckOut({ status: CHECKOUT_STATUS.REFUSED })];
+    await auto.importAutoCheckOuts(WORKER);
+    expect(mockDb.sessions.get('session-1')?.end_time).toBe(`${TODAY}T16:30:00.000Z`);
+  });
+
+  it('already ended (3): changes nothing locally', async () => {
+    mockDb.sessions.set('session-1', localSession({ id: 'session-1', synced: true }));
+    mockNative.checkOuts = [nativeCheckOut({ status: CHECKOUT_STATUS.ALREADY_ENDED })];
+    await auto.importAutoCheckOuts(WORKER);
+    expect(mockDb.sessions.get('session-1')?.end_time).toBeNull();
+    expect(mockDb.checkOutMirror.get('session-1')).toBe(CHECKOUT_STATUS.ALREADY_ENDED);
+  });
+
+  it("acknowledges another worker's check-outs without touching the database", async () => {
+    mockDb.sessions.set('session-1', localSession({ id: 'session-1', worker_id: 'worker-2' }));
+    mockNative.checkOuts = [nativeCheckOut({ workerId: 'worker-2' })];
+    await auto.importAutoCheckOuts(WORKER);
+    expect(mockDb.sessions.get('session-1')?.end_time).toBeNull();
+    expect(mockDb.checkOutMirror.size).toBe(0);
+    expect(mockNative.checkOutAcks.at(-1)).toEqual([{ sessionId: 'session-1', status: CHECKOUT_STATUS.QUEUED }]);
+  });
+
+  it('remembers check-outs of sessions the app does not have', async () => {
+    mockNative.checkOuts = [nativeCheckOut()];
+    await auto.importAutoCheckOuts(WORKER);
+    expect(mockDb.sessions.size).toBe(0);
+    expect(mockDb.checkOutMirror.get('session-1')).toBe(CHECKOUT_STATUS.QUEUED);
+  });
+
+  it('reports a pending check-out until the server has it', async () => {
+    mockDb.sessions.set('session-1', localSession({ id: 'session-1', synced: true }));
+    mockNative.checkOuts = [nativeCheckOut()];
+    await auto.importAutoCheckOuts(WORKER);
+    await expect(auto.hasPendingAutoCheckOut('session-1')).resolves.toBe(true);
+
+    mockNative.checkOuts = [nativeCheckOut({ status: CHECKOUT_STATUS.ENDED })];
+    await auto.importAutoCheckOuts(WORKER);
+    await expect(auto.hasPendingAutoCheckOut('session-1')).resolves.toBe(false);
+    await expect(auto.hasPendingAutoCheckOut('unknown')).resolves.toBe(false);
+  });
+
+  it('an auto check-in reaching the server keeps native code in charge of its automatic check-out', async () => {
+    // Checked in automatically offline, then checked out automatically, then the check-in uploads.
+    mockNative.records = [nativeRecord()];
+    await auto.importAutoCheckIns(WORKER);
+    mockNative.checkOuts = [nativeCheckOut({ sessionId: 'auto-1' })];
+    await auto.importAutoCheckOuts(WORKER);
+    expect(mockDb.sessions.get('auto-1')).toMatchObject({ end_time: END_TIME, synced: false });
+
+    mockNative.records = [nativeRecord({ status: STATUS.ON_SERVER })];
+    await auto.importAutoCheckIns(WORKER);
+
+    // Synced: the app doesn't upload the end time itself (native code does, labelled auto).
+    expect(mockDb.sessions.get('auto-1')).toMatchObject({ end_time: END_TIME, synced: true });
+  });
+
+  it('an ended auto check-in without an automatic check-out still uploads its end time from the app', async () => {
+    mockDb.sessions.set('auto-1', localSession({ id: 'auto-1', end_time: `${TODAY}T16:00:00.000Z` }));
+    mockNative.records = [nativeRecord({ status: STATUS.ON_SERVER })];
+    await auto.importAutoCheckIns(WORKER);
+    expect(mockDb.sessions.get('auto-1')?.synced).toBe(false);
   });
 });

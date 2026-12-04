@@ -19,7 +19,18 @@ import AnimatedToggleSwitch from "../../components/AnimatedToggleSwitch";
 import { supabase } from "../../utils/supabase";
 import Toast from 'react-native-toast-message';
 import ConfirmationModal from "../../components/ConfirmationModal";
-import { refreshAutoCheckIn, disableAutoCheckIn, getAutoCheckInPermissions, prepareAutoCheckInEnable } from "../../utils/autoCheckIn";
+import {
+  refreshAutoCheckIn,
+  disableAutoCheckIn,
+  disableAutoCheckOut,
+  getAutoCheckInPermissions,
+  prepareAutoCheckInEnable,
+  AUTO_CHECKIN_STORAGE_KEY,
+  AUTO_CHECKOUT_STORAGE_KEY,
+} from "../../utils/autoCheckIn";
+
+/** The two automatic settings on this screen. */
+type Automation = 'checkIn' | 'checkOut';
 
 export default function WorkerAccountScreen() {
   const { bottom: tabBarHeight } = useSafeAreaInsets();
@@ -29,12 +40,14 @@ export default function WorkerAccountScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const [autoCheckinEnabled, setAutoCheckinEnabled] = useState(false);
+  const [autoCheckoutEnabled, setAutoCheckoutEnabled] = useState(false);
   const [isLoadingAutoCheckin, setIsLoadingAutoCheckin] = useState(true);
-  const [showConsentModal, setShowConsentModal] = useState(false);
-  const [showPermissionModal, setShowPermissionModal] = useState(false);
+  // Which setting the consent / permission dialog is for (null = closed)
+  const [consentFor, setConsentFor] = useState<Automation | null>(null);
+  const [permissionFor, setPermissionFor] = useState<Automation | null>(null);
 
-  // Load auto check-in preference on mount, and again whenever the screen is shown: the app may
-  // have switched it off meanwhile (e.g. a permission was taken away).
+  // Load the automatic check-in/out preferences on mount, and again whenever the screen is shown:
+  // the app may have switched them off meanwhile (e.g. a permission was taken away).
   useEffect(() => {
     loadAutoCheckinPreference();
   }, [profile]);
@@ -54,7 +67,7 @@ export default function WorkerAccountScreen() {
       // Load from database
       const { data, error } = await supabase
         .from('employees')
-        .select('auto_checkin_enabled')
+        .select('auto_checkin_enabled, auto_checkout_enabled')
         .eq('id', profile.id)
         .maybeSingle();
 
@@ -62,8 +75,10 @@ export default function WorkerAccountScreen() {
         console.error('Error loading auto check-in preference:', error);
       } else if (data) {
         setAutoCheckinEnabled(data.auto_checkin_enabled || false);
+        setAutoCheckoutEnabled(data.auto_checkout_enabled || false);
         // Also save to AsyncStorage for quick access
-        await AsyncStorage.setItem('auto_checkin_enabled', JSON.stringify(data.auto_checkin_enabled || false));
+        await AsyncStorage.setItem(AUTO_CHECKIN_STORAGE_KEY, JSON.stringify(data.auto_checkin_enabled || false));
+        await AsyncStorage.setItem(AUTO_CHECKOUT_STORAGE_KEY, JSON.stringify(data.auto_checkout_enabled || false));
       }
     } catch (err) {
       console.error('Failed to load auto check-in preference:', err);
@@ -72,7 +87,7 @@ export default function WorkerAccountScreen() {
     }
   };
 
-  const handleAutoCheckinToggle = async (newValue: boolean) => {
+  const handleAutomationToggle = async (kind: Automation, newValue: boolean) => {
     if (!profile?.id) return;
 
     if (newValue) {
@@ -80,25 +95,26 @@ export default function WorkerAccountScreen() {
       // still missing, explain and offer the settings instead of switching it on.
       const permissions = await getAutoCheckInPermissions(true);
       if (!permissions.location || !permissions.notifications) {
-        setShowPermissionModal(true);
+        setPermissionFor(kind);
         return;
       }
       // Show custom consent modal when enabling
-      setShowConsentModal(true);
+      setConsentFor(kind);
     } else {
       // No consent dialog needed when disabling
-      await saveAutoCheckinPreference(newValue);
+      await saveAutomationPreference(kind, newValue);
     }
   };
 
-  const saveAutoCheckinPreference = async (enabled: boolean) => {
+  const saveAutomationPreference = async (kind: Automation, enabled: boolean) => {
     if (!profile?.id) return;
+    const isCheckIn = kind === 'checkIn';
 
     try {
       // Update database
       const { error: updateError } = await supabase
         .from('employees')
-        .update({ auto_checkin_enabled: enabled })
+        .update(isCheckIn ? { auto_checkin_enabled: enabled } : { auto_checkout_enabled: enabled })
         .eq('id', profile.id);
 
       if (updateError) {
@@ -111,7 +127,7 @@ export default function WorkerAccountScreen() {
           .from('consent_logs')
           .insert({
             user_id: profile.id,
-            consent_type: 'auto_checkin',
+            consent_type: isCheckIn ? 'auto_checkin' : 'auto_checkout',
             document_version: 'v1.0',
             company_id: profile.company_id,
             company_name: userCompanyName,
@@ -124,23 +140,31 @@ export default function WorkerAccountScreen() {
       }
 
       // Update local state and AsyncStorage
-      setAutoCheckinEnabled(enabled);
-      await AsyncStorage.setItem('auto_checkin_enabled', JSON.stringify(enabled));
+      if (isCheckIn) setAutoCheckinEnabled(enabled);
+      else setAutoCheckoutEnabled(enabled);
+      await AsyncStorage.setItem(isCheckIn ? AUTO_CHECKIN_STORAGE_KEY : AUTO_CHECKOUT_STORAGE_KEY, JSON.stringify(enabled));
 
-      // Native code does the check-in (works with the app closed). If the worker is already on site,
-      // it checks in within about a minute of switching this on.
-      if (enabled && user?.id && userCompanyId) {
+      // Native code does the check-in and check-out (works with the app closed). If the worker is
+      // already on site, it checks in within about a minute of switching this on.
+      if (enabled) {
         // The worker agreed again: an earlier switch-off for missing permissions no longer applies.
         await prepareAutoCheckInEnable();
+      } else if (isCheckIn) {
+        await disableAutoCheckIn();
+      } else {
+        await disableAutoCheckOut();
+      }
+      // Hand native code the current setup (the other setting stays as it is).
+      if (user?.id && userCompanyId) {
         refreshAutoCheckIn({ workerId: user.id, companyId: userCompanyId, deviceToken, deviceSecret }, { force: true });
-      } else if (!enabled) {
-        disableAutoCheckIn();
       }
 
       // Show toast on success (industry standard for settings changes)
       Toast.show({
         type: 'success',
-        text1: enabled ? t('worker.account.autoCheckinEnabled') : t('worker.account.autoCheckinDisabled'),
+        text1: isCheckIn
+          ? (enabled ? t('worker.account.autoCheckinEnabled') : t('worker.account.autoCheckinDisabled'))
+          : (enabled ? t('worker.account.autoCheckoutEnabled') : t('worker.account.autoCheckoutDisabled')),
       });
 
       // Refetch profile to ensure sync
@@ -273,7 +297,7 @@ export default function WorkerAccountScreen() {
                   </View>
                   <AnimatedToggleSwitch
                     isOn={autoCheckinEnabled}
-                    onToggle={handleAutoCheckinToggle}
+                    onToggle={(value: boolean) => handleAutomationToggle('checkIn', value)}
                     disabled={isLoadingAutoCheckin}
                   />
                 </View>
@@ -281,7 +305,41 @@ export default function WorkerAccountScreen() {
                   <View style={styles.autoCheckinNotice}>
                     <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary} />
                     <Text style={styles.autoCheckinNoticeText}>
-                      {t('worker.account.autoCheckinNotice')}
+                      {autoCheckoutEnabled ? t('worker.account.autoCheckinNoticeWithCheckout') : t('worker.account.autoCheckinNotice')}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </Card>
+
+            {/* Auto Check-Out Toggle */}
+            <Card style={styles.settingsCard}>
+              <View style={styles.autoCheckinContainer}>
+                <View style={styles.autoCheckinHeader}>
+                  <View style={styles.autoCheckinLeft}>
+                    <View style={styles.autoCheckinIcon}>
+                      <Ionicons name="exit-outline" size={18} color={theme.colors.primary} />
+                    </View>
+                    <View style={styles.autoCheckinText}>
+                      <Text style={styles.autoCheckinLabel} fontType="medium">
+                        {t('worker.account.autoCheckout')}
+                      </Text>
+                      <Text style={styles.autoCheckinDescription}>
+                        {t('worker.account.autoCheckoutDescription')}
+                      </Text>
+                    </View>
+                  </View>
+                  <AnimatedToggleSwitch
+                    isOn={autoCheckoutEnabled}
+                    onToggle={(value: boolean) => handleAutomationToggle('checkOut', value)}
+                    disabled={isLoadingAutoCheckin}
+                  />
+                </View>
+                {autoCheckoutEnabled && (
+                  <View style={styles.autoCheckinNotice}>
+                    <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary} />
+                    <Text style={styles.autoCheckinNoticeText}>
+                      {t('worker.account.autoCheckoutNotice')}
                     </Text>
                   </View>
                 )}
@@ -359,31 +417,32 @@ export default function WorkerAccountScreen() {
           </View>
         </ScrollView>
 
-        {/* Auto Check-In Consent Modal */}
+        {/* Automatic check-in / check-out consent */}
         <ConfirmationModal
-          visible={showConsentModal}
-          onClose={() => setShowConsentModal(false)}
+          visible={consentFor !== null}
+          onClose={() => setConsentFor(null)}
           onConfirm={async () => {
-            setShowConsentModal(false);
-            await saveAutoCheckinPreference(true);
+            const kind = consentFor;
+            setConsentFor(null);
+            if (kind) await saveAutomationPreference(kind, true);
           }}
-          title={t('worker.account.autoCheckinConsentTitle')}
-          message={t('worker.account.autoCheckinConsentMessage')}
+          title={consentFor === 'checkOut' ? t('worker.account.autoCheckoutConsentTitle') : t('worker.account.autoCheckinConsentTitle')}
+          message={consentFor === 'checkOut' ? t('worker.account.autoCheckoutConsentMessage') : t('worker.account.autoCheckinConsentMessage')}
           confirmText={t('worker.account.autoCheckinConsentAgree')}
           cancelText={t('worker.account.autoCheckinConsentCancel')}
           type="info"
         />
 
-        {/* Auto check-in needs location all the time and notifications */}
+        {/* Both need location all the time and notifications */}
         <ConfirmationModal
-          visible={showPermissionModal}
-          onClose={() => setShowPermissionModal(false)}
+          visible={permissionFor !== null}
+          onClose={() => setPermissionFor(null)}
           onConfirm={() => {
-            setShowPermissionModal(false);
+            setPermissionFor(null);
             Linking.openSettings();
           }}
           title={t('worker.account.autoCheckinPermissionTitle')}
-          message={t('worker.account.autoCheckinPermissionMessage')}
+          message={permissionFor === 'checkOut' ? t('worker.account.autoCheckoutPermissionMessage') : t('worker.account.autoCheckinPermissionMessage')}
           confirmText={t('worker.account.autoCheckinOpenSettings')}
           cancelText={t('worker.account.autoCheckinPermissionCancel')}
           type="warning"

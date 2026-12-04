@@ -242,6 +242,150 @@ stopped, because the server says `open`.
   while a session is tracked, and from the BGAppRefreshTask handler. URL/key from
   `stateStore.supabaseConfig`.
 
+## Automatic check-out
+
+A worker can switch it on separately from automatic check-in (`employees.auto_checkout_enabled`,
+consent type `auto_checkout`). While native code tracks a session, it checks the worker out once
+they have left the **last site of the day's assignment list** for 5 minutes. Leaving an earlier site
+does nothing (the worker is driving to the next one). No break is recorded (0 minutes, or whatever
+the session already has). It needs the same permissions as automatic check-in; the app checks them
+and switches both off together when one is missing.
+
+### Config from JS
+
+`setAutoCheckOutConfig(configJson: String)`, called by the app whenever it refreshes auto check-in
+(app start, foreground, after check-in/out, setting changed):
+
+```json
+{
+  "enabled": true,
+  "workerId": "...",
+  "supabaseUrl": "...", "supabaseKey": "...",
+  "deviceToken": "...", "deviceSecret": "...",
+  "lastSites": [{ "assignedDate": "2026-12-10", "assignmentId": "<uuid>", "siteKey": "project:<uuid>",
+                  "latitude": 48.2, "longitude": 16.3, "radius": 100, "name": "Site A" }]
+}
+```
+
+or `{ "enabled": false }`. `lastSites` has at most one entry per day (today and the next 6 days);
+a day whose last assignment has no location has no entry. Credentials are only transported, exactly
+like the auto check-in config: store them with `DeviceAuthenticator`, save the config without them.
+Disabling stops the evaluation and clears its state; queued check-outs still upload.
+
+### Which site, which session
+
+- When session tracking starts with a session id different from the last tracked one, store
+  `sessionLocalDate` = the phone's local date (yyyy-MM-dd) and clear the check-out state. Resuming
+  the same session id (app reopened, service restart, reboot) keeps both. This covers sessions the
+  app starts (`start()`) and sessions auto check-in starts.
+- Target = the `lastSites` entry whose `assignedDate == sessionLocalDate`. No entry → no automatic
+  check-out for this session.
+- Only when the config is enabled and its `workerId` is the tracked worker.
+
+### Detecting "left the last site" (both platforms)
+
+Run on **every** location fix the session tracker receives, before any throttling of uploads:
+
+1. Usable fix: horizontal accuracy > 0 and ≤ 100 m, not mock/simulated, at most 2 min old.
+   Otherwise ignore it.
+2. `d` = distance from the fix to the target (same haversine as elsewhere).
+3. `d ≤ radius` → inside: set `arrived = true`, clear any exit candidate.
+4. `d > radius + min(accuracy, 50)` → clearly outside. Only if `arrived`: no candidate yet → start
+   one with `leftAt` = this fix's time and `outsideFixes = 1`; otherwise `outsideFixes += 1`. Keep
+   the latest outside fix (lat, lon, accuracy).
+5. Anything in between: ignore (neither inside nor outside).
+6. Confirm when `arrived`, a candidate exists, `outsideFixes ≥ 3` and `fixTime - leftAt ≥ 5 min`.
+
+Never `arrived` (the worker didn't reach the last site) → never checked out automatically.
+Persist `arrived`, the candidate and `sessionLocalDate` per session id, so a service restart or
+app kill keeps them. Any other end of tracking (`stop()`, remote check-out, manual check-out)
+clears them.
+
+Fixes must keep coming while a candidate is open, also when the worker stands still just outside:
+Android tracking is already in ACTIVE / EXIT_PENDING mode outside the geofences (1 min / 30 s).
+iOS: while a candidate is open use best accuracy and no distance filter (throttle the evaluation to
+one fix per 20 s), and restore the normal settings afterwards.
+
+### On confirmation
+
+1. Serialized with auto check-in work: check again that the same session id is still tracked and
+   the config is still enabled.
+2. Insert the `auto_checkouts` row (status 0). Payload JSON (exact text that is signed and sent):
+   `{session_id, worker_id, assignment_id, end_time, latitude, longitude, accuracy}` with
+   `end_time` = `leftAt` (ISO-8601 UTC with millis), `assignment_id` = the target's assignment,
+   position = the latest outside fix.
+3. Stop session tracking exactly like `stop()` (sets `ended = 1` on its `auto_checkins` row,
+   re-arms auto check-in).
+4. Notification `autoCheckedOutTitle` / `autoCheckedOutBody` (`{{name}}` = target name, `{{time}}`
+   = local short time of `end_time`) on the auto check-in channel.
+5. Emit `onAutoCheckIn` `{ sessionId, status: "checked_out" }`.
+6. Try the upload now; on a retryable result schedule the background upload.
+
+### Native table `auto_checkouts` (native file, next to `auto_checkins`)
+
+```sql
+CREATE TABLE IF NOT EXISTS auto_checkouts (
+  session_id TEXT PRIMARY KEY NOT NULL,  -- lowercase uuid
+  payload TEXT NOT NULL,
+  worker_id TEXT NOT NULL,
+  assignment_id TEXT NOT NULL,
+  end_time TEXT NOT NULL,                -- ISO-8601 UTC with millis
+  status INTEGER NOT NULL DEFAULT 0,     -- 0 queued, 1 ended on the server, 2 refused, 3 already ended
+  app_seen_status INTEGER,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+```
+
+Native never deletes rows. A second confirmation for the same session id is ignored.
+
+### Upload
+
+`POST {supabaseUrl}/rest/v1/rpc/end_work_session_from_device`, body
+`{"p_payload": <payload text>, "p_device_token": <token>, "p_hmac": <hex HMAC-SHA256(payload, secret)>}`.
+
+| Body | New status | Action |
+|---|---|---|
+| `"ended"` | 1 | emit `checkout_synced` |
+| `"already_ended"` | 3 | emit `checkout_already_ended` (checked out another way meanwhile) |
+| `"missing"` | stays 0 | retry later: the session isn't on the server yet (offline check-in) |
+| HTTP 400/409/422 | 2 | notify `autoCheckOutFailedTitle/Body` (`{{name}}`); emit `checkout_rejected` |
+| other / network | stays 0 | retry later |
+
+`SupabaseService.flushPendingEvents()` uploads auto check-ins first, then auto check-outs, then
+location events. Uploads share the auto check-in upload lock. Retries without the app use the same
+mechanism as auto check-ins (Android: the `auto_checkin_upload` WorkManager work, enqueued after the
+insert and after every retryable result; iOS: the BGAppRefreshTask also flushes when queued
+check-outs exist). URL/key come from the saved check-out config, credentials from
+`DeviceAuthenticator`.
+
+### Module API
+
+- `setAutoCheckOutConfig(configJson: String)`.
+- `getAutoCheckOuts(): [Record]` — rows where `app_seen_status IS NULL OR app_seen_status != status`.
+  Record: `{ sessionId, status, workerId, assignmentId, endTime }` (status as a number).
+- `ackAutoCheckOuts(json: String)` — `[{ "sessionId": "...", "status": 1 }]`; sets
+  `app_seen_status = status` where `status` still matches.
+- Diagnostics: `autoCheckOutPending: Bool` (a candidate is open).
+- Localized strings: `autoCheckedOutTitle`, `autoCheckedOutBody`, `autoCheckOutFailedTitle`,
+  `autoCheckOutFailedBody`.
+
+### App side
+
+The app imports `getAutoCheckOuts()` right after `getAutoCheckIns()` and mirrors each record into
+`pending_auto_checkouts (id, end_time, status)`:
+- 0 / 1: the local session gets the end time (its `synced` flag stays as it is: a synced session is
+  ended on the server by native code; an unsynced one is uploaded ended by the app's sync). While
+  a mirror row has status 0, the app treats that session as ended even if the server still says
+  open.
+- 2: if the local session still has that end time, it is reopened (the server kept it open), and
+  the app tells the worker to check out by hand.
+- 3: nothing; the next reload brings the server's state.
+
+Server: `end_work_session_from_device` sets `check_out_method = 'auto'` together with the end
+time. A user changing the end time relabels it `manual`. Corrections shows AUTO next to the end
+time.
+
 ## Tests
 
 - App side: `npm test` (Jest, `jest-expo` preset) in `frontend`.

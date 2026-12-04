@@ -153,6 +153,10 @@ enum LocalizedStrings {
     "autoCheckInOpenSessionBody": "Your session from an earlier day is still open. Check out in the app first.",
     "autoCheckInDisabledTitle": "Automatic check-in turned off",
     "autoCheckInDisabledBody": "Koordinate no longer has the permissions it needs (location all the time and notifications). Turn it back on in your account.",
+    "autoCheckedOutTitle": "Checked out automatically",
+    "autoCheckedOutBody": "{{name}} at {{time}}",
+    "autoCheckOutFailedTitle": "Automatic check-out failed",
+    "autoCheckOutFailedBody": "Please check out in the app at {{name}}.",
   ]
 
   static func save(_ json: String) {
@@ -196,11 +200,29 @@ struct NewAutoCheckIn {
   let startTime: String
 }
 
+/// An automatic check-out that still has to reach the server (status 0).
+struct PendingAutoCheckOut {
+  let sessionId: String
+  let payload: String
+  let assignmentId: String
+}
+
+/// Values of a new auto_checkouts row.
+struct NewAutoCheckOut {
+  let sessionId: String
+  let payload: String
+  let workerId: String
+  let assignmentId: String
+  let endTime: String
+}
+
 /// Auto check-in tables in the native-only SQLite file (LocationDbHelper.openDatabase()).
 ///  - auto_checkins: one row per automatic check-in, never deleted. The app reads changed rows with
 ///    getAutoCheckIns() and mirrors them into its own database. Schema: AUTO_CHECKIN.md.
 ///  - used_sites: sites that had a session started on this phone on a given day (manual or auto),
 ///    so a check-out on site doesn't lead to a new automatic check-in there the same day.
+///  - auto_checkouts: one row per automatic check-out (keyed by session id), never deleted. The app
+///    reads changed rows with getAutoCheckOuts(). Schema: AUTO_CHECKIN.md, "Automatic check-out".
 final class AutoCheckInDb {
   static let shared = AutoCheckInDb()
 
@@ -210,6 +232,12 @@ final class AutoCheckInDb {
   static let statusAlreadyCheckedIn: Int32 = 3
   static let statusOpenSessionEarlier: Int32 = 4
   static let statusCancelled: Int32 = 5
+
+  // auto_checkouts statuses
+  static let checkOutQueued: Int32 = 0
+  static let checkOutEnded: Int32 = 1
+  static let checkOutRefused: Int32 = 2
+  static let checkOutAlreadyEnded: Int32 = 3
 
   private let createSQL = """
     CREATE TABLE IF NOT EXISTS auto_checkins (
@@ -235,6 +263,17 @@ final class AutoCheckInDb {
       site_key TEXT NOT NULL,
       local_date TEXT NOT NULL,
       PRIMARY KEY (site_key, local_date)
+    );
+    CREATE TABLE IF NOT EXISTS auto_checkouts (
+      session_id TEXT PRIMARY KEY NOT NULL,
+      payload TEXT NOT NULL,
+      worker_id TEXT NOT NULL,
+      assignment_id TEXT NOT NULL,
+      end_time TEXT NOT NULL,
+      status INTEGER NOT NULL DEFAULT 0,
+      app_seen_status INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     );
   """
 
@@ -456,6 +495,118 @@ final class AutoCheckInDb {
       for item in acks {
         if execute(db, "UPDATE auto_checkins SET app_seen_status = ? WHERE id = ? AND status = ?;",
                    [item.status, item.id, item.status]) < 0 {
+          ok = false
+          break
+        }
+      }
+      sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", nil, nil, nil)
+      return ok
+    }
+  }
+
+  // ─── Automatic check-outs ───────────────────────────────────────────────
+
+  /// Inserts a queued check-out. Returns false if the session already has one (a second
+  /// confirmation for the same session is ignored) or on error.
+  func insertCheckOut(_ row: NewAutoCheckOut) -> Bool {
+    withDb(false) { db in
+      let now = AutoCheckInDb.isoUtc(Date())
+      return execute(db, """
+        INSERT OR IGNORE INTO auto_checkouts
+          (session_id, payload, worker_id, assignment_id, end_time, status, app_seen_status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 0, NULL, ?, ?);
+        """, [row.sessionId, row.payload, row.workerId, row.assignmentId, row.endTime, now, now]) > 0
+    }
+  }
+
+  /// Queued check-outs (status 0), oldest first.
+  func pendingCheckOuts(limit: Int = 20) -> [PendingAutoCheckOut] {
+    withDb([]) { db in
+      var statement: OpaquePointer?
+      let sql = """
+        SELECT session_id, payload, assignment_id FROM auto_checkouts
+        WHERE status = 0 ORDER BY created_at ASC LIMIT ?;
+        """
+      guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return [] }
+      defer { sqlite3_finalize(statement) }
+      sqlite3_bind_int(statement, 1, Int32(limit))
+      var rows: [PendingAutoCheckOut] = []
+      while sqlite3_step(statement) == SQLITE_ROW {
+        rows.append(PendingAutoCheckOut(
+          sessionId: AutoCheckInDb.text(statement, 0),
+          payload: AutoCheckInDb.text(statement, 1),
+          assignmentId: AutoCheckInDb.text(statement, 2)
+        ))
+      }
+      return rows
+    }
+  }
+
+  func hasPendingCheckOuts() -> Bool { !pendingCheckOuts(limit: 1).isEmpty }
+
+  /// The session already has an automatic check-out row (any status).
+  func hasCheckOut(sessionId: String) -> Bool {
+    withDb(false) { db in
+      exists(db, "SELECT 1 FROM auto_checkouts WHERE session_id = ? LIMIT 1;", [sessionId])
+    }
+  }
+
+  /// Moves a check-out from status 0 to `status`. Returns true if the row changed.
+  @discardableResult
+  func updateQueuedCheckOut(_ sessionId: String, to status: Int32) -> Bool {
+    withDb(false) { db in
+      execute(db, "UPDATE auto_checkouts SET status = ?, updated_at = ? WHERE session_id = ? AND status = 0;",
+              [status, AutoCheckInDb.isoUtc(Date()), sessionId]) > 0
+    }
+  }
+
+  /// Check-outs whose current status the app hasn't acknowledged yet (getAutoCheckOuts()).
+  func unseenCheckOuts() -> [[String: Any]] {
+    withDb([]) { db in
+      var statement: OpaquePointer?
+      let sql = """
+        SELECT session_id, status, worker_id, assignment_id, end_time
+        FROM auto_checkouts
+        WHERE app_seen_status IS NULL OR app_seen_status != status
+        ORDER BY created_at ASC;
+        """
+      guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return [] }
+      defer { sqlite3_finalize(statement) }
+      var rows: [[String: Any]] = []
+      while sqlite3_step(statement) == SQLITE_ROW {
+        let row: [String: Any] = [
+          "sessionId": AutoCheckInDb.text(statement, 0),
+          "status": Int(sqlite3_column_int(statement, 1)),
+          "workerId": AutoCheckInDb.text(statement, 2),
+          "assignmentId": AutoCheckInDb.text(statement, 3),
+          "endTime": AutoCheckInDb.text(statement, 4),
+        ]
+        rows.append(row)
+      }
+      return rows
+    }
+  }
+
+  /// ackAutoCheckOuts(): `[{ "sessionId": "...", "status": 1 }]`. Sets app_seen_status where the
+  /// status still matches, so a status that changed meanwhile is reported again.
+  func ackCheckOuts(json: String) {
+    guard let data = json.data(using: .utf8),
+          let items = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
+      NSLog("AutoCheckInDb: ackAutoCheckOuts got invalid JSON")
+      return
+    }
+    let acks: [(sessionId: String, status: Int)] = items.compactMap { item in
+      guard let sessionId = item["sessionId"] as? String,
+            let status = (item["status"] as? NSNumber)?.intValue else { return nil }
+      return (sessionId: sessionId, status: status)
+    }
+    guard !acks.isEmpty else { return }
+    _ = withDb(false) { db in
+      guard sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil) == SQLITE_OK else { return false }
+      var ok = true
+      for item in acks {
+        if execute(db, "UPDATE auto_checkouts SET app_seen_status = ? WHERE session_id = ? AND status = ?;",
+                   [item.status, item.sessionId, item.status]) < 0 {
           ok = false
           break
         }

@@ -65,8 +65,10 @@ object AutoCheckInManager {
 
     private const val RPC_NAME = "start_work_session_from_device"
 
-    private val checkInMutex = Mutex()
-    private val uploadMutex = Mutex()
+    // Shared with AutoCheckOutManager: check-out confirmation is serialized with check-in work,
+    // and check-out uploads share the upload lock.
+    internal val checkInMutex = Mutex()
+    internal val uploadMutex = Mutex()
     private val gson = Gson()
 
     // ─── Configuration (called from JS) ─────────────────────────────────────
@@ -548,7 +550,8 @@ object AutoCheckInManager {
         LocationFileLogger.i(context, "AutoCheckIn", message)
     }
 
-    private fun notify(context: Context, id: Int, title: String, body: String) {
+    /** Posts on the auto check-in channel (also used by AutoCheckOutManager). */
+    internal fun notify(context: Context, id: Int, title: String, body: String) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(

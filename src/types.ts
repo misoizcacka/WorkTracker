@@ -126,6 +126,7 @@ export interface WorkSession {
   total_break_minutes: number; // Stored in DB
   correction_minutes: number; // NEW: Stored in DB, for adjustments
   check_in_method?: 'manual' | 'auto'; // 'auto' = started by automatic check-in (geofence)
+  check_out_method?: 'manual' | 'auto'; // 'auto' = ended by automatic check-out (left the last site)
   synced?: boolean; // New: 0 for false, 1 for true in SQLite
   worker_assignments?: AssignmentRecord;
 }

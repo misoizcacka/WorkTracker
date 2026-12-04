@@ -330,6 +330,15 @@
       "autoCheckinPermissionMessage": "Automatisches Einchecken braucht immer Zugriff auf Ihren Standort und Benachrichtigungen. Bitte erlauben Sie beides in den Einstellungen und schalten Sie es dann wieder ein.",
       "autoCheckinOpenSettings": "Einstellungen öffnen",
       "autoCheckinPermissionCancel": "Nicht jetzt",
+      "autoCheckinNoticeWithCheckout": "Sie werden kurz nach Ihrer Ankunft an einer geplanten Baustelle automatisch eingecheckt, auch wenn die App geschlossen ist. Sie erhalten eine Benachrichtigung.",
+      "autoCheckout": "Automatisches Auschecken",
+      "autoCheckoutDescription": "Automatisch auschecken, wenn Sie Ihre letzte Baustelle des Tages verlassen",
+      "autoCheckoutNotice": "Sie werden 5 Minuten nach Verlassen der letzten Baustelle auf Ihrer Tagesliste automatisch ausgecheckt, auch wenn die App geschlossen ist. Es zählt die Zeit, zu der Sie gegangen sind, eine Pause wird nicht erfasst. Sie erhalten eine Benachrichtigung.",
+      "autoCheckoutEnabled": "Auto-Check-out ist aktiviert",
+      "autoCheckoutDisabled": "Auto-Check-out ist deaktiviert",
+      "autoCheckoutConsentTitle": "Automatisches Auschecken aktivieren?",
+      "autoCheckoutConsentMessage": "Während Sie eingecheckt sind, wird Ihr Standort genutzt, um zu erkennen, wann Sie die letzte Baustelle auf Ihrer Tagesliste verlassen. 5 Minuten danach werden Sie automatisch mit der Uhrzeit ausgecheckt, zu der Sie gegangen sind, auch wenn die App geschlossen ist. Eine Pause wird nicht erfasst.\n\nSie erhalten dabei eine Benachrichtigung und können dies jederzeit ausschalten.",
+      "autoCheckoutPermissionMessage": "Automatisches Auschecken braucht immer Zugriff auf Ihren Standort und Benachrichtigungen. Bitte erlauben Sie beides in den Einstellungen und schalten Sie es dann wieder ein.",
       "cannotSignOut": "Abmeldung nicht möglich",
       "checkOutFirst": "Bitte beenden Sie zuerst Ihre aktuelle Arbeitssitzung.",
       "dataRights": "Datenschutzrechte (privacy@koordinate.app)",
@@ -1039,6 +1048,12 @@
     "autoCheckInOpenSessionTitle": "Sie sind noch eingecheckt",
     "autoCheckInOpenSessionBody": "Ihre Sitzung von einem früheren Tag ist noch offen. Checken Sie zuerst in der App aus.",
     "autoCheckInDisabledTitle": "Automatisches Einchecken ausgeschaltet",
-    "autoCheckInDisabledBody": "Koordinate hat nicht mehr die nötigen Berechtigungen (Standort immer und Benachrichtigungen). Schalten Sie es in Ihrem Konto wieder ein."
+    "autoCheckInDisabledBody": "Koordinate hat nicht mehr die nötigen Berechtigungen (Standort immer und Benachrichtigungen). Schalten Sie es in Ihrem Konto wieder ein.",
+    "autoCheckedOutTitle": "Automatisch ausgecheckt",
+    "autoCheckedOutBody": "{{name}} um {{time}}",
+    "autoCheckOutFailedTitle": "Automatisches Auschecken fehlgeschlagen",
+    "autoCheckOutFailedBody": "Sie sind noch eingecheckt. Bitte checken Sie in der App aus.",
+    "autoCheckOutDisabledTitle": "Automatisches Auschecken ausgeschaltet",
+    "autoCheckInOutDisabledTitle": "Automatisches Ein- und Auschecken ausgeschaltet"
   }
 }

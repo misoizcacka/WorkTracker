@@ -315,6 +315,11 @@ const CorrectionsPage = () => {
                                                         <Text style={styles.tableCellText} fontType="regular">
                                                             {session.end_time ? moment(session.end_time).format('HH:mm') : '—'}
                                                         </Text>
+                                                        {!!session.end_time && session.check_out_method === 'auto' && (
+                                                            <View style={styles.autoBadge}>
+                                                                <Text style={styles.autoBadgeText} fontType="bold">{t('manager.corrections.autoCheckInBadge')}</Text>
+                                                            </View>
+                                                        )}
                                                         {isActive && (
                                                             <View style={styles.activeBadge}>
                                                                 <Text style={styles.activeBadgeText} fontType="bold">ACTIVE</Text>

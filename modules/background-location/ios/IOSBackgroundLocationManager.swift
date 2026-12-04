@@ -123,6 +123,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       stateStore.clearModeState()
       currentMode = nil
     }
+    // Automatic check-out: a new session id gets a fresh exit-detection state and today's date.
+    AutoCheckOutManager.shared.sessionStarted(sessionId: sessionId)
 
     stateStore.sessionId   = sessionId
     stateStore.workerId    = workerId
@@ -223,6 +225,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     IOSBackgroundLocationManager.isRunning = false
     currentMode = nil  // next start() must configure location updates again
     currentModeIsActive = nil
+    // Any end of tracking ends the automatic check-out detection for this session.
+    AutoCheckOutManager.shared.sessionStopped()
     // Tracking for an automatic check-in's session has ended.
     if let sessionId = stateStore.sessionId, !sessionId.isEmpty {
       AutoCheckInDb.shared.markEnded(sessionId)
@@ -232,8 +236,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     // checkout; clearing here made that flush fail and the queue was lost.
     clearCredentialsIfQueueEmpty()
     removeNotification()
-    // Queued auto check-ins still need the background retry without a session.
-    if AutoCheckInDb.shared.hasPending() {
+    // Queued auto check-ins / check-outs still need the background retry without a session.
+    if AutoCheckInDb.shared.hasPending() || AutoCheckInDb.shared.hasPendingCheckOuts() {
       scheduleBackgroundRefresh()
     } else {
       cancelBackgroundRefresh()
@@ -269,10 +273,11 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   /// Clears the device credentials only when tracking is stopped and nothing is left to upload.
-  /// Auto check-in needs them to sign check-ins later, so they stay while it is on.
+  /// Auto check-in / check-out need them to sign uploads later, so they stay while either is on.
   private func clearCredentialsIfQueueEmpty() {
     guard !IOSBackgroundLocationManager.isRunning else { return }
     guard !AutoCheckInStore.shared.isEnabled, !AutoCheckInDb.shared.hasPending() else { return }
+    guard !AutoCheckOutStore.shared.isEnabled, !AutoCheckInDb.shared.hasPendingCheckOuts() else { return }
     if LocationDbHelper.shared.unsyncedEventCount() == 0 {
       authenticator.clearCredentials()
     } else {
@@ -354,6 +359,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       "trackingGapSeconds":          stateStore.trackingGapSeconds,
       // An arrival is being checked right now (before a session exists).
       "autoCheckInInProgress":       AutoCheckInManager.shared.isChecking,
+      // The worker left the day's last site; waiting out the 5 minutes.
+      "autoCheckOutPending":         AutoCheckOutManager.shared.isCandidateOpen,
     ]
   }
 
@@ -477,21 +484,22 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     case .passive:
       // PASSIVE: Worker on-site, stationary
       // Balanced power - WiFi/network OK, slow updates
-      locationManager.desiredAccuracy = kCLLocationAccuracyHundredMeters
       locationManager.activityType = .other
       
     case .exitPending:
       // EXIT_PENDING: Possible exit detected - FORCE GPS to verify 🔑
       // High accuracy GPS forced, FAST updates (30 sec)
-      locationManager.desiredAccuracy = kCLLocationAccuracyBest  // FORCE GPS 🔑
       locationManager.activityType = .fitness  // Prevents iOS throttling
       
     case .active:
       // ACTIVE: Worker traveling between sites
       // High accuracy GPS forced, regular updates (1 min)
-      locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
       locationManager.activityType = .fitness
     }
+    // While an automatic check-out candidate is open, best accuracy in every mode.
+    locationManager.desiredAccuracy = AutoCheckOutManager.shared.isCandidateOpen
+      ? kCLLocationAccuracyBest
+      : desiredAccuracy(for: newMode)
     
     // CRITICAL: These must stay as configured for continuous background tracking
     locationManager.distanceFilter = kCLDistanceFilterNone
@@ -506,6 +514,30 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     
     LocationFileLogger.shared.info("Service", "Mode switched: \(oldModeName) → \(newMode.rawValue)")
     NSLog("IOSBackgroundLocationManager: location updates mode → \(newMode.rawValue)")
+  }
+
+  /// Accuracy of a tracking mode (without the automatic check-out override).
+  private func desiredAccuracy(for mode: TrackingMode) -> CLLocationAccuracy {
+    switch mode {
+    case .passive:     return kCLLocationAccuracyHundredMeters  // WiFi/network OK
+    case .exitPending: return kCLLocationAccuracyBest           // FORCE GPS 🔑
+    case .active:      return kCLLocationAccuracyNearestTenMeters
+    }
+  }
+
+  /// Automatic check-out opened or cleared an exit candidate: best accuracy and no distance filter
+  /// while it is open, the current mode's settings again afterwards. Mode, timer and updates stay
+  /// as they are.
+  func applyAutoCheckOutAccuracy() {
+    runOnMain { [weak self] in
+      guard let self = self, IOSBackgroundLocationManager.isRunning, let mode = self.currentMode else { return }
+      let candidateOpen = AutoCheckOutManager.shared.isCandidateOpen
+      self.locationManager.desiredAccuracy = candidateOpen ? kCLLocationAccuracyBest : self.desiredAccuracy(for: mode)
+      self.locationManager.distanceFilter = kCLDistanceFilterNone
+      LocationFileLogger.shared.info("Service", candidateOpen
+        ? "Auto check-out: best accuracy while the exit is confirmed"
+        : "Auto check-out: accuracy back to \(mode.rawValue) settings")
+    }
   }
   
   /**
@@ -1025,9 +1057,9 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     // Reschedule immediately so the chain continues
     scheduleBackgroundRefresh()
 
-    // Nothing to do without a session, unless automatic check-ins are still queued.
+    // Nothing to do without a session, unless automatic check-ins / check-outs are still queued.
     let hasSession = stateStore.workerId != nil
-    let hasQueuedCheckIns = AutoCheckInDb.shared.hasPending()
+    let hasQueuedCheckIns = AutoCheckInDb.shared.hasPending() || AutoCheckInDb.shared.hasPendingCheckOuts()
     guard hasSession || hasQueuedCheckIns else {
       task.setTaskCompleted(success: true)
       return
@@ -1053,13 +1085,17 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   /// Like flushPendingEventsAsync(), but without a tracked session it takes the server address
-  /// from the auto check-in config, so queued auto check-ins upload without the app.
+  /// from the auto check-in (or check-out) config, so queued auto check-ins / check-outs upload
+  /// without the app.
   private func flushPendingEventsWithFallbackConfig() async {
     let config: SupabaseConfig
     if let stored = stateStore.supabaseConfig {
       config = stored
     } else if let autoConfig = AutoCheckInStore.shared.config {
       config = SupabaseConfig(url: autoConfig.supabaseUrl, key: autoConfig.supabaseKey, locationName: nil, accessToken: nil)
+    } else if let checkOutConfig = AutoCheckOutStore.shared.config,
+              !checkOutConfig.supabaseUrl.isEmpty, !checkOutConfig.supabaseKey.isEmpty {
+      config = SupabaseConfig(url: checkOutConfig.supabaseUrl, key: checkOutConfig.supabaseKey, locationName: nil, accessToken: nil)
     } else {
       NSLog("IOSBackgroundLocationManager: no server config, nothing flushed")
       return
@@ -1101,6 +1137,10 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   // ─── CLLocationManagerDelegate ────────────────────────────────────────────
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    // Automatic check-out sees every fix, before the filters and upload throttling below.
+    for location in locations {
+      AutoCheckOutManager.shared.evaluate(location)
+    }
     guard let location = locations.last else { return }
     handleLocation(location)
   }

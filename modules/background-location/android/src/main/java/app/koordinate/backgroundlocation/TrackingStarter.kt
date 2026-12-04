@@ -15,6 +15,12 @@ import com.google.android.gms.location.LocationServices
 object TrackingStarter {
     private const val TAG = "TrackingStarter"
 
+    /**
+     * Held while tracking stops. AutoCheckOutManager holds it from "is this session still tracked"
+     * until it has stopped tracking, so a stop() from the app can't fall in between.
+     */
+    val stopLock = Any()
+
     /** The one PendingIntent all geofences use (session tracking and auto check-in). */
     fun geofencePendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, GeofenceBroadcastReceiver::class.java).apply {
@@ -86,6 +92,9 @@ object TrackingStarter {
             apply()
         }
 
+        // Automatic check-out: a new session id gets today's date as its day; a resume keeps it.
+        AutoCheckOutManager.onTrackingStart(context, sessionId)
+
         // Remember the site as used today, so auto check-in doesn't start a second session there.
         AutoCheckInStore.config(context)?.assignments?.firstOrNull { it.id == assignmentId }?.siteKey?.let { siteKey ->
             AutoCheckInDb(context).recordUsedSite(siteKey, AutoCheckInDb.localDate())
@@ -110,11 +119,15 @@ object TrackingStarter {
      * switched on) so the next arrival at a site is caught. [onDone] runs after the geofences are gone.
      */
     fun stop(context: Context, onDone: () -> Unit = {}) {
-        context.stopService(Intent(context, PeriodicLocationTrackingService::class.java))
-        BackgroundLocationManager.stopPeriodicUpdates(context)
-        SessionStateWorker.cancel(context)
-        currentSessionId(context)?.takeIf { it.isNotEmpty() }?.let { AutoCheckInDb(context).markEnded(it) }
-        context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+        synchronized(stopLock) {
+            context.stopService(Intent(context, PeriodicLocationTrackingService::class.java))
+            BackgroundLocationManager.stopPeriodicUpdates(context)
+            SessionStateWorker.cancel(context)
+            currentSessionId(context)?.takeIf { it.isNotEmpty() }?.let { AutoCheckInDb(context).markEnded(it) }
+            context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+            // Any end of tracking drops the automatic check-out's arrived/exit state.
+            AutoCheckOutManager.onTrackingStopped(context)
+        }
 
         LocationServices.getGeofencingClient(context)
             .removeGeofences(geofencePendingIntent(context))

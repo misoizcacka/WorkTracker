@@ -44,7 +44,7 @@ import {
   getLocalWorkSessionById,
   setAutoCheckInMirror,
 } from '~/db/database';
-import { importAutoCheckIns, APP_TAKEN_OVER, applyNativeAutoCheckInDisable } from '~/utils/autoCheckIn';
+import { importAutoCheckIns, importAutoCheckOuts, hasPendingAutoCheckOut, APP_TAKEN_OVER, applyNativeAutoCheckInDisable } from '~/utils/autoCheckIn';
 import Toast from 'react-native-toast-message';
 import i18n from '~/i18n';
 import { AutoCheckInStatus } from 'background-location';
@@ -367,9 +367,11 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       console.warn('syncLocalChanges: native flush failed (non-fatal):', flushErr);
     }
 
-    // Copy native auto check-ins (and their upload results) into the local DB before syncing it.
+    // Copy native auto check-ins and check-outs (and their upload results) into the local DB before
+    // syncing it.
     if (user?.id) {
       await importAutoCheckIns(user.id);
+      await importAutoCheckOuts(user.id);
     }
 
     // Sync Location Events — isolated so a failure doesn't block work session sync
@@ -550,17 +552,20 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       if (!same) setActiveWorkSession(next);
     };
     setError(null);
-    // Check-ins the native code made while the app was closed go into the local DB first.
+    // Check-ins and check-outs the native code made while the app was closed go into the local DB
+    // first (check-ins first: a check-out may end a session that only exists there).
     if (Platform.OS !== 'web') {
       await importAutoCheckIns(user.id);
+      await importAutoCheckOuts(user.id);
     }
     try {
       const session = await fetchActiveWorkSession(user.id);
       if (session) {
-        // Checked out on this phone while offline, end time not uploaded yet: the local copy is newer.
+        // Checked out on this phone (offline, or automatically by native code) and the end time
+        // isn't on the server yet: the local copy is newer.
         if (Platform.OS !== 'web') {
           const localCopy = await getLocalWorkSessionById(session.id).catch(() => null);
-          if (localCopy?.end_time && !localCopy.synced) {
+          if (localCopy?.end_time && (!localCopy.synced || await hasPendingAutoCheckOut(session.id))) {
             applyActive(null);
             return 'none-unconfirmed';
           }
@@ -671,6 +676,14 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
           type: 'error',
           text1: i18n.t('nativeNotifications.autoCheckInFailedTitle'),
           text2: i18n.t('nativeNotifications.autoCheckInFailedBody', { name: siteName ?? '' }),
+          visibilityTime: 6000,
+        });
+      } else if (event.status === 'checkout_rejected') {
+        // The server kept the session open; the import below reopens it here too.
+        Toast.show({
+          type: 'error',
+          text1: i18n.t('nativeNotifications.autoCheckOutFailedTitle'),
+          text2: i18n.t('nativeNotifications.autoCheckOutFailedBody'),
           visibilityTime: 6000,
         });
       } else if (event.status === 'open_session_earlier') {

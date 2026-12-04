@@ -330,6 +330,15 @@
       "autoCheckinPermissionMessage": "Automatisk incheckning behöver platsåtkomst hela tiden och aviseringar. Tillåt båda i inställningarna och slå sedan på den igen.",
       "autoCheckinOpenSettings": "Öppna inställningar",
       "autoCheckinPermissionCancel": "Inte nu",
+      "autoCheckinNoticeWithCheckout": "Du checkas in automatiskt strax efter att du kommit till en planerad arbetsplats, även när appen är stängd. Du får en avisering.",
+      "autoCheckout": "Automatisk utcheckning",
+      "autoCheckoutDescription": "Checka ut automatiskt när du lämnar dagens sista arbetsplats",
+      "autoCheckoutNotice": "Du checkas ut automatiskt 5 minuter efter att du lämnat den sista arbetsplatsen på dagens lista, även när appen är stängd. Tiden du gick räknas, ingen rast registreras. Du får en avisering.",
+      "autoCheckoutEnabled": "Automatisk utcheckning är aktiverad",
+      "autoCheckoutDisabled": "Automatisk utcheckning är avaktiverad",
+      "autoCheckoutConsentTitle": "Aktivera automatisk utcheckning?",
+      "autoCheckoutConsentMessage": "Medan du är incheckad används din plats för att märka när du lämnar den sista arbetsplatsen på dagens lista. 5 minuter efter att du gått checkas du ut automatiskt med tiden du gick, även när appen är stängd. Ingen rast registreras.\n\nDu får en avisering när det sker och du kan stänga av det när som helst.",
+      "autoCheckoutPermissionMessage": "Automatisk utcheckning behöver platsåtkomst hela tiden och aviseringar. Tillåt båda i inställningarna och slå sedan på den igen.",
                                    "cannotSignOut":  "Kan inte logga ut",
                                    "checkOutFirst":  "VÃ¤nligen checka ut frÃ¥n din nuvarande arbetssession innan du loggar ut.",
                                    "dataRights":  "DatarÃ¤ttigheter (privacy@koordinate.app)",
@@ -952,6 +961,12 @@
     "autoCheckInOpenSessionTitle": "Du är fortfarande incheckad",
     "autoCheckInOpenSessionBody": "Ditt arbetspass från en tidigare dag är fortfarande öppet. Checka ut i appen först.",
     "autoCheckInDisabledTitle": "Automatisk incheckning avstängd",
-    "autoCheckInDisabledBody": "Koordinate har inte längre de behörigheter som behövs (plats alltid och aviseringar). Slå på den igen i ditt konto."
+    "autoCheckInDisabledBody": "Koordinate har inte längre de behörigheter som behövs (plats alltid och aviseringar). Slå på den igen i ditt konto.",
+    "autoCheckedOutTitle": "Automatiskt utcheckad",
+    "autoCheckedOutBody": "{{name}} kl. {{time}}",
+    "autoCheckOutFailedTitle": "Automatisk utcheckning misslyckades",
+    "autoCheckOutFailedBody": "Du är fortfarande incheckad. Checka ut i appen.",
+    "autoCheckOutDisabledTitle": "Automatisk utcheckning avstängd",
+    "autoCheckInOutDisabledTitle": "Automatisk in- och utcheckning avstängd"
   }
 }

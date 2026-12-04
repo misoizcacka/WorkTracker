@@ -330,6 +330,15 @@
       "autoCheckinPermissionMessage": "Automatyczne zameldowanie wymaga stałego dostępu do lokalizacji i powiadomień. Zezwól na oba w ustawieniach, a następnie włącz je ponownie.",
       "autoCheckinOpenSettings": "Otwórz ustawienia",
       "autoCheckinPermissionCancel": "Nie teraz",
+      "autoCheckinNoticeWithCheckout": "Zostaniesz automatycznie zameldowany wkrótce po przybyciu na zaplanowane miejsce pracy, nawet gdy aplikacja jest zamknięta. Otrzymasz powiadomienie.",
+      "autoCheckout": "Automatyczne wymeldowanie",
+      "autoCheckoutDescription": "Automatyczne wymeldowanie po opuszczeniu ostatniego miejsca pracy w ciągu dnia",
+      "autoCheckoutNotice": "Zostaniesz automatycznie wymeldowany 5 minut po opuszczeniu ostatniego miejsca pracy z listy na dany dzień, nawet gdy aplikacja jest zamknięta. Liczy się godzina wyjścia, przerwa nie jest zapisywana. Otrzymasz powiadomienie.",
+      "autoCheckoutEnabled": "Automatyczne wymeldowanie jest włączone",
+      "autoCheckoutDisabled": "Automatyczne wymeldowanie jest wyłączone",
+      "autoCheckoutConsentTitle": "Włączyć automatyczne wymeldowanie?",
+      "autoCheckoutConsentMessage": "Gdy jesteś zameldowany, Twoja lokalizacja służy do wykrycia, kiedy opuszczasz ostatnie miejsce pracy z listy na dany dzień. 5 minut później zostaniesz automatycznie wymeldowany z godziną wyjścia, nawet gdy aplikacja jest zamknięta. Przerwa nie jest zapisywana.\n\nOtrzymasz wtedy powiadomienie i możesz to wyłączyć w każdej chwili.",
+      "autoCheckoutPermissionMessage": "Automatyczne wymeldowanie wymaga stałego dostępu do lokalizacji i powiadomień. Zezwól na oba w ustawieniach, a następnie włącz je ponownie.",
                                    "cannotSignOut":  "Nie moÅ¼na siÄ™ wylogowaÄ‡",
                                    "checkOutFirst":  "Przed wylogowaniem zakoÅ„cz bieÅ¼Ä…cÄ… sesjÄ™ pracy.",
                                    "dataRights":  "Prawa do danych (privacy@koordinate.app)",
@@ -952,6 +961,12 @@
     "autoCheckInOpenSessionTitle": "Nadal jesteś zameldowany",
     "autoCheckInOpenSessionBody": "Twoja sesja z wcześniejszego dnia jest nadal otwarta. Najpierw wymelduj się w aplikacji.",
     "autoCheckInDisabledTitle": "Automatyczne zameldowanie wyłączone",
-    "autoCheckInDisabledBody": "Koordinate nie ma już potrzebnych uprawnień (lokalizacja zawsze i powiadomienia). Włącz je ponownie na swoim koncie."
+    "autoCheckInDisabledBody": "Koordinate nie ma już potrzebnych uprawnień (lokalizacja zawsze i powiadomienia). Włącz je ponownie na swoim koncie.",
+    "autoCheckedOutTitle": "Wymeldowano automatycznie",
+    "autoCheckedOutBody": "{{name}}, {{time}}",
+    "autoCheckOutFailedTitle": "Automatyczne wymeldowanie nie powiodło się",
+    "autoCheckOutFailedBody": "Nadal jesteś zameldowany. Wymelduj się w aplikacji.",
+    "autoCheckOutDisabledTitle": "Automatyczne wymeldowanie wyłączone",
+    "autoCheckInOutDisabledTitle": "Automatyczne zameldowanie i wymeldowanie wyłączone"
   }
 }

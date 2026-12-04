@@ -351,7 +351,16 @@
       "autoCheckinPermissionTitle": "Potrebne su dozvole",
       "autoCheckinPermissionMessage": "Automatska prijava zahteva pristup lokaciji sve vreme i obaveštenja. Dozvolite oba u podešavanjima, a zatim je ponovo uključite.",
       "autoCheckinOpenSettings": "Otvori podešavanja",
-      "autoCheckinPermissionCancel": "Ne sada"
+      "autoCheckinPermissionCancel": "Ne sada",
+      "autoCheckinNoticeWithCheckout": "Bićete automatski prijavljeni ubrzo nakon dolaska na zakazanu lokaciju rada, čak i kada je aplikacija zatvorena. Dobićete obaveštenje.",
+      "autoCheckout": "Automatska odjava",
+      "autoCheckoutDescription": "Automatska odjava kada napustite poslednju lokaciju rada u danu",
+      "autoCheckoutNotice": "Bićete automatski odjavljeni 5 minuta nakon što napustite poslednju lokaciju rada sa dnevne liste, čak i kada je aplikacija zatvorena. Računa se vreme kada ste otišli, pauza se ne beleži. Dobićete obaveštenje.",
+      "autoCheckoutEnabled": "Automatska odjava je omogućena",
+      "autoCheckoutDisabled": "Automatska odjava je onemogućena",
+      "autoCheckoutConsentTitle": "Omogućiti automatsku odjavu?",
+      "autoCheckoutConsentMessage": "Dok ste prijavljeni, vaša lokacija se koristi da se primeti kada napustite poslednju lokaciju rada sa dnevne liste. 5 minuta posle toga bićete automatski odjavljeni sa vremenom kada ste otišli, čak i kada je aplikacija zatvorena. Pauza se ne beleži.\n\nDobićete obaveštenje kada se to desi, a ovo možete isključiti u bilo kom trenutku.",
+      "autoCheckoutPermissionMessage": "Automatska odjava zahteva pristup lokaciji sve vreme i obaveštenja. Dozvolite oba u podešavanjima, a zatim je ponovo uključite."
     },
     "dashboard": {
       "title": "Lična kontrolna tabla",
@@ -1131,6 +1140,12 @@
     "autoCheckInOpenSessionTitle": "I dalje ste prijavljeni",
     "autoCheckInOpenSessionBody": "Vaša sesija od ranijeg dana je još otvorena. Prvo se odjavite u aplikaciji.",
     "autoCheckInDisabledTitle": "Automatska prijava je isključena",
-    "autoCheckInDisabledBody": "Koordinate više nema potrebne dozvole (lokacija sve vreme i obaveštenja). Ponovo je uključite na svom nalogu."
+    "autoCheckInDisabledBody": "Koordinate više nema potrebne dozvole (lokacija sve vreme i obaveštenja). Ponovo je uključite na svom nalogu.",
+    "autoCheckedOutTitle": "Automatski ste odjavljeni",
+    "autoCheckedOutBody": "{{name}} u {{time}}",
+    "autoCheckOutFailedTitle": "Automatska odjava nije uspela",
+    "autoCheckOutFailedBody": "Još uvek ste prijavljeni. Odjavite se u aplikaciji.",
+    "autoCheckOutDisabledTitle": "Automatska odjava je isključena",
+    "autoCheckInOutDisabledTitle": "Automatska prijava i odjava su isključene"
   }
 }

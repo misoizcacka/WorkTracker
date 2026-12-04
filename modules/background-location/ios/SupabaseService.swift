@@ -54,6 +54,8 @@ final class SupabaseService {
     // Auto check-ins first: the session has to exist on the server before the app syncs its end
     // time, and it is the most important row in the queue.
     _ = await AutoCheckInManager.shared.flushPending(service: self)
+    // Then automatic check-outs (after the check-ins, so their sessions exist on the server).
+    _ = await AutoCheckOutManager.shared.flushPending(fallback: self)
 
     var totalFlushed = 0
     var totalRejected = 0

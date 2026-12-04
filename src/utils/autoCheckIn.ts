@@ -6,31 +6,41 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import Toast from 'react-native-toast-message';
 import * as BackgroundLocation from 'background-location';
-import { AutoCheckInStatus } from 'background-location';
-import type { AutoCheckInAssignment, AutoCheckInSite, NativeAutoCheckIn } from 'background-location';
+import { AutoCheckInStatus, AutoCheckOutStatus } from 'background-location';
+import type {
+  AutoCheckInAssignment,
+  AutoCheckInSite,
+  AutoCheckOutSite,
+  NativeAutoCheckIn,
+  NativeAutoCheckOut,
+} from 'background-location';
 import { supabase } from './supabase';
 import i18n from '../i18n';
 import {
   deleteLocalWorkSession,
   getAutoCheckInMirrorStatus,
+  getAutoCheckOutMirrorStatus,
   getLocalWorkSessionById,
   getLocalWorkSessions,
   getOtherOpenLocalSession,
   insertLocalWorkSession,
   markWorkSessionsAsSynced,
   setAutoCheckInMirror,
+  setAutoCheckOutMirror,
+  updateLocalWorkSession,
 } from '../db/database';
 
 /**
- * Automatic check-in is done by the native code (geofences), so it works with the app closed.
- * The app hands it the worker's upcoming sites (refreshAutoCheckIn) and copies the check-ins it
- * made into the app's own database (importAutoCheckIns). Contract: modules/background-location/
- * AUTO_CHECKIN.md.
+ * Automatic check-in and check-out are done by the native code, so they work with the app closed.
+ * The app hands it the worker's upcoming sites (refreshAutoCheckIn) and copies the check-ins and
+ * check-outs it made into the app's own database (importAutoCheckIns, importAutoCheckOuts).
+ * Contract: modules/background-location/AUTO_CHECKIN.md.
  */
 
 export const AUTO_CHECKIN_STORAGE_KEY = 'auto_checkin_enabled';
+export const AUTO_CHECKOUT_STORAGE_KEY = 'auto_checkout_enabled';
 const SITES_CACHE_KEY = 'auto_checkin_sites_cache';
-// Set when auto check-in had to be switched off but the server couldn't be told yet (offline).
+// Set when automatic check-in/out had to be switched off but the server couldn't be told yet (offline).
 const PENDING_OFF_KEY = 'auto_checkin_pending_off';
 /**
  * App-only mirror status: the worker checked out of an auto check-in before it was uploaded, so the
@@ -52,40 +62,58 @@ export interface AutoCheckInIdentity {
   deviceSecret: string | null;
 }
 
-// Bumped by disableAutoCheckIn(). A refresh that started before must not switch it back on.
+/** The worker's two settings. */
+export interface AutomationSettings {
+  checkIn: boolean;
+  checkOut: boolean;
+}
+
+// Bumped by the disable functions. A refresh that started before must not switch things back on.
 let generation = 0;
 let lastRefresh: { workerId: string; at: number } | null = null;
 
 const today = () => moment().format('YYYY-MM-DD');
 const startOfTodayIso = () => moment().startOf('day').toISOString();
 
+async function storeSettings(settings: AutomationSettings) {
+  await AsyncStorage.setItem(AUTO_CHECKIN_STORAGE_KEY, JSON.stringify(settings.checkIn));
+  await AsyncStorage.setItem(AUTO_CHECKOUT_STORAGE_KEY, JSON.stringify(settings.checkOut));
+}
+
 /**
- * The setting as stored for this worker. The server value wins when we can reach it, so a
- * different worker signing in on the same phone never inherits it.
+ * The settings as stored for this worker. The server values win when we can reach it, so a
+ * different worker signing in on the same phone never inherits them.
  */
-async function isEnabled(workerId: string): Promise<boolean> {
+async function loadSettings(workerId: string): Promise<AutomationSettings> {
   try {
     // A switch-off that couldn't reach the server earlier goes up first.
     const pendingOff = await AsyncStorage.getItem(PENDING_OFF_KEY);
     if (pendingOff === workerId) {
-      const { error: offError } = await supabase.from('employees').update({ auto_checkin_enabled: false }).eq('id', workerId);
+      const { error: offError } = await supabase
+        .from('employees')
+        .update({ auto_checkin_enabled: false, auto_checkout_enabled: false })
+        .eq('id', workerId);
       if (offError) throw offError;
       await AsyncStorage.removeItem(PENDING_OFF_KEY);
-      await AsyncStorage.setItem(AUTO_CHECKIN_STORAGE_KEY, JSON.stringify(false));
-      return false;
+      const off = { checkIn: false, checkOut: false };
+      await storeSettings(off);
+      return off;
     }
     const { data, error } = await supabase
       .from('employees')
-      .select('auto_checkin_enabled')
+      .select('auto_checkin_enabled, auto_checkout_enabled')
       .eq('id', workerId)
       .maybeSingle();
     if (error) throw error;
-    const enabled = !!data?.auto_checkin_enabled;
-    await AsyncStorage.setItem(AUTO_CHECKIN_STORAGE_KEY, JSON.stringify(enabled));
-    return enabled;
+    const settings = { checkIn: !!data?.auto_checkin_enabled, checkOut: !!data?.auto_checkout_enabled };
+    await storeSettings(settings);
+    return settings;
   } catch {
-    // Offline: use the last known value.
-    return (await AsyncStorage.getItem(AUTO_CHECKIN_STORAGE_KEY)) === 'true';
+    // Offline: use the last known values.
+    return {
+      checkIn: (await AsyncStorage.getItem(AUTO_CHECKIN_STORAGE_KEY)) === 'true',
+      checkOut: (await AsyncStorage.getItem(AUTO_CHECKOUT_STORAGE_KEY)) === 'true',
+    };
   }
 }
 
@@ -95,8 +123,8 @@ export interface AutoCheckInPermissions {
 }
 
 /**
- * Checks the permissions automatic check-in needs. With request, asks for the missing ones
- * (Android 11+ sends the worker to the settings page for "Allow all the time").
+ * Checks the permissions automatic check-in and check-out need. With request, asks for the missing
+ * ones (Android 11+ sends the worker to the settings page for "Allow all the time").
  */
 export async function getAutoCheckInPermissions(request = false): Promise<AutoCheckInPermissions> {
   if (Platform.OS === 'web') return { location: false, notifications: false };
@@ -126,17 +154,28 @@ export async function getAutoCheckInPermissions(request = false): Promise<AutoCh
   return { location, notifications };
 }
 
+/** The message for a switch-off, naming what was on. */
+function disabledTitle(was: AutomationSettings): string {
+  if (was.checkIn && was.checkOut) return i18n.t('nativeNotifications.autoCheckInOutDisabledTitle');
+  if (was.checkOut) return i18n.t('nativeNotifications.autoCheckOutDisabledTitle');
+  return i18n.t('nativeNotifications.autoCheckInDisabledTitle');
+}
+
 /**
- * Switches automatic check-in off for this worker because a permission is missing: on the server
- * (later, if offline), in local storage and in native code, with a message for the worker. They
- * switch it on again in the account screen, which asks for consent and the permissions again.
+ * Switches automatic check-in and check-out off for this worker because a permission is missing:
+ * on the server (later, if offline), in local storage and in native code, with a message for the
+ * worker. They switch them on again in the account screen, which asks for consent and the
+ * permissions again.
  */
-async function turnOffForMissingPermissions(workerId: string) {
+async function turnOffForMissingPermissions(workerId: string, was: AutomationSettings) {
   generation++;
   lastRefresh = null;
-  await AsyncStorage.setItem(AUTO_CHECKIN_STORAGE_KEY, JSON.stringify(false));
+  await storeSettings({ checkIn: false, checkOut: false });
   try {
-    const { error } = await supabase.from('employees').update({ auto_checkin_enabled: false }).eq('id', workerId);
+    const { error } = await supabase
+      .from('employees')
+      .update({ auto_checkin_enabled: false, auto_checkout_enabled: false })
+      .eq('id', workerId);
     if (error) throw error;
     await AsyncStorage.removeItem(PENDING_OFF_KEY);
   } catch {
@@ -145,9 +184,12 @@ async function turnOffForMissingPermissions(workerId: string) {
   try {
     await BackgroundLocation.stopGeofenceMonitoring();
   } catch {}
+  try {
+    await BackgroundLocation.setAutoCheckOutConfig({ enabled: false });
+  } catch {}
   Toast.show({
     type: 'info',
-    text1: i18n.t('nativeNotifications.autoCheckInDisabledTitle'),
+    text1: disabledTitle(was),
     text2: i18n.t('nativeNotifications.autoCheckInDisabledBody'),
     visibilityTime: 7000,
   });
@@ -155,7 +197,8 @@ async function turnOffForMissingPermissions(workerId: string) {
 
 /**
  * If native code switched auto check-in off because a permission was missing, make it stick:
- * switch it off on the server too and tell the worker. Returns true if that happened.
+ * switch it (and automatic check-out, which needs the same permissions) off on the server too and
+ * tell the worker. Returns true if that happened.
  */
 export async function applyNativeAutoCheckInDisable(workerId: string): Promise<boolean> {
   if (Platform.OS === 'web') return false;
@@ -164,7 +207,11 @@ export async function applyNativeAutoCheckInDisable(workerId: string): Promise<b
     reason = await BackgroundLocation.getAutoCheckInDisabledReason();
   } catch {}
   if (!reason) return false;
-  await turnOffForMissingPermissions(workerId);
+  const was = {
+    checkIn: true,
+    checkOut: (await AsyncStorage.getItem(AUTO_CHECKOUT_STORAGE_KEY)) === 'true',
+  };
+  await turnOffForMissingPermissions(workerId, was);
   try {
     await BackgroundLocation.clearAutoCheckInDisabledReason();
   } catch {}
@@ -172,8 +219,8 @@ export async function applyNativeAutoCheckInDisable(workerId: string): Promise<b
 }
 
 /**
- * Before switching auto check-in on: the worker agreed again, so a reason left by native code
- * from an earlier switch-off no longer applies.
+ * Before switching automatic check-in or check-out on: the worker agreed again, so a switch-off
+ * left from earlier (missing permissions) no longer applies.
  */
 export async function prepareAutoCheckInEnable(): Promise<void> {
   if (Platform.OS === 'web') return;
@@ -187,6 +234,8 @@ interface SitesSnapshot {
   workerId: string;
   sites: AutoCheckInSite[];
   assignments: AutoCheckInAssignment[];
+  /** Missing in snapshots cached by older app versions. */
+  lastSites?: AutoCheckOutSite[];
 }
 
 /** Upcoming assignments and their sites from the server. */
@@ -241,7 +290,7 @@ async function fetchSites(workerId: string, companyId: string): Promise<SitesSna
     });
   }
 
-  const siteKeys = new Set(sites.map(s => s.key));
+  const siteByKey = new Map(sites.map(s => [s.key, s]));
   const assignments: AutoCheckInAssignment[] = assignmentRows
     .map(r => ({
       id: r.id,
@@ -251,9 +300,40 @@ async function fetchSites(workerId: string, companyId: string): Promise<SitesSna
       refId: r.ref_id,
       refType: r.ref_type,
     }))
-    .filter(a => siteKeys.has(a.siteKey));
+    .filter(a => siteByKey.has(a.siteKey));
 
-  return { workerId, sites, assignments };
+  return { workerId, sites, assignments, lastSites: lastSitesOf(assignmentRows, siteByKey) };
+}
+
+/**
+ * The last assignment of each day, in the order the worker sees the list (by sort key, like the
+ * assignments screen). A day whose last assignment has no location has no entry: automatic
+ * check-out must not pick an earlier site instead.
+ */
+function lastSitesOf(
+  rows: { id: string; assigned_date: string; sort_key: string; ref_id: string; ref_type: string }[],
+  siteByKey: Map<string, AutoCheckInSite>
+): AutoCheckOutSite[] {
+  const lastByDate = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) {
+    const current = lastByDate.get(r.assigned_date);
+    if (!current || r.sort_key.localeCompare(current.sort_key) > 0) lastByDate.set(r.assigned_date, r);
+  }
+  const result: AutoCheckOutSite[] = [];
+  for (const [date, r] of [...lastByDate.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const site = siteByKey.get(`${r.ref_type}:${r.ref_id}`);
+    if (!site) continue;
+    result.push({
+      assignedDate: date,
+      assignmentId: r.id,
+      siteKey: site.key,
+      latitude: site.latitude,
+      longitude: site.longitude,
+      radius: site.radius,
+      name: site.name,
+    });
+  }
+  return result;
 }
 
 /**
@@ -287,8 +367,9 @@ async function sitesWithSessionToday(workerId: string, assignments: AutoCheckInA
 }
 
 /**
- * Sends the worker's upcoming sites to the native code, or switches auto check-in off there.
- * Offline it reuses the last list it fetched. Pass force after the setting changed.
+ * Sends the worker's upcoming sites to the native code for automatic check-in and check-out, or
+ * switches them off there. Offline it reuses the last list it fetched. Pass force after a setting
+ * changed.
  */
 export async function refreshAutoCheckIn(
   { workerId, companyId, deviceToken, deviceSecret }: AutoCheckInIdentity,
@@ -302,16 +383,19 @@ export async function refreshAutoCheckIn(
     // Native code switched it off for a missing permission: make that stick (server, message).
     if (await applyNativeAutoCheckInDisable(workerId)) return;
 
-    if (!(await isEnabled(workerId))) {
-      await BackgroundLocation.stopGeofenceMonitoring();
+    const settings = await loadSettings(workerId);
+    // Switching off never needs the network or the sites.
+    if (!settings.checkIn) await BackgroundLocation.stopGeofenceMonitoring();
+    if (!settings.checkOut) await BackgroundLocation.setAutoCheckOutConfig({ enabled: false });
+    if (!settings.checkIn && !settings.checkOut) {
       lastRefresh = { workerId, at: Date.now() };
       return;
     }
 
-    // Permissions can be taken away in the settings at any time. Without them it can't work.
+    // Permissions can be taken away in the settings at any time. Without them neither can work.
     const permissions = await getAutoCheckInPermissions(false);
     if (!permissions.location || !permissions.notifications) {
-      await turnOffForMissingPermissions(workerId);
+      await turnOffForMissingPermissions(workerId, settings);
       return;
     }
 
@@ -335,46 +419,83 @@ export async function refreshAutoCheckIn(
     }
     if (!snapshot) return; // offline and nothing cached: the native code keeps what it has
 
-    let usedSites: string[];
-    try {
-      usedSites = await sitesWithSessionToday(workerId, snapshot.assignments, online);
-    } catch {
-      usedSites = await sitesWithSessionToday(workerId, snapshot.assignments, false);
+    let usedSites: string[] = [];
+    if (settings.checkIn) {
+      try {
+        usedSites = await sitesWithSessionToday(workerId, snapshot.assignments, online);
+      } catch {
+        usedSites = await sitesWithSessionToday(workerId, snapshot.assignments, false);
+      }
     }
 
     // Signed out, switched off or another worker signed in meanwhile: don't switch it back on.
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user?.id !== workerId || generation !== startedGeneration) return;
 
-    await BackgroundLocation.startGeofenceMonitoring({
-      workerId,
-      companyId,
-      supabaseUrl,
-      supabaseKey,
-      deviceToken,
-      deviceSecret,
-      sites: snapshot.sites,
-      assignments: snapshot.assignments,
-      today: today(),
-      sitesWithSessionToday: usedSites,
-    });
+    if (settings.checkIn) {
+      await BackgroundLocation.startGeofenceMonitoring({
+        workerId,
+        companyId,
+        supabaseUrl,
+        supabaseKey,
+        deviceToken,
+        deviceSecret,
+        sites: snapshot.sites,
+        assignments: snapshot.assignments,
+        today: today(),
+        sitesWithSessionToday: usedSites,
+      });
+    }
+    if (settings.checkOut) {
+      await BackgroundLocation.setAutoCheckOutConfig({
+        enabled: true,
+        workerId,
+        supabaseUrl,
+        supabaseKey,
+        deviceToken,
+        deviceSecret,
+        lastSites: snapshot.lastSites ?? [],
+      });
+    }
     if (online) lastRefresh = { workerId, at: Date.now() };
   } catch (err) {
     console.warn('autoCheckIn: could not refresh sites:', err);
   }
 }
 
-/** Switches auto check-in off on this phone (setting turned off, or signing out). */
+/** Switches automatic check-in off on this phone (setting turned off). */
 export async function disableAutoCheckIn(): Promise<void> {
   generation++;
   lastRefresh = null;
   if (Platform.OS === 'web') return;
   try {
     await BackgroundLocation.stopGeofenceMonitoring();
-    await AsyncStorage.removeItem(SITES_CACHE_KEY);
   } catch (err) {
     console.warn('autoCheckIn: could not switch off:', err);
   }
+}
+
+/** Switches automatic check-out off on this phone (setting turned off). */
+export async function disableAutoCheckOut(): Promise<void> {
+  generation++;
+  lastRefresh = null;
+  if (Platform.OS === 'web') return;
+  try {
+    await BackgroundLocation.setAutoCheckOutConfig({ enabled: false });
+  } catch (err) {
+    console.warn('autoCheckIn: could not switch automatic check-out off:', err);
+  }
+}
+
+/** Signing out: both off on this phone, and nothing of this worker's left for the next one. */
+export async function disableAutomationOnSignOut(): Promise<void> {
+  await disableAutoCheckIn();
+  await disableAutoCheckOut();
+  try {
+    await AsyncStorage.removeItem(SITES_CACHE_KEY);
+    await AsyncStorage.removeItem(AUTO_CHECKIN_STORAGE_KEY);
+    await AsyncStorage.removeItem(AUTO_CHECKOUT_STORAGE_KEY);
+  } catch {}
 }
 
 let importInFlight: Promise<boolean> | null = null;
@@ -462,7 +583,8 @@ async function importOne(r: NativeAutoCheckIn, workerId: string): Promise<boolea
       if (!local) {
         // The app never saw it queued; the server has it, and only the app can end it.
         await insertLocalWorkSession(asLocalSession(true));
-      } else if (!local.end_time) {
+      } else if (!local.end_time || (await isEndedByNativeCheckOut(r.id))) {
+        // Still open, or ended by automatic check-out, which native code uploads itself.
         await markWorkSessionsAsSynced([r.id]);
       }
       // Ended locally: keep synced = 0 so the app's sync uploads the end time.
@@ -496,6 +618,86 @@ async function importOne(r: NativeAutoCheckIn, workerId: string): Promise<boolea
   }
 }
 
+/** Native code checked this session out and uploads (or uploaded) the end time itself. */
+async function isEndedByNativeCheckOut(sessionId: string): Promise<boolean> {
+  const status = await getAutoCheckOutMirrorStatus(sessionId);
+  return status === AutoCheckOutStatus.QUEUED || status === AutoCheckOutStatus.ENDED;
+}
+
+/**
+ * The native code checked this session out and hasn't uploaded it yet: treat it as ended even if
+ * the server still says it's open.
+ */
+export async function hasPendingAutoCheckOut(sessionId: string): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    return (await getAutoCheckOutMirrorStatus(sessionId)) === AutoCheckOutStatus.QUEUED;
+  } catch {
+    return false;
+  }
+}
+
+let checkOutImportInFlight: Promise<boolean> | null = null;
+
+/**
+ * Copies the native code's automatic check-outs into the app's database and acknowledges them.
+ * Call it right after importAutoCheckIns (which may add the session first). Returns true if
+ * anything changed. Calls are serialized.
+ */
+export function importAutoCheckOuts(workerId: string): Promise<boolean> {
+  if (Platform.OS === 'web') return Promise.resolve(false);
+  const run = async (): Promise<boolean> => {
+    let records: NativeAutoCheckOut[];
+    try {
+      records = await BackgroundLocation.getAutoCheckOuts();
+    } catch (err) {
+      console.warn('autoCheckIn: could not read native check-outs:', err);
+      return false;
+    }
+    if (records.length === 0) return false;
+
+    const acks: { sessionId: string; status: number }[] = [];
+    for (const r of records) {
+      try {
+        // Rows of a worker who isn't signed in are just acknowledged.
+        if (r.workerId === workerId) await applyAutoCheckOut(r);
+        acks.push({ sessionId: r.sessionId, status: r.status });
+      } catch (err) {
+        console.warn(`autoCheckIn: could not import check-out ${r.sessionId}:`, err);
+      }
+    }
+    try {
+      await BackgroundLocation.ackAutoCheckOuts(acks);
+    } catch (err) {
+      console.warn('autoCheckIn: could not acknowledge check-outs:', err);
+    }
+    return true;
+  };
+  const next = (checkOutImportInFlight ?? Promise.resolve(false)).catch(() => false).then(run);
+  checkOutImportInFlight = next;
+  return next;
+}
+
+async function applyAutoCheckOut(r: NativeAutoCheckOut) {
+  const local = await getLocalWorkSessionById(r.sessionId);
+  switch (r.status) {
+    case AutoCheckOutStatus.QUEUED:
+    case AutoCheckOutStatus.ENDED:
+      // The synced flag stays as it is: a synced session is ended on the server by the native
+      // code, an unsynced one (checked in offline) is uploaded ended by the app's sync.
+      if (local && !local.end_time) await updateLocalWorkSession({ ...local, end_time: r.endTime });
+      break;
+    case AutoCheckOutStatus.REFUSED:
+      // The server kept it open: reopen it here too, so the worker can check out by hand.
+      if (local && local.end_time === r.endTime) await updateLocalWorkSession({ ...local, end_time: null });
+      break;
+    default:
+      // Already ended another way: the next reload brings the server's state.
+      break;
+  }
+  await setAutoCheckOutMirror(r.sessionId, r.endTime, r.status);
+}
+
 /** Gives the native code the notification texts in the current app language. */
 export async function syncNativeStrings(t: TFunction): Promise<void> {
   if (Platform.OS === 'web') return;
@@ -516,6 +718,10 @@ export async function syncNativeStrings(t: TFunction): Promise<void> {
       autoCheckInOpenSessionBody: t('nativeNotifications.autoCheckInOpenSessionBody', keep),
       autoCheckInDisabledTitle: t('nativeNotifications.autoCheckInDisabledTitle'),
       autoCheckInDisabledBody: t('nativeNotifications.autoCheckInDisabledBody'),
+      autoCheckedOutTitle: t('nativeNotifications.autoCheckedOutTitle'),
+      autoCheckedOutBody: t('nativeNotifications.autoCheckedOutBody', keep),
+      autoCheckOutFailedTitle: t('nativeNotifications.autoCheckOutFailedTitle'),
+      autoCheckOutFailedBody: t('nativeNotifications.autoCheckOutFailedBody', keep),
     });
   } catch (err) {
     console.warn('autoCheckIn: could not send notification texts:', err);

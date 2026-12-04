@@ -330,6 +330,15 @@
       "autoCheckinPermissionMessage": "Le pointage automatique a besoin de l'accès à votre position en permanence et des notifications. Autorisez les deux dans les réglages, puis réactivez-le.",
       "autoCheckinOpenSettings": "Ouvrir les réglages",
       "autoCheckinPermissionCancel": "Pas maintenant",
+      "autoCheckinNoticeWithCheckout": "Vous êtes pointé automatiquement peu après votre arrivée sur un chantier prévu, même si l'application est fermée. Vous recevez une notification.",
+      "autoCheckout": "Sortie automatique",
+      "autoCheckoutDescription": "Pointer la sortie automatiquement en quittant votre dernier chantier de la journée",
+      "autoCheckoutNotice": "Votre sortie est pointée automatiquement 5 minutes après avoir quitté le dernier chantier de votre liste du jour, même si l'application est fermée. L'heure de votre départ compte, aucune pause n'est enregistrée. Vous recevez une notification.",
+      "autoCheckoutEnabled": "La sortie automatique est activée",
+      "autoCheckoutDisabled": "La sortie automatique est désactivée",
+      "autoCheckoutConsentTitle": "Activer la sortie automatique?",
+      "autoCheckoutConsentMessage": "Pendant que vous êtes pointé, votre position sert à détecter quand vous quittez le dernier chantier de votre liste du jour. 5 minutes après votre départ, votre sortie est pointée automatiquement à l'heure où vous êtes parti, même si l'application est fermée. Aucune pause n'est enregistrée.\n\nVous recevez une notification à chaque fois et vous pouvez désactiver cette option à tout moment.",
+      "autoCheckoutPermissionMessage": "La sortie automatique a besoin de l'accès à votre position en permanence et des notifications. Autorisez les deux dans les réglages, puis réactivez-la.",
                                    "cannotSignOut":  "DÃ©connexion impossible",
                                    "checkOutFirst":  "Veuillez terminer votre session de travail en cours avant de vous dÃ©connecter.",
                                    "dataRights":  "Droits sur les donnÃ©es (privacy@koordinate.app)",
@@ -954,6 +963,12 @@
     "autoCheckInOpenSessionTitle": "Vous êtes toujours pointé",
     "autoCheckInOpenSessionBody": "Votre session d'un jour précédent est encore ouverte. Pointez d'abord votre sortie dans l'application.",
     "autoCheckInDisabledTitle": "Pointage automatique désactivé",
-    "autoCheckInDisabledBody": "Koordinate n'a plus les autorisations nécessaires (position en permanence et notifications). Réactivez-le dans votre compte."
+    "autoCheckInDisabledBody": "Koordinate n'a plus les autorisations nécessaires (position en permanence et notifications). Réactivez-le dans votre compte.",
+    "autoCheckedOutTitle": "Sortie pointée automatiquement",
+    "autoCheckedOutBody": "{{name}} à {{time}}",
+    "autoCheckOutFailedTitle": "Sortie automatique non effectuée",
+    "autoCheckOutFailedBody": "Vous êtes toujours pointé. Pointez votre sortie dans l'application.",
+    "autoCheckOutDisabledTitle": "Sortie automatique désactivée",
+    "autoCheckInOutDisabledTitle": "Pointage et sortie automatiques désactivés"
   }
 }

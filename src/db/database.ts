@@ -68,6 +68,17 @@ CREATE TABLE IF NOT EXISTS pending_auto_checkins (
 );
 `;
 
+// Mirror of the native automatic check-outs: session id, the end time native code recorded, and
+// the native status (0 queued, 1 ended on the server, 2 refused, 3 already ended).
+const CREATE_PENDING_AUTO_CHECKOUTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS pending_auto_checkouts (
+    id TEXT PRIMARY KEY NOT NULL,
+    end_time TEXT NOT NULL,
+    status INTEGER DEFAULT 0 NOT NULL,
+    created_at TEXT NOT NULL
+);
+`;
+
 let _db: SQLite.SQLiteDatabase | null = null;
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -78,7 +89,8 @@ async function initializeDb(): Promise<SQLite.SQLiteDatabase> {
     CREATE_LOCAL_ASSIGNMENTS_TABLE_SQL + '\n' +
     CREATE_LOCAL_WORK_SESSIONS_TABLE_SQL + '\n' +
     CREATE_LOCAL_LOCATION_EVENTS_TABLE_SQL + '\n' +
-    CREATE_PENDING_AUTO_CHECKINS_TABLE_SQL
+    CREATE_PENDING_AUTO_CHECKINS_TABLE_SQL + '\n' +
+    CREATE_PENDING_AUTO_CHECKOUTS_TABLE_SQL
   );
 
   // Migrate local_work_sessions — add new columns if missing (existing installs)
@@ -349,4 +361,22 @@ export async function markWorkSessionsAsSynced(sessionIds: string[]) {
   const db = await getDb();
   const placeholders = sessionIds.map(() => '?').join(',');
   return db.runAsync(`UPDATE local_work_sessions SET synced = 1 WHERE id IN (${placeholders})`, ...sessionIds);
+}
+
+// ─── Automatic check-out mirror ──────────────────────────────────────────────
+
+export async function setAutoCheckOutMirror(id: string, endTime: string, status: number) {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO pending_auto_checkouts (id, end_time, status, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET status = excluded.status, end_time = excluded.end_time`,
+    id, endTime, status, new Date().toISOString()
+  );
+}
+
+export async function getAutoCheckOutMirrorStatus(id: string): Promise<number | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ status: number }>(`SELECT status FROM pending_auto_checkouts WHERE id = ?`, id);
+  return row ? row.status : null;
 }

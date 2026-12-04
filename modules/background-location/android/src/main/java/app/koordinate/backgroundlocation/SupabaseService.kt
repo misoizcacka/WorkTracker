@@ -215,6 +215,12 @@ class SupabaseService(
         } catch (e: Exception) {
             Log.w("SupabaseService", "flushPendingEvents: auto check-in upload failed: ${e.message}")
         }
+        // Then automatic check-outs (after the check-ins, so their sessions exist on the server).
+        try {
+            AutoCheckOutManager.flushPending(context, this@SupabaseService)
+        } catch (e: Exception) {
+            Log.w("SupabaseService", "flushPendingEvents: auto check-out upload failed: ${e.message}")
+        }
         var totalFlushed = 0
         var totalRejected = 0
         flush@ while (true) {

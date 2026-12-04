@@ -1,8 +1,8 @@
 import BackgroundLocationModule from './src/BackgroundLocationModule';
-import { AutoCheckInStatus } from './src/AutoCheckInStatus';
-import type { LocationDiagnostics, AutoCheckInEvent, NativeAutoCheckIn } from './src/BackgroundLocationModule';
-export type { LocationDiagnostics, AutoCheckInEvent, NativeAutoCheckIn };
-export { AutoCheckInStatus };
+import { AutoCheckInStatus, AutoCheckOutStatus } from './src/AutoCheckInStatus';
+import type { LocationDiagnostics, AutoCheckInEvent, NativeAutoCheckIn, NativeAutoCheckOut } from './src/BackgroundLocationModule';
+export type { LocationDiagnostics, AutoCheckInEvent, NativeAutoCheckIn, NativeAutoCheckOut };
+export { AutoCheckInStatus, AutoCheckOutStatus };
 
 export interface GeofenceAssignment {
   id: string;
@@ -213,6 +213,10 @@ export interface NativeStrings {
   autoCheckInOpenSessionBody: string;
   autoCheckInDisabledTitle: string;
   autoCheckInDisabledBody: string;
+  autoCheckedOutTitle: string;
+  autoCheckedOutBody: string;
+  autoCheckOutFailedTitle: string;
+  autoCheckOutFailedBody: string;
 }
 
 export function setLocalizedStrings(strings: NativeStrings): Promise<void> {
@@ -254,4 +258,49 @@ export function getAutoCheckInDisabledReason(): Promise<string | null> {
 /** Clears that reason; call only when the worker switches auto check-in on again. */
 export function clearAutoCheckInDisabledReason(): Promise<void> {
     return BackgroundLocationModule.clearAutoCheckInDisabledReason?.() ?? Promise.resolve();
+}
+
+// === Automatic check-out ===
+// Native session tracking checks the worker out after they left the last site of the day for
+// 5 minutes. See AUTO_CHECKIN.md, "Automatic check-out".
+
+/** The last site of one day's assignment list. */
+export interface AutoCheckOutSite {
+  assignedDate: string; // YYYY-MM-DD
+  assignmentId: string;
+  siteKey: string;
+  latitude: number;
+  longitude: number;
+  radius: number;
+  name: string | null;
+}
+
+export type AutoCheckOutConfig =
+  | {
+      enabled: true;
+      workerId: string;
+      supabaseUrl: string;
+      supabaseKey: string;
+      // Stored by native code in secure storage only (Keychain / encrypted prefs), never in settings.
+      deviceToken: string;
+      deviceSecret: string;
+      /** One entry per day: the last assignment of that day, if its site has a location. */
+      lastSites: AutoCheckOutSite[];
+    }
+  | { enabled: false };
+
+/** Turns automatic check-out on (or refreshes its sites) or off. Queued check-outs still upload. */
+export function setAutoCheckOutConfig(config: AutoCheckOutConfig): Promise<void> {
+    return BackgroundLocationModule.setAutoCheckOutConfig?.(JSON.stringify(config)) ?? Promise.resolve();
+}
+
+/** Automatic check-outs whose status the app hasn't acknowledged yet. */
+export function getAutoCheckOuts(): Promise<NativeAutoCheckOut[]> {
+    return BackgroundLocationModule.getAutoCheckOuts?.() ?? Promise.resolve([]);
+}
+
+/** Marks statuses as seen by the app, so getAutoCheckOuts() stops returning them. */
+export function ackAutoCheckOuts(items: { sessionId: string; status: number }[]): Promise<void> {
+    if (items.length === 0) return Promise.resolve();
+    return BackgroundLocationModule.ackAutoCheckOuts?.(JSON.stringify(items)) ?? Promise.resolve();
 }

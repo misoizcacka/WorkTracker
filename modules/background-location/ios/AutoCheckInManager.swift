@@ -405,6 +405,22 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     return sent
   }
 
+  /// Runs `body` while holding the upload lock (automatic check-out uploads share it).
+  func withUploadLock<T>(_ body: () async -> T) async -> T {
+    await uploadLock.lock()
+    let result = await body()
+    await uploadLock.unlock()
+    return result
+  }
+
+  /// Runs `body` one at a time with the auto check-in checks (automatic check-out confirmation).
+  func withCheckLock<T>(_ body: () async -> T) async -> T {
+    await checkLock.lock()
+    let result = await body()
+    await checkLock.unlock()
+    return result
+  }
+
   /// Caller holds uploadLock.
   private func uploadQueued(service: SupabaseService) async -> Int {
     var sent = 0
@@ -499,7 +515,8 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     LocationFileLogger.shared.info("AutoCheckIn", message)
   }
 
-  private func notify(id: String, title: String, body: String) {
+  /// Posts a local notification right away. Also used by AutoCheckOutManager.
+  func notify(id: String, title: String, body: String) {
     let content = UNMutableNotificationContent()
     content.title = title
     content.body = body

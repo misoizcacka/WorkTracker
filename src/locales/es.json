@@ -330,6 +330,15 @@
       "autoCheckinPermissionMessage": "El registro automático necesita acceso a la ubicación siempre y notificaciones. Permita ambos en los ajustes y luego vuelva a activarlo.",
       "autoCheckinOpenSettings": "Abrir ajustes",
       "autoCheckinPermissionCancel": "Ahora no",
+      "autoCheckinNoticeWithCheckout": "Su entrada se registra automáticamente poco después de llegar a un lugar de trabajo programado, incluso con la app cerrada. Recibirá una notificación.",
+      "autoCheckout": "Salida automática",
+      "autoCheckoutDescription": "Registrar la salida automáticamente al dejar su último lugar de trabajo del día",
+      "autoCheckoutNotice": "Su salida se registra automáticamente 5 minutos después de dejar el último lugar de trabajo de su lista del día, incluso con la app cerrada. Cuenta la hora en que se fue y no se registra pausa. Recibirá una notificación.",
+      "autoCheckoutEnabled": "La salida automática está habilitada",
+      "autoCheckoutDisabled": "La salida automática está deshabilitada",
+      "autoCheckoutConsentTitle": "¿Habilitar salida automática?",
+      "autoCheckoutConsentMessage": "Mientras tenga la entrada registrada, se usa su ubicación para detectar cuándo deja el último lugar de trabajo de su lista del día. 5 minutos después, su salida se registrará automáticamente con la hora en que se fue, incluso si la app está cerrada. No se registra pausa.\n\nRecibirá una notificación cuando ocurra y puede desactivarlo en cualquier momento.",
+      "autoCheckoutPermissionMessage": "La salida automática necesita acceso a la ubicación siempre y notificaciones. Permita ambos en los ajustes y luego vuelva a activarla.",
                                    "cannotSignOut":  "No se puede cerrar sesión",
                                    "checkOutFirst":  "Por favor, finalice su sesión de trabajo actual antes de cerrar sesión.",
                                    "dataRights":  "Derechos de datos (privacy@koordinate.app)",
@@ -954,6 +963,12 @@
     "autoCheckInOpenSessionTitle": "Sigue con la entrada registrada",
     "autoCheckInOpenSessionBody": "Su sesión de un día anterior sigue abierta. Registre primero la salida en la app.",
     "autoCheckInDisabledTitle": "Registro automático desactivado",
-    "autoCheckInDisabledBody": "Koordinate ya no tiene los permisos necesarios (ubicación siempre y notificaciones). Vuelva a activarlo en su cuenta."
+    "autoCheckInDisabledBody": "Koordinate ya no tiene los permisos necesarios (ubicación siempre y notificaciones). Vuelva a activarlo en su cuenta.",
+    "autoCheckedOutTitle": "Salida registrada automáticamente",
+    "autoCheckedOutBody": "{{name}} a las {{time}}",
+    "autoCheckOutFailedTitle": "Salida automática fallida",
+    "autoCheckOutFailedBody": "Su entrada sigue registrada. Registre la salida en la app.",
+    "autoCheckOutDisabledTitle": "Salida automática desactivada",
+    "autoCheckInOutDisabledTitle": "Registro automático de entrada y salida desactivado"
   }
 }

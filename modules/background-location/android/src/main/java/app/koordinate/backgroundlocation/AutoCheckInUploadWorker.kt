@@ -13,8 +13,9 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
 /**
- * Uploads queued auto check-ins when the app isn't running (no signal at check-in time, server
- * down). Enqueued after every insert and every retryable upload result.
+ * Uploads queued auto check-ins and auto check-outs when the app isn't running (no signal at the
+ * time, server down, session not on the server yet). Enqueued after every insert and every
+ * retryable upload result.
  */
 class AutoCheckInUploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -39,12 +40,19 @@ class AutoCheckInUploadWorker(context: Context, params: WorkerParameters) : Coro
     override suspend fun doWork(): Result {
         val context = applicationContext
         val db = AutoCheckInDb(context)
-        if (!db.hasQueued()) return Result.success()
+        val checkOuts = AutoCheckOutDb(context)
+        if (!db.hasQueued() && !checkOuts.hasQueued()) return Result.success()
 
         val config = AutoCheckInStore.config(context)
+        // Automatic check-out can be on without automatic check-in, so its config is a source too.
+        val checkOutConfig = AutoCheckOutStore.config(context)
         val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
-        val url = config?.supabaseUrl?.takeIf { it.isNotBlank() } ?: prefs.getString(Constants.KEY_SUPABASE_URL, null)
-        val key = config?.supabaseKey?.takeIf { it.isNotBlank() } ?: prefs.getString(Constants.KEY_SUPABASE_PUBLISHABLE_KEY, null)
+        val url = config?.supabaseUrl?.takeIf { it.isNotBlank() }
+            ?: checkOutConfig?.supabaseUrl?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(Constants.KEY_SUPABASE_URL, null)
+        val key = config?.supabaseKey?.takeIf { it.isNotBlank() }
+            ?: checkOutConfig?.supabaseKey?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(Constants.KEY_SUPABASE_PUBLISHABLE_KEY, null)
         if (url.isNullOrBlank() || key.isNullOrBlank()) {
             // Auto check-in was switched off and no session is tracked. The app uploads the rest.
             LocationFileLogger.w(context, "AutoCheckIn", "Upload worker: no Supabase config, giving up for now")
@@ -52,9 +60,9 @@ class AutoCheckInUploadWorker(context: Context, params: WorkerParameters) : Coro
         }
 
         return try {
-            // Uploads auto check-ins first, then the location event queue.
+            // Uploads auto check-ins first, then auto check-outs, then the location event queue.
             SupabaseService(context, url, key, DeviceAuthenticator(context)).flushPendingEvents()
-            if (db.hasQueued()) Result.retry() else Result.success()
+            if (db.hasQueued() || checkOuts.hasQueued()) Result.retry() else Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

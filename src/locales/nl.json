@@ -330,6 +330,15 @@
       "autoCheckinPermissionMessage": "Automatisch inchecken heeft altijd toegang tot uw locatie en meldingen nodig. Sta beide toe in de instellingen en zet het daarna weer aan.",
       "autoCheckinOpenSettings": "Instellingen openen",
       "autoCheckinPermissionCancel": "Niet nu",
+      "autoCheckinNoticeWithCheckout": "U wordt kort na aankomst op een geplande werklocatie automatisch ingecheckt, ook als de app gesloten is. U ontvangt een melding.",
+      "autoCheckout": "Automatisch uitchecken",
+      "autoCheckoutDescription": "Automatisch uitchecken wanneer u uw laatste werklocatie van de dag verlaat",
+      "autoCheckoutNotice": "U wordt 5 minuten nadat u de laatste werklocatie op uw dagplanning verlaat automatisch uitgecheckt, ook als de app gesloten is. De tijd waarop u vertrok telt, er wordt geen pauze geregistreerd. U ontvangt een melding.",
+      "autoCheckoutEnabled": "Auto-uitchecken is ingeschakeld",
+      "autoCheckoutDisabled": "Auto-uitchecken is uitgeschakeld",
+      "autoCheckoutConsentTitle": "Automatisch uitchecken inschakelen?",
+      "autoCheckoutConsentMessage": "Terwijl u ingecheckt bent, wordt uw locatie gebruikt om te zien wanneer u de laatste werklocatie op uw dagplanning verlaat. 5 minuten daarna wordt u automatisch uitgecheckt met de tijd waarop u vertrok, ook als de app gesloten is. Er wordt geen pauze geregistreerd.\n\nU krijgt dan een melding en u kunt dit altijd uitzetten.",
+      "autoCheckoutPermissionMessage": "Automatisch uitchecken heeft altijd toegang tot uw locatie en meldingen nodig. Sta beide toe in de instellingen en zet het daarna weer aan.",
                                    "cannotSignOut":  "Kan niet uitloggen",
                                    "checkOutFirst":  "Sluit eerst uw huidige werksessie af voordat u uitlogt.",
                                    "dataRights":  "Gegevensrechten (privacy@koordinate.app)",
@@ -954,6 +963,12 @@
     "autoCheckInOpenSessionTitle": "U bent nog ingecheckt",
     "autoCheckInOpenSessionBody": "Uw sessie van een eerdere dag staat nog open. Check eerst uit in de app.",
     "autoCheckInDisabledTitle": "Automatisch inchecken uitgeschakeld",
-    "autoCheckInDisabledBody": "Koordinate heeft niet meer de nodige machtigingen (locatie altijd en meldingen). Zet het weer aan in uw account."
+    "autoCheckInDisabledBody": "Koordinate heeft niet meer de nodige machtigingen (locatie altijd en meldingen). Zet het weer aan in uw account.",
+    "autoCheckedOutTitle": "Automatisch uitgecheckt",
+    "autoCheckedOutBody": "{{name}} om {{time}}",
+    "autoCheckOutFailedTitle": "Automatisch uitchecken mislukt",
+    "autoCheckOutFailedBody": "U bent nog ingecheckt. Check uit in de app.",
+    "autoCheckOutDisabledTitle": "Automatisch uitchecken uitgeschakeld",
+    "autoCheckInOutDisabledTitle": "Automatisch in- en uitchecken uitgeschakeld"
   }
 }

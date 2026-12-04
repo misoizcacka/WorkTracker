@@ -10,3 +10,11 @@ export const AutoCheckInStatus = {
   OPEN_SESSION_EARLIER: 4,
   CANCELLED: 5,
 } as const;
+
+/** Status of a native automatic check-out (see AUTO_CHECKIN.md, "Automatic check-out"). */
+export const AutoCheckOutStatus = {
+  QUEUED: 0,
+  ENDED: 1,
+  REFUSED: 2,
+  ALREADY_ENDED: 3,
+} as const;

@@ -36,6 +36,10 @@ interface BackgroundLocationModule {
   cancelAutoCheckIn?: (id: string) => Promise<boolean>;
   getAutoCheckInDisabledReason?: () => Promise<string | null>;
   clearAutoCheckInDisabledReason?: () => Promise<void>;
+  // Automatic check-out (see AUTO_CHECKIN.md, "Automatic check-out")
+  setAutoCheckOutConfig?: (configJson: string) => Promise<void>;
+  getAutoCheckOuts?: () => Promise<NativeAutoCheckOut[]>;
+  ackAutoCheckOuts?: (json: string) => Promise<void>;
   // Expo native modules are event emitters ("onAutoCheckIn")
   addListener?: (eventName: 'onAutoCheckIn', listener: (event: AutoCheckInEvent) => void) => { remove: () => void };
 }
@@ -43,11 +47,22 @@ interface BackgroundLocationModule {
 export interface AutoCheckInEvent {
   sessionId: string;
   status: 'checked_in' | 'synced' | 'already_checked_in' | 'open_session_earlier' | 'rejected'
-    | 'disabled_permissions' | 'session_ended';
+    | 'disabled_permissions' | 'session_ended'
+    // Automatic check-out
+    | 'checked_out' | 'checkout_synced' | 'checkout_already_ended' | 'checkout_rejected';
+}
+
+/** One automatic check-out as kept by the native code (returned by getAutoCheckOuts). */
+export interface NativeAutoCheckOut {
+  sessionId: string;
+  status: number; // AutoCheckOutStatus
+  workerId: string;
+  assignmentId: string;
+  endTime: string; // ISO-8601 UTC
 }
 
 /** Native auto check-in status. See AUTO_CHECKIN.md. */
-export { AutoCheckInStatus } from './AutoCheckInStatus';
+export { AutoCheckInStatus, AutoCheckOutStatus } from './AutoCheckInStatus';
 
 /** One auto check-in as kept by the native code (returned by getAutoCheckIns). */
 export interface NativeAutoCheckIn {
@@ -84,6 +99,7 @@ export interface LocationDiagnostics {
   authorizationStatus?: string;       // CLAuthorizationStatus as string
   trackingGapSeconds?: number;        // Seconds since last live location tick; > 600 = gap detected
   autoCheckInInProgress?: boolean;    // Native code is confirming an arrival (automatic check-in)
+  autoCheckOutPending?: boolean;      // The worker left the day's last site; waiting out the 5 minutes
 }
 
 let BackgroundLocationModule: BackgroundLocationModule;

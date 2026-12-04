@@ -50,7 +50,8 @@ class BackgroundLocationModule : Module() {
 
         // Fired when native code checks in automatically and when the server answers the upload.
         // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "open_session_earlier" | "rejected"
-        //   | "disabled_permissions" (sessionId "") | "session_ended" }.
+        //   | "disabled_permissions" (sessionId "") | "session_ended"
+        //   | "checked_out" | "checkout_synced" | "checkout_already_ended" | "checkout_rejected" }.
         Events("onAutoCheckIn")
 
         OnCreate {
@@ -165,6 +166,8 @@ class BackgroundLocationModule : Module() {
                         "unsyncedNativeEventCount" to unsyncedCount,
                         // An arrival is being checked right now (the service runs without a session).
                         "autoCheckInInProgress" to AutoCheckInManager.inProgress.get(),
+                        // The worker left the day's last site; waiting out the 5 minutes.
+                        "autoCheckOutPending" to AutoCheckOutManager.isPending(context),
                     )
                     promise.resolve(result)
                 } catch (e: Exception) {
@@ -457,6 +460,71 @@ class BackgroundLocationModule : Module() {
                     promise.resolve(AutoCheckInManager.cancel(context, id))
                 } catch (e: Exception) {
                     promise.reject("AUTO_CHECKIN_CANCEL_ERROR", "Failed to cancel auto check-in: ${e.message}", e)
+                }
+            }
+        }
+
+        // ─── Automatic check-out ────────────────────────────────────────────────
+        // Native session tracking checks the worker out after they left the day's last site for
+        // 5 minutes. See AutoCheckOutManager and AUTO_CHECKIN.md, "Automatic check-out".
+
+        // { enabled: true, workerId, supabaseUrl, supabaseKey, deviceToken, deviceSecret, lastSites } or { enabled: false }.
+        AsyncFunction("setAutoCheckOutConfig") { configJson: String, promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            try {
+                val config = Gson().fromJson(configJson, AutoCheckOutConfig::class.java)
+                    ?: throw IllegalArgumentException("empty config")
+                AutoCheckOutManager.configure(context, config)
+                promise.resolve(Unit)
+            } catch (e: Exception) {
+                promise.reject("AUTO_CHECKOUT_CONFIG_ERROR", "Invalid auto check-out config: ${e.message}", e)
+            }
+        }
+
+        // Automatic check-outs whose current status the app hasn't acknowledged yet.
+        AsyncFunction("getAutoCheckOuts") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            moduleScope.launch {
+                try {
+                    val rows = AutoCheckOutDb(context).unseen().map { r ->
+                        mapOf(
+                            "sessionId" to r.sessionId,
+                            "status" to r.status,
+                            "workerId" to r.workerId,
+                            "assignmentId" to r.assignmentId,
+                            "endTime" to r.endTime
+                        )
+                    }
+                    promise.resolve(rows)
+                } catch (e: Exception) {
+                    promise.reject("AUTO_CHECKOUT_READ_ERROR", "Failed to read auto check-outs: ${e.message}", e)
+                }
+            }
+        }
+
+        // JSON array [{ sessionId, status }]: the app has imported these rows with these statuses.
+        AsyncFunction("ackAutoCheckOuts") { json: String, promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            moduleScope.launch {
+                try {
+                    val array = org.json.JSONArray(json)
+                    val items = (0 until array.length()).map { i ->
+                        val item = array.getJSONObject(i)
+                        item.getString("sessionId") to item.getInt("status")
+                    }
+                    AutoCheckOutDb(context).ack(items)
+                    promise.resolve(Unit)
+                } catch (e: Exception) {
+                    promise.reject("AUTO_CHECKOUT_ACK_ERROR", "Failed to acknowledge auto check-outs: ${e.message}", e)
                 }
             }
         }

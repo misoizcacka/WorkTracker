@@ -154,7 +154,11 @@ object LocalizedStrings {
         "autoCheckInOpenSessionTitle" to "You're still checked in",
         "autoCheckInOpenSessionBody" to "Your session from an earlier day is still open. Check out in the app first.",
         "autoCheckInDisabledTitle" to "Automatic check-in turned off",
-        "autoCheckInDisabledBody" to "Koordinate no longer has the permissions it needs (location all the time and notifications). Turn it back on in your account."
+        "autoCheckInDisabledBody" to "Koordinate no longer has the permissions it needs (location all the time and notifications). Turn it back on in your account.",
+        "autoCheckedOutTitle" to "Checked out automatically",
+        "autoCheckedOutBody" to "{{name}} at {{time}}",
+        "autoCheckOutFailedTitle" to "Automatic check-out failed",
+        "autoCheckOutFailedBody" to "Please check out in the app at {{name}}."
     )
 
     fun save(context: Context, json: String) {
