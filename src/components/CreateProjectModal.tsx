@@ -294,7 +294,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
             contentContainerStyle={styles.scrollContentContainer}
             keyboardShouldPersistTaps="handled"
           >
-            {displayError && <Text style={styles.errorText}>{displayError}</Text>}
+            {!!displayError && <Text style={styles.errorText}>{displayError}</Text>}
 
             <ThemedInput
               style={styles.inputField}
