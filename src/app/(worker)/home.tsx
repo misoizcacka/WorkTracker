@@ -167,20 +167,44 @@ export default function Home() {
 
   const assignmentAtCurrentLocation = useMemo(() => {
     if (!workerMapLocation || currentWorkersAssignments.length === 0) return null;
-    return currentWorkersAssignments.find(assign => {
+    const inside = currentWorkersAssignments.flatMap(assign => {
       const ass = assign as any;
       const loc = ass.project?.location || ass.location;
-      if (!loc) return false;
-      const d = getDistance(
+      if (!loc) return [];
+      const distance = getDistance(
         { latitude: workerMapLocation.latitude, longitude: workerMapLocation.longitude },
         { latitude: loc.latitude, longitude: loc.longitude }
       );
       const radius = ass.type === 'project'
         ? (ass.project?.check_in_radius ?? DEFAULT_RADIUS)
         : DEFAULT_RADIUS;
-      return d < radius;
-    }) || null;
+      return distance < radius ? [{ assignment: assign, distance }] : [];
+    });
+    if (inside.length === 0) return null;
+    // Several match (overlapping sites, or two assignments at one site): skip finished ones, prefer
+    // the next one in the day's order, then the closest site. The list is in day order, so equal
+    // distances (same site) keep the earlier assignment.
+    const open = inside.filter(c => c.assignment.status !== 'completed');
+    const pool = open.length > 0 ? open : inside;
+    const next = pool.find(c => c.assignment.status === 'next');
+    if (next) return next.assignment;
+    return pool.reduce((best, c) => (c.distance < best.distance ? c : best)).assignment;
   }, [workerMapLocation, currentWorkersAssignments, DEFAULT_RADIUS]);
+
+  // Arriving at a site replaces a manual pick for a different site, so the screen shows where the
+  // worker actually is. Only on arrival: a pick made while standing at a site stays.
+  const lastSiteAtLocationRef = useRef<string | null>(null);
+  useEffect(() => {
+    const siteKeyOf = (a: any) => (a ? `${a.type}:${a.ref_id}` : null);
+    const siteKey = siteKeyOf(assignmentAtCurrentLocation);
+    const previous = lastSiteAtLocationRef.current;
+    lastSiteAtLocationRef.current = siteKey;
+    if (!siteKey || siteKey === previous || checkedIn || !selectedNextAssignmentId) return;
+    const picked = currentWorkersAssignments.find(a => a.id === selectedNextAssignmentId);
+    if (siteKeyOf(picked) !== siteKey) {
+      setSelectedNextAssignmentId(null);
+    }
+  }, [assignmentAtCurrentLocation, checkedIn, selectedNextAssignmentId, currentWorkersAssignments]);
 
   const { currentActiveAssignment, nextAssignableAssignment } = useMemo(() => {
     if (!user?.id || currentWorkersAssignments.length === 0) {
