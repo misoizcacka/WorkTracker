@@ -234,6 +234,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       for region in self.locationManager.monitoredRegions {
         self.locationManager.stopMonitoring(for: region)
       }
+      // Session over: watch for the next arrival at a site again (if auto check-in is on).
+      AutoCheckInManager.shared.arm()
     }
   }
 
@@ -246,8 +248,10 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   /// Clears the device credentials only when tracking is stopped and nothing is left to upload.
+  /// Auto check-in needs them to sign check-ins later, so they stay while it is on.
   private func clearCredentialsIfQueueEmpty() {
     guard !IOSBackgroundLocationManager.isRunning else { return }
+    guard !AutoCheckInStore.shared.isEnabled, !AutoCheckInDb.shared.hasPending() else { return }
     if LocationDbHelper.shared.unsyncedEventCount() == 0 {
       authenticator.clearCredentials()
     } else {
@@ -255,138 +259,25 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     }
   }
 
-  // ─── Passive Geofence Monitoring (Auto Check-In) ─────────────────────────
+  // ─── Automatic check-in support ─────────────────────────────────
+  // Auto check-in regions are monitored by this location manager, so a process relaunched by a
+  // region event delivers them here. AutoCheckInManager decides what to do with them.
 
-  /**
-   * Start passive geofence monitoring for auto check-in feature.
-   * This registers OS-level geofence monitoring WITHOUT starting GPS tracking.
-   * When the worker enters a geofence, the OS will trigger didEnterRegion delegate
-   * which inserts an enter_geofence event into location_events table.
-   * 
-   * Battery efficient: ~0.5%/hour (uses cell tower + WiFi positioning)
-   */
-  func startGeofenceMonitoring(workerId: String, geofencesJson: String) throws {
-    let authStatus = locationManager.authorizationStatus
-    guard authStatus == .authorizedAlways else {
-      throw NSError(
-        domain: "BackgroundLocation",
-        code: 1,
-        userInfo: [NSLocalizedDescriptionKey: "Background location permission must be set to 'Always Allow' for geofence monitoring."]
-      )
-    }
+  var isTrackingSession: Bool { stateStore.isSessionActive }
+  var currentSessionId: String? { stateStore.sessionId }
+  var lastLocationFix: CLLocation? { locationManager.location }
 
-    // Parse geofences JSON
-    guard let jsonData = geofencesJson.data(using: .utf8),
-          let geofences = try? JSONDecoder().decode([GeofenceAssignment].self, from: jsonData) else {
-      throw NSError(
-        domain: "BackgroundLocation",
-        code: 2,
-        userInfo: [NSLocalizedDescriptionKey: "Failed to parse geofences JSON"]
-      )
-    }
-
-    // Store minimal state for passive monitoring (no active session)
-    stateStore.workerId = workerId
-    stateStore.geofenceAssignments = geofences
-    stateStore.isPassiveMonitoring = true
-
-    // Register geofences with OS (no GPS tracking started)
-    for region in locationManager.monitoredRegions {
-      locationManager.stopMonitoring(for: region)
-    }
-    
-    for geofence in geofences.prefix(20) where geofence.status != "completed" {
-      let region = CLCircularRegion(
-        center: CLLocationCoordinate2D(latitude: geofence.latitude, longitude: geofence.longitude),
-        radius: geofence.radius,
-        identifier: geofence.id
-      )
-      region.notifyOnEntry = true
-      region.notifyOnExit = true
-      locationManager.startMonitoring(for: region)
-    }
-
-    LocationFileLogger.shared.info("Service", "✅ Passive geofence monitoring started: \(geofences.count) geofences registered for auto check-in")
-    NSLog("IOSBackgroundLocationManager: Passive monitoring started (\(geofences.count) geofences)")
-  }
-
-  /**
-   * Stop passive geofence monitoring.
-   * Called when auto check-in is disabled or when worker checks in (active tracking takes over).
-   */
-  func stopGeofenceMonitoring() {
-    guard stateStore.isPassiveMonitoring else { return }
-
-    stateStore.isPassiveMonitoring = false
-    stateStore.workerId = nil
-    stateStore.geofenceAssignments = []
-
+  /// Replaces the auto check-in regions; session regions are left alone.
+  func replaceAutoCheckInRegions(_ regions: [CLCircularRegion]) {
     runOnMain { [weak self] in
       guard let self = self else { return }
-      for region in self.locationManager.monitoredRegions {
+      for region in self.locationManager.monitoredRegions where region.identifier.hasPrefix(AutoCheckInStore.regionIdPrefix) {
         self.locationManager.stopMonitoring(for: region)
       }
-    }
-
-    LocationFileLogger.shared.info("Service", "🛑 Passive geofence monitoring stopped")
-    NSLog("IOSBackgroundLocationManager: Passive monitoring stopped")
-  }
-
-  /**
-   * Check if passive geofence monitoring is currently active.
-   * Returns true if geofences are being monitored for auto check-in.
-   */
-  func isGeofenceMonitoringActive() -> Bool {
-    return stateStore.isPassiveMonitoring
-  }
-
-  /**
-   * Update the list of geofences being monitored (called when assignments change).
-   * Only updates if passive monitoring is active.
-   */
-  func updateGeofences(geofencesJson: String) throws {
-    guard stateStore.isPassiveMonitoring else {
-      throw NSError(
-        domain: "BackgroundLocation",
-        code: 3,
-        userInfo: [NSLocalizedDescriptionKey: "Passive monitoring is not active. Call startGeofenceMonitoring first."]
-      )
-    }
-
-    // Parse new geofences JSON
-    guard let jsonData = geofencesJson.data(using: .utf8),
-          let geofences = try? JSONDecoder().decode([GeofenceAssignment].self, from: jsonData) else {
-      throw NSError(
-        domain: "BackgroundLocation",
-        code: 2,
-        userInfo: [NSLocalizedDescriptionKey: "Failed to parse geofences JSON"]
-      )
-    }
-
-    stateStore.geofenceAssignments = geofences
-
-    // Re-register geofences with OS
-    runOnMain { [weak self] in
-      guard let self = self else { return }
-      
-      for region in self.locationManager.monitoredRegions {
-        self.locationManager.stopMonitoring(for: region)
-      }
-      
-      for geofence in geofences.prefix(20) where geofence.status != "completed" {
-        let region = CLCircularRegion(
-          center: CLLocationCoordinate2D(latitude: geofence.latitude, longitude: geofence.longitude),
-          radius: geofence.radius,
-          identifier: geofence.id
-        )
-        region.notifyOnEntry = true
-        region.notifyOnExit = true
+      for region in regions {
         self.locationManager.startMonitoring(for: region)
       }
     }
-
-    LocationFileLogger.shared.info("Service", "🔄 Passive monitoring geofences updated: \(geofences.count) geofences")
-    NSLog("IOSBackgroundLocationManager: Geofences updated (\(geofences.count) total)")
   }
 
   // ─── Diagnostics ──────────────────────────────────────────────────────────
@@ -971,79 +862,6 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
 
   // ─── Passive Monitoring Transition Handler (Auto Check-In) ───────────────
 
-  /**
-   * Handle geofence transitions during passive monitoring (auto check-in mode).
-   * This inserts enter_geofence/exit_geofence events into location_events table
-   * WITHOUT starting active GPS tracking. The React Native layer polls this table
-   * and triggers auto check-in after 60s verification delay.
-   */
-  private func handlePassiveMonitoringTransition(region: CLRegion, isInside: Bool) {
-    guard let assignment = stateStore.geofenceAssignments
-            .first(where: { $0.id == region.identifier && $0.status != "completed" }),
-          let workerId = stateStore.workerId else {
-      NSLog("IOSBackgroundLocationManager: Passive monitoring event ignored - assignment not found")
-      return
-    }
-
-    // Get current location for event coordinates (use geofence center if no recent location)
-    let location: CLLocation
-    if let recentLocation = locationManager.location,
-       -recentLocation.timestamp.timeIntervalSinceNow <= 30 {
-      location = recentLocation
-    } else {
-      // No recent location - use geofence center coordinates
-      location = CLLocation(
-        latitude: assignment.latitude,
-        longitude: assignment.longitude
-      )
-    }
-
-    let type = isInside ? "enter_geofence" : "exit_geofence"
-    let icon = isInside ? "🟢" : "🔴"
-    
-    LocationFileLogger.shared.info("Geofence", "\(icon) PASSIVE \(type) for \(assignment.id.prefix(8)) - will trigger auto check-in after 60s verification")
-    NSLog("IOSBackgroundLocationManager: Passive monitoring \(type) detected for \(assignment.id.prefix(8))")
-
-    // Insert event into location_events table (React Native will poll and handle auto check-in)
-    performBackgroundWork {
-      // For passive monitoring, we need minimal Supabase config to insert events
-      // The config will be provided by React Native when it starts monitoring
-      guard let config = self.stateStore.supabaseConfig else {
-        // Store event locally if no config available yet
-        let event = LocationEventRecord(
-          id: UUID().uuidString.lowercased(),
-          createdAt: Date(),
-          companyId: "", // Will be filled when synced
-          workerId: workerId,
-          assignmentId: assignment.id,
-          type: type,
-          latitude: location.coordinate.latitude,
-          longitude: location.coordinate.longitude,
-          notes: "Passive monitoring \(type) - awaiting auto check-in"
-        )
-        LocationDbHelper.shared.insertLocationEvent(event)
-        LocationFileLogger.shared.info("Service", "Event queued locally (no Supabase config yet)")
-        return
-      }
-
-      await self.emitEvent(
-        type: type,
-        assignmentId: assignment.id,
-        workerId: workerId,
-        companyId: "", // Company ID will be set by React Native during auto check-in
-        latitude: location.coordinate.latitude,
-        longitude: location.coordinate.longitude,
-        notes: "Passive monitoring \(type) - awaiting auto check-in",
-        config: config,
-        timestamp: location.timestamp,
-        mock: IOSBackgroundLocationManager.isMock(location)
-      )
-      
-      let service = SupabaseService(config: config, authenticator: self.authenticator)
-      await service.flushPendingEvents()
-    }
-  }
-
   // ─── Event emission ───────────────────────────────────────────────────────
 
   /// True if iOS says this reading came from a software simulator (a fake GPS app or Xcode simulation).
@@ -1234,21 +1052,27 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
-    // Check if this is passive monitoring (auto check-in) or active tracking
-    if stateStore.isPassiveMonitoring {
-      handlePassiveMonitoringTransition(region: region, isInside: true)
-    } else {
-      handleRegionTransition(region: region, isInside: true, source: "os_geofence_enter")
-    }
+    // Auto check-in regions are handled in didDetermineState.
+    guard !region.identifier.hasPrefix(AutoCheckInStore.regionIdPrefix) else { return }
+    handleRegionTransition(region: region, isInside: true, source: "os_geofence_enter")
   }
 
   func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
-    // Check if this is passive monitoring (auto check-in) or active tracking
-    if stateStore.isPassiveMonitoring {
-      handlePassiveMonitoringTransition(region: region, isInside: false)
-    } else {
-      handleRegionTransition(region: region, isInside: false, source: "os_geofence_exit")
+    guard !region.identifier.hasPrefix(AutoCheckInStore.regionIdPrefix) else { return }
+    handleRegionTransition(region: region, isInside: false, source: "os_geofence_exit")
+  }
+
+  func locationManager(_ manager: CLLocationManager, didStartMonitoringFor region: CLRegion) {
+    // Ask right away whether the worker is already inside (auto check-in switched on while on site).
+    if region.identifier.hasPrefix(AutoCheckInStore.regionIdPrefix) {
+      manager.requestState(for: region)
     }
+  }
+
+  func locationManager(_ manager: CLLocationManager, didDetermineState state: CLRegionState, for region: CLRegion) {
+    // Delivered on entering the region and as the answer to requestState().
+    guard region.identifier.hasPrefix(AutoCheckInStore.regionIdPrefix), state == .inside else { return }
+    AutoCheckInManager.shared.handleRegionInside(region)
   }
 
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

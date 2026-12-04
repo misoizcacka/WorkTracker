@@ -1,4 +1,4 @@
-﻿{
+{
   "common": {
     "ok": "U redu",
     "pricing": "Cenovnik",
@@ -340,12 +340,12 @@
       "locationDiagnostics": "Dijagnostika lokacije",
       "support": "Pomoć i podrška",
       "autoCheckin": "Automatska prijava",
-      "autoCheckinDescription": "Automatski se prijavite kada uđete na lokaciju rada",
-      "autoCheckinNotice": "Kada je omogućeno, bićete automatski prijavljeni čim uđete u geofence. I dalje možete ručno da se odjavite.",
+      "autoCheckinDescription": "Automatska prijava kada stignete na zakazanu lokaciju rada",
+      "autoCheckinNotice": "Bićete automatski prijavljeni ubrzo nakon dolaska na zakazanu lokaciju rada, čak i kada je aplikacija zatvorena. Dobićete obaveštenje. Odjava je i dalje na vama.",
       "autoCheckinEnabled": "Automatska prijava je omogućena",
       "autoCheckinDisabled": "Automatska prijava je onemogućena",
       "autoCheckinConsentTitle": "Omogućiti automatsku prijavu?",
-      "autoCheckinConsentMessage": "Kada uđete na lokaciju rada, biće te automatski prijavljeni.\n\nDobićete obaveštenje sa 30 sekundi da poništite. Možete onemogućiti ovo u bilo kom trenutku.",
+      "autoCheckinConsentMessage": "Kada stignete na lokaciju rada iz rasporeda, bićete automatski prijavljeni, čak i ako je aplikacija zatvorena.\n\nDobićete obaveštenje kada se to desi. I dalje se sami odjavljujete, a ovo možete isključiti u bilo kom trenutku.",
       "autoCheckinConsentAgree": "Omogući",
       "autoCheckinConsentCancel": "Ne sada"
     },
@@ -569,6 +569,7 @@
       "failedToUpdateTimeMessage": "Došlo je do neočekivane greške."
     },
     "corrections": {
+      "autoCheckInBadge": "AUTO",
       "title": "Korekcije",
       "subtitle": "Prilagodite zabeležene radne sesije za vaš tim.",
       "workers": "Radnici",
@@ -1099,5 +1100,15 @@
     "dataMore": "Više detalja je u Politici privatnosti.",
     "legalTitle": "Pravno",
     "back": "Nazad na početnu"
+  },
+  "nativeNotifications": {
+    "workingAt": "Radite na lokaciji {{name}}",
+    "sessionActive": "Radna sesija je aktivna",
+    "trackingActive": "Praćenje lokacije je aktivno.",
+    "autoCheckedInTitle": "Automatski ste prijavljeni",
+    "autoCheckedInBody": "{{name}} u {{time}}",
+    "autoCheckInFailedTitle": "Automatska prijava nije potvrđena",
+    "autoCheckInFailedBody": "Prijavite se ručno na lokaciji {{name}}.",
+    "autoCheckInChannel": "Automatska prijava"
   }
 }

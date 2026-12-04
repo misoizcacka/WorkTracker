@@ -180,7 +180,8 @@ final class LocationDbHelper {
 
   // ─── Private helpers ───────────────────────────────────────────────────────
 
-  private func openDatabase() -> OpaquePointer? {
+  /// Opens the app's shared SQLite file. Also used by AutoCheckInDb for its tables.
+  func openDatabase() -> OpaquePointer? {
     let dbURL = databaseURL()
     var db: OpaquePointer?
     guard sqlite3_open(dbURL.path, &db) == SQLITE_OK else {

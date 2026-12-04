@@ -46,7 +46,7 @@ class SupabaseService(
      * Outcome of a single upload attempt. Only SUCCESS and REJECTED change the row's status.
      * RETRYABLE leaves the row queued (synced = 0) so a later flush tries again.
      */
-    private enum class PushResult { SUCCESS, RETRYABLE, REJECTED }
+    enum class PushResult { SUCCESS, RETRYABLE, REJECTED }
 
     companion object {
         /** Row is stored on the server. */
@@ -100,14 +100,38 @@ class SupabaseService(
             if (notes != null) put("notes", notes)
         }.toString()
 
-        val hmac = deviceAuthenticator.computeHmac(payloadJson)
-        if (hmac.isBlank()) {
-            // Secret unavailable (e.g. keystore not ready). Keep the event for a later retry.
-            Log.e("SupabaseService", "HMAC computation failed for event $id. Event stays queued for retry.")
+        val result = postSigned("insert_location_event", payloadJson, deviceToken, "Event $id ($type)")
+        when (result) {
+            PushResult.SUCCESS -> locationDbHelper.updateLocationEventSyncedStatus(id, SYNC_STATUS_SYNCED)
+            PushResult.REJECTED -> locationDbHelper.updateLocationEventSyncedStatus(id, SYNC_STATUS_REJECTED)
+            PushResult.RETRYABLE -> Unit
+        }
+        return@withContext result
+    }
+
+    /**
+     * Calls a device-signed RPC (insert_location_event, start_work_session_from_device).
+     * No user token is needed: the payload is signed with the device secret and the server checks it.
+     */
+    suspend fun callSignedRpc(function: String, payloadJson: String): PushResult = withContext(Dispatchers.IO) {
+        val deviceToken = deviceAuthenticator.deviceToken
+        if (deviceToken == null) {
+            Log.e("SupabaseService", "$function: no device token. Stays queued for retry.")
             return@withContext PushResult.RETRYABLE
         }
+        if (!isOnline()) return@withContext PushResult.RETRYABLE
+        postSigned(function, payloadJson, deviceToken, function)
+    }
 
-        // Call insert_location_event RPC — no JWT needed, authenticated by device HMAC
+    /** Signs [payloadJson] with the device secret and posts it to /rpc/[function]. */
+    private fun postSigned(function: String, payloadJson: String, deviceToken: String, label: String): PushResult {
+        val hmac = deviceAuthenticator.computeHmac(payloadJson)
+        if (hmac.isBlank()) {
+            // Secret unavailable (e.g. keystore not ready). Keep it for a later retry.
+            Log.e("SupabaseService", "HMAC computation failed for $label. Stays queued for retry.")
+            return PushResult.RETRYABLE
+        }
+
         val body = JSONObject().apply {
             put("p_payload", payloadJson)
             put("p_device_token", deviceToken)
@@ -115,36 +139,35 @@ class SupabaseService(
         }.toString().toRequestBody(JSON_MEDIA)
 
         val request = Request.Builder()
-            .url("$supabaseUrl/rest/v1/rpc/insert_location_event")
+            .url("$supabaseUrl/rest/v1/rpc/$function")
             .header("apikey", supabasePublishableKey)
             .header("Content-Type", "application/json")
             .post(body)
             .build()
 
-        return@withContext try {
+        val result = try {
             client.newCall(request).execute().use { response ->
                 when {
                     response.isSuccessful -> {
-                        locationDbHelper.updateLocationEventSyncedStatus(id, SYNC_STATUS_SYNCED)
-                        Log.d("SupabaseService", "Event $id ($type) pushed. Code: ${response.code}")
+                        Log.d("SupabaseService", "$label sent. Code: ${response.code}")
                         PushResult.SUCCESS
                     }
                     response.code in PERMANENT_HTTP_CODES -> {
-                        locationDbHelper.updateLocationEventSyncedStatus(id, SYNC_STATUS_REJECTED)
-                        Log.e("SupabaseService", "Event $id rejected permanently. Code: ${response.code}, Body: ${response.body?.string()}")
+                        Log.e("SupabaseService", "$label rejected permanently. Code: ${response.code}, Body: ${response.body?.string()}")
                         PushResult.REJECTED
                     }
                     else -> {
-                        Log.w("SupabaseService", "Event $id failed temporarily. Code: ${response.code}. Stays queued for retry.")
+                        Log.w("SupabaseService", "$label failed temporarily. Code: ${response.code}. Stays queued for retry.")
                         PushResult.RETRYABLE
                     }
                 }
             }
         } catch (e: Exception) {
-            // Network-level failure (no connectivity, timeout, DNS). Keep the event queued.
-            Log.e("SupabaseService", "Network error pushing event $id: ${e.message}. Stays queued for retry.")
+            // Network-level failure (no connectivity, timeout, DNS). Keep it queued.
+            Log.e("SupabaseService", "Network error sending $label: ${e.message}. Stays queued for retry.")
             PushResult.RETRYABLE
         }
+        return result
     }
 
     suspend fun sendLocationEvent(
@@ -181,6 +204,13 @@ class SupabaseService(
      */
     suspend fun flushPendingEvents(): Int = withContext(Dispatchers.IO) {
         if (!isOnline()) return@withContext 0
+        // Auto check-ins first: the session has to exist on the server before the app syncs its
+        // end time, and it is the most important row in the queue.
+        try {
+            AutoCheckInManager.flushPending(context, this@SupabaseService)
+        } catch (e: Exception) {
+            Log.w("SupabaseService", "flushPendingEvents: auto check-in upload failed: ${e.message}")
+        }
         var totalFlushed = 0
         var totalRejected = 0
         flush@ while (true) {

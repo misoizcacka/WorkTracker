@@ -25,6 +25,7 @@ if (Platform.OS !== 'web') {
 
 import { I18nextProvider } from 'react-i18next';
 import i18n, { loadPersistedLanguage } from '../i18n';
+import { syncNativeStrings } from '../utils/autoCheckIn';
 import { theme } from '../theme';
 
 import Toast, { ToastConfig } from 'react-native-toast-message';
@@ -195,6 +196,12 @@ export default function RootLayout() {
     i18n.on('languageChanged', handler);
     return () => { i18n.off('languageChanged', handler); };
   }, []);
+
+  // Native notifications (tracking, automatic check-in) can't use i18next. Send them the texts
+  // in the current language, at start and after every language change.
+  useEffect(() => {
+    syncNativeStrings(i18n.t.bind(i18n));
+  }, [langKey]);
 
   // Preload images and icon fonts before showing the app
   useEffect(() => {

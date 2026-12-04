@@ -274,6 +274,11 @@ const CorrectionsPage = () => {
                                                         <Text style={styles.tableCellText} fontType="regular">
                                                             {moment(session.start_time).format('HH:mm')}
                                                         </Text>
+                                                        {session.check_in_method === 'auto' && (
+                                                            <View style={styles.autoBadge}>
+                                                                <Text style={styles.autoBadgeText} fontType="bold">{t('manager.corrections.autoCheckInBadge')}</Text>
+                                                            </View>
+                                                        )}
                                                     </View>
                                                     <View style={styles.tableCell}>
                                                         <Text style={styles.tableCellText} fontType="regular">
@@ -675,6 +680,14 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     activeBadgeText: { color: theme.colors.success, fontSize: 10, letterSpacing: 0.5 },
+    autoBadge: {
+        backgroundColor: theme.colors.primary + '20',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 4,
+        marginTop: 4,
+    },
+    autoBadgeText: { color: theme.colors.primary, fontSize: 10, letterSpacing: 0.5 },
     checkOutButton: {
         backgroundColor: theme.colors.danger,
         flexDirection: 'row',

@@ -1,4 +1,4 @@
-﻿{
+{
     "common":  {
                    "ok":  "OK",
                    "pricing":  "Precios",
@@ -318,12 +318,12 @@
                                    "company":  "Empresa",
                                    "logOut":  "Cerrar sesión",
       "autoCheckin": "Registro automático",
-      "autoCheckinDescription": "Registrarse automáticamente al entrar en un sitio de trabajo",
-      "autoCheckinNotice": "Cuando esté habilitado, se registrará automáticamente tan pronto como ingrese a una geocerca. Aún puede cerrar sesión manualmente.",
+      "autoCheckinDescription": "Registrar la entrada automáticamente al llegar a un lugar de trabajo programado",
+      "autoCheckinNotice": "Su entrada se registra automáticamente poco después de llegar a un lugar de trabajo programado, incluso con la app cerrada. Recibirá una notificación. La salida la sigue registrando usted.",
       "autoCheckinEnabled": "El registro automático está habilitado",
       "autoCheckinDisabled": "El registro automático está deshabilitado",
       "autoCheckinConsentTitle": "¿Habilitar registro automático?",
-      "autoCheckinConsentMessage": "Cuando ingrese a un sitio de trabajo, se registrará automáticamente.\n\nRecibirá una notificación con 30 segundos para deshacerlo. Puede deshabilitarlo en cualquier momento.",
+      "autoCheckinConsentMessage": "Cuando llegue a un lugar de trabajo de su planificación, su entrada se registrará automáticamente, incluso si la app está cerrada.\n\nRecibirá una notificación cuando ocurra. La salida la sigue registrando usted, y puede desactivar esta función en cualquier momento.",
       "autoCheckinConsentAgree": "Habilitar",
       "autoCheckinConsentCancel": "Ahora no",
                                    "cannotSignOut":  "No se puede cerrar sesión",
@@ -570,6 +570,7 @@
                                         "failedToUpdateTimeMessage":  "Ocurrió un error inesperado."
                                     },
                     "corrections":  {
+                                        "autoCheckInBadge": "AUTO",
                                         "title":  "Correcciones",
                                         "subtitle":  "Ajuste las sesiones de trabajo registradas.",
                                         "workers":  "Trabajadores",
@@ -922,6 +923,15 @@
                     "dataMore":  "Encontrará más detalles en la Política de privacidad.",
                     "legalTitle":  "Información legal",
                     "back":  "Volver al inicio"
-                }
+                },
+  "nativeNotifications": {
+    "workingAt": "Trabajando en {{name}}",
+    "sessionActive": "Sesión de trabajo activa",
+    "trackingActive": "El seguimiento de ubicación está activo.",
+    "autoCheckedInTitle": "Entrada registrada automáticamente",
+    "autoCheckedInBody": "{{name}} a las {{time}}",
+    "autoCheckInFailedTitle": "Registro automático no confirmado",
+    "autoCheckInFailedBody": "Registre su entrada manualmente en {{name}}.",
+    "autoCheckInChannel": "Registro automático"
+  }
 }
-

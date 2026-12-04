@@ -1,4 +1,4 @@
-﻿{
+{
     "common":  {
                    "ok":  "OK",
                    "pricing":  "Tarifs",
@@ -318,12 +318,12 @@
                                    "company":  "Entreprise",
                                    "logOut":  "Se dÃ©connecter",
       "autoCheckin": "Pointage automatique",
-      "autoCheckinDescription": "Pointer automatiquement en entrant sur un chantier",
-      "autoCheckinNotice": "Lorsqu'il est activé, vous serez automatiquement pointé dès que vous entrerez dans une géozone. Vous pouvez toujours pointer manuellement.",
+      "autoCheckinDescription": "Pointer automatiquement en arrivant sur un chantier prévu",
+      "autoCheckinNotice": "Vous êtes pointé automatiquement peu après votre arrivée sur un chantier prévu, même si l'application est fermée. Vous recevez une notification. Vous pointez toujours votre sortie vous-même.",
       "autoCheckinEnabled": "Le pointage automatique est activé",
       "autoCheckinDisabled": "Le pointage automatique est désactivé",
       "autoCheckinConsentTitle": "Activer le pointage automatique?",
-      "autoCheckinConsentMessage": "Lorsque vous entrerez sur un chantier, vous serez automatiquement pointé.\n\nVous recevrez une notification avec 30 secondes pour l'annuler. Vous pouvez le désactiver à tout moment.",
+      "autoCheckinConsentMessage": "Lorsque vous arrivez sur un chantier de votre planning, vous êtes pointé automatiquement, même si l'application est fermée.\n\nVous recevez alors une notification. Vous pointez toujours votre sortie vous-même et pouvez désactiver cette fonction à tout moment.",
       "autoCheckinConsentAgree": "Activer",
       "autoCheckinConsentCancel": "Pas maintenant",
                                    "cannotSignOut":  "DÃ©connexion impossible",
@@ -570,6 +570,7 @@
                                         "failedToUpdateTimeMessage":  "Une erreur inattendue s\u0027est produite."
                                     },
                     "corrections":  {
+                                        "autoCheckInBadge": "AUTO",
                                         "title":  "Corrections",
                                         "subtitle":  "Ajustez les sessions de travail enregistrees.",
                                         "workers":  "Travailleurs",
@@ -922,6 +923,15 @@
                     "dataMore":  "Vous trouverez plus de dÃ©tails dans la Politique de confidentialitÃ©.",
                     "legalTitle":  "Mentions lÃ©gales",
                     "back":  "Retour Ã  l\u0027accueil"
-                }
+                },
+  "nativeNotifications": {
+    "workingAt": "Au travail : {{name}}",
+    "sessionActive": "Session de travail active",
+    "trackingActive": "Le suivi de position est actif.",
+    "autoCheckedInTitle": "Pointage automatique effectué",
+    "autoCheckedInBody": "{{name}} à {{time}}",
+    "autoCheckInFailedTitle": "Pointage automatique non confirmé",
+    "autoCheckInFailedBody": "Veuillez pointer manuellement : {{name}}.",
+    "autoCheckInChannel": "Pointage automatique"
+  }
 }
-

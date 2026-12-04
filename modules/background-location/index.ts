@@ -140,36 +140,69 @@ export function openBatteryOptimizationSettings(): Promise<boolean> {
     return BackgroundLocationModule.openBatteryOptimizationSettings?.() ?? Promise.resolve(false);
 }
 
-// === Auto Check-In Functions ===
+// === Automatic check-in ===
+// Runs in native code (geofences), so it works with the app closed or swiped away.
+// See AutoCheckInManager.kt / AutoCheckInManager.swift.
 
-/**
- * Start passive geofence monitoring only (no GPS tracking)
- * Used for auto check-in feature before worker is checked in
- */
-export function startGeofenceMonitoring(
-  workerId: string,
-  geofenceAssignments: string
-): Promise<void> {
-    return BackgroundLocationModule.startGeofenceMonitoring?.(workerId, geofenceAssignments) ?? Promise.resolve();
+/** A work site from the worker's upcoming assignments. One geofence per site. */
+export interface AutoCheckInSite {
+  key: string; // 'project:<uuid>' or 'common_location:<uuid>'
+  latitude: number;
+  longitude: number;
+  radius: number;
+  name: string | null;
 }
 
-/**
- * Stop passive geofence monitoring
- */
+/** One assignment. Native code picks today's assignment for the site the worker is at. */
+export interface AutoCheckInAssignment {
+  id: string;
+  siteKey: string;
+  assignedDate: string; // YYYY-MM-DD, the worker's local day
+  sortKey: string;
+  refId: string;
+  refType: 'project' | 'common_location';
+}
+
+export interface AutoCheckInConfig {
+  workerId: string;
+  companyId: string;
+  supabaseUrl: string;
+  supabaseKey: string;
+  deviceToken: string;
+  deviceSecret: string;
+  sites: AutoCheckInSite[];
+  assignments: AutoCheckInAssignment[];
+}
+
+/** Turns automatic check-in on (or refreshes its sites). Safe to call repeatedly. */
+export function startGeofenceMonitoring(config: AutoCheckInConfig): Promise<void> {
+    return BackgroundLocationModule.startGeofenceMonitoring?.(JSON.stringify(config)) ?? Promise.resolve();
+}
+
+/** Turns automatic check-in off. Check-ins already queued offline still upload. */
 export function stopGeofenceMonitoring(): Promise<void> {
     return BackgroundLocationModule.stopGeofenceMonitoring?.() ?? Promise.resolve();
 }
 
-/**
- * Check if passive geofence monitoring is currently active
- */
 export function isGeofenceMonitoringActive(): Promise<boolean> {
     return BackgroundLocationModule.isGeofenceMonitoringActive?.() ?? Promise.resolve(false);
 }
 
 /**
- * Update registered geofences without stopping monitoring
+ * Native notification texts in the app's language. Templates may contain {{name}} and {{time}},
+ * which native code fills in.
  */
-export function updateGeofences(geofenceAssignments: string): Promise<void> {
-    return BackgroundLocationModule.updateGeofences?.(geofenceAssignments) ?? Promise.resolve();
+export interface NativeStrings {
+  workingAt: string;
+  sessionActive: string;
+  trackingActive: string;
+  autoCheckedInTitle: string;
+  autoCheckedInBody: string;
+  autoCheckInFailedTitle: string;
+  autoCheckInFailedBody: string;
+  autoCheckInChannel: string;
+}
+
+export function setLocalizedStrings(strings: NativeStrings): Promise<void> {
+    return BackgroundLocationModule.setLocalizedStrings?.(JSON.stringify(strings)) ?? Promise.resolve();
 }

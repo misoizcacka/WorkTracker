@@ -45,24 +45,6 @@ class BackgroundLocationModule : Module() {
     private val moduleJob = SupervisorJob()
     private val moduleScope = CoroutineScope(Dispatchers.IO + moduleJob)
 
-    private fun getGeofencePendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, GeofenceBroadcastReceiver::class.java).apply {
-            setPackage(context.packageName)
-        }
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
-        
-        return PendingIntent.getBroadcast(
-            context,
-            Constants.GEOFENCE_PENDING_INTENT_REQUEST_CODE,
-            intent,
-            flags
-        )
-    }
-
     override fun definition() = ModuleDefinition {
         Name("BackgroundLocation")
 
@@ -82,50 +64,17 @@ class BackgroundLocationModule : Module() {
                 return@AsyncFunction
             }
 
-            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
-            // A different work session means a new check-in. Don't inherit the previous
-            // session's inside/outside state or EXIT_PENDING flag, even if stop() was never
-            // called for it (e.g. the shift was ended while the app was closed). The session ID
-            // also catches a new check-in to the same assignment; without it, fall back to
-            // comparing worker and assignment.
-            val sessionId = parsedSupabaseConfig.sessionId.orEmpty()
-            val isSameSession = if (sessionId.isNotEmpty()) {
-                prefs.getString(Constants.KEY_SESSION_ID, null) == sessionId
-            } else {
-                prefs.getString(Constants.KEY_WORKER_ID, null) == workerId &&
-                    prefs.getString(Constants.KEY_ASSIGNMENT_ID, null) == assignmentId
-            }
-
-            prefs.edit().apply {
-                if (!isSameSession) {
-                    remove(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE)
-                    remove(Constants.SHARED_PREFS_KEY_IS_EXIT_PENDING)
-                    // Per-site inside/outside state now survives re-registration, so a new
-                    // session has to clear it here.
-                    prefs.all.keys.filter { it.startsWith("manual_inside_") }.forEach { remove(it) }
-                }
-                putString(Constants.KEY_SESSION_ID, sessionId)
-                putString(Constants.KEY_WORKER_ID, workerId)
-                putString(Constants.KEY_ASSIGNMENT_ID, assignmentId)
-                putString(Constants.KEY_COMPANY_ID, companyId)
-                putString(Constants.KEY_SUPABASE_URL, parsedSupabaseConfig.url)
-                putString(Constants.KEY_SUPABASE_PUBLISHABLE_KEY, parsedSupabaseConfig.key)
-                putString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, geofenceAssignments)
-                putString(Constants.KEY_LOCATION_NAME, parsedSupabaseConfig.locationName ?: "")
-                apply()
-            }
-            
-            val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
-                putExtra("geofence_data", geofenceAssignments)
-            }
-            
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(serviceIntent)
-            } else {
-                context.startService(serviceIntent)
-            }
-            
-            Log.d("BackgroundLocationModule", "Tracking service started with geofence data.")
+            TrackingStarter.start(
+                context,
+                workerId = workerId,
+                assignmentId = assignmentId,
+                companyId = companyId,
+                supabaseUrl = parsedSupabaseConfig.url,
+                supabaseKey = parsedSupabaseConfig.key,
+                geofenceAssignments = geofenceAssignments,
+                sessionId = parsedSupabaseConfig.sessionId.orEmpty(),
+                locationName = parsedSupabaseConfig.locationName
+            )
             promise.resolve(Unit)
         }
 
@@ -235,19 +184,10 @@ class BackgroundLocationModule : Module() {
                 return@AsyncFunction
             }
             
-            // Stop the service and clear prefs immediately — these are synchronous and safe.
-            context.stopService(Intent(context, PeriodicLocationTrackingService::class.java))
-            BackgroundLocationManager.stopPeriodicUpdates(context)
-            context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
-
-            // Resolve the promise only after the async geofence removal has completed
-            // so a rapid stop() → start() sequence doesn't race with old geofences still registered.
-            LocationServices.getGeofencingClient(context)
-                .removeGeofences(getGeofencePendingIntent(context))
-                .addOnCompleteListener {
-                    // Resolve regardless of success/failure — the service is already stopped.
-                    promise.resolve(Unit)
-                }
+            // Stops the service, clears prefs and removes the geofences. Resolves only after the
+            // geofences are gone so a rapid stop() → start() doesn't race with old ones, and after
+            // auto check-in is armed again (if it's on), so the next arrival at a site is caught.
+            TrackingStarter.stop(context) { promise.resolve(Unit) }
         }
         
         // === File Logging Functions ===
@@ -368,58 +308,22 @@ class BackgroundLocationModule : Module() {
             }
         }
 
-        // ─── Passive Geofence Monitoring (Auto Check-In) ────────────────────────
+        // ─── Automatic check-in ─────────────────────────────────────────────────
+        // The app sends the worker's upcoming sites and assignments plus everything native code
+        // needs to check in on its own (company, Supabase config, device credentials).
+        // See AutoCheckInManager for the flow.
 
-        AsyncFunction("startGeofenceMonitoring") { workerId: String, geofencesJson: String, promise: Promise ->
+        AsyncFunction("startGeofenceMonitoring") { configJson: String, promise: Promise ->
             val context = appContext.reactContext?.applicationContext ?: run {
                 promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
                 return@AsyncFunction
             }
-
             try {
-                // Parse geofences JSON
-                val type = object : com.google.gson.reflect.TypeToken<List<GeofenceAssignment>>() {}.type
-                val geofences: List<GeofenceAssignment> = Gson().fromJson(geofencesJson, type)
-
-                // Store minimal state for passive monitoring
-                val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
-                prefs.edit().apply {
-                    putString(Constants.KEY_WORKER_ID, workerId)
-                    putString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, geofencesJson)
-                    putBoolean(Constants.KEY_IS_PASSIVE_MONITORING, true)
-                    apply()
-                }
-
-                // Register geofences with GeofencingClient (no GPS tracking started)
-                val geofencingClient = LocationServices.getGeofencingClient(context)
-                val geofenceList = geofences.take(20).filter { it.status != "completed" }.map { assignment ->
-                    com.google.android.gms.location.Geofence.Builder()
-                        .setRequestId(assignment.id)
-                        .setCircularRegion(assignment.latitude, assignment.longitude, assignment.radius)
-                        .setExpirationDuration(com.google.android.gms.location.Geofence.NEVER_EXPIRE)
-                        .setTransitionTypes(
-                            com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_ENTER or
-                            com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_EXIT
-                        )
-                        .build()
-                }
-
-                val geofencingRequest = com.google.android.gms.location.GeofencingRequest.Builder()
-                    .setInitialTrigger(com.google.android.gms.location.GeofencingRequest.INITIAL_TRIGGER_ENTER)
-                    .addGeofences(geofenceList)
-                    .build()
-
-                geofencingClient.addGeofences(geofencingRequest, getGeofencePendingIntent(context))
-                    .addOnSuccessListener {
-                        Log.d("BackgroundLocationModule", "✅ Passive geofence monitoring started: ${geofences.size} geofences")
-                        promise.resolve(Unit)
-                    }
-                    .addOnFailureListener { e ->
-                        promise.reject("GEOFENCE_ERROR", "Failed to start geofence monitoring: ${e.message}", e)
-                    }
-
+                val config = Gson().fromJson(configJson, AutoCheckInConfig::class.java)
+                AutoCheckInManager.configure(context, config)
+                promise.resolve(Unit)
             } catch (e: Exception) {
-                promise.reject("PARSE_ERROR", "Failed to parse geofences: ${e.message}", e)
+                promise.reject("AUTO_CHECKIN_CONFIG_ERROR", "Invalid auto check-in config: ${e.message}", e)
             }
         }
 
@@ -428,101 +332,26 @@ class BackgroundLocationModule : Module() {
                 promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
                 return@AsyncFunction
             }
-
-            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
-            val isPassiveMonitoring = prefs.getBoolean(Constants.KEY_IS_PASSIVE_MONITORING, false)
-
-            if (!isPassiveMonitoring) {
-                promise.resolve(Unit)
-                return@AsyncFunction
-            }
-
-            // Clear passive monitoring state
-            prefs.edit().apply {
-                remove(Constants.KEY_IS_PASSIVE_MONITORING)
-                remove(Constants.KEY_WORKER_ID)
-                remove(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS)
-                apply()
-            }
-
-            // Remove geofences
-            val geofencingClient = LocationServices.getGeofencingClient(context)
-            geofencingClient.removeGeofences(getGeofencePendingIntent(context))
-                .addOnCompleteListener {
-                    Log.d("BackgroundLocationModule", "🛑 Passive geofence monitoring stopped")
-                    promise.resolve(Unit)
-                }
+            AutoCheckInManager.disable(context)
+            promise.resolve(Unit)
         }
 
         AsyncFunction("isGeofenceMonitoringActive") { promise: Promise ->
             val context = appContext.reactContext?.applicationContext ?: run {
-                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                promise.resolve(false)
                 return@AsyncFunction
             }
-
-            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
-            val isActive = prefs.getBoolean(Constants.KEY_IS_PASSIVE_MONITORING, false)
-            promise.resolve(isActive)
+            promise.resolve(AutoCheckInStore.isEnabled(context))
         }
 
-        AsyncFunction("updateGeofences") { geofencesJson: String, promise: Promise ->
+        // Notification texts in the app's language (native code can't use i18next).
+        AsyncFunction("setLocalizedStrings") { stringsJson: String, promise: Promise ->
             val context = appContext.reactContext?.applicationContext ?: run {
                 promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
                 return@AsyncFunction
             }
-
-            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
-            val isPassiveMonitoring = prefs.getBoolean(Constants.KEY_IS_PASSIVE_MONITORING, false)
-
-            if (!isPassiveMonitoring) {
-                promise.reject("NOT_ACTIVE", "Passive monitoring is not active. Call startGeofenceMonitoring first.", null)
-                return@AsyncFunction
-            }
-
-            try {
-                // Parse new geofences JSON
-                val type = object : com.google.gson.reflect.TypeToken<List<GeofenceAssignment>>() {}.type
-                val geofences: List<GeofenceAssignment> = Gson().fromJson(geofencesJson, type)
-
-                // Update stored geofences
-                prefs.edit().putString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, geofencesJson).apply()
-
-                // Re-register geofences
-                val geofencingClient = LocationServices.getGeofencingClient(context)
-                
-                // First remove old geofences
-                geofencingClient.removeGeofences(getGeofencePendingIntent(context)).addOnCompleteListener {
-                    // Then add new geofences
-                    val geofenceList = geofences.take(20).filter { it.status != "completed" }.map { assignment ->
-                        com.google.android.gms.location.Geofence.Builder()
-                            .setRequestId(assignment.id)
-                            .setCircularRegion(assignment.latitude, assignment.longitude, assignment.radius)
-                            .setExpirationDuration(com.google.android.gms.location.Geofence.NEVER_EXPIRE)
-                            .setTransitionTypes(
-                                com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_ENTER or
-                                com.google.android.gms.location.Geofence.GEOFENCE_TRANSITION_EXIT
-                            )
-                            .build()
-                    }
-
-                    val geofencingRequest = com.google.android.gms.location.GeofencingRequest.Builder()
-                        .setInitialTrigger(com.google.android.gms.location.GeofencingRequest.INITIAL_TRIGGER_ENTER)
-                        .addGeofences(geofenceList)
-                        .build()
-
-                    geofencingClient.addGeofences(geofencingRequest, getGeofencePendingIntent(context))
-                        .addOnSuccessListener {
-                            Log.d("BackgroundLocationModule", "🔄 Geofences updated: ${geofences.size} geofences")
-                            promise.resolve(Unit)
-                        }
-                        .addOnFailureListener { e ->
-                            promise.reject("GEOFENCE_ERROR", "Failed to update geofences: ${e.message}", e)
-                        }
-                }
-
-            } catch (e: Exception) {
-                promise.reject("PARSE_ERROR", "Failed to parse geofences: ${e.message}", e)
-            }
+            LocalizedStrings.save(context, stringsJson)
+            promise.resolve(Unit)
         }
     }
 }

@@ -24,11 +24,12 @@ interface BackgroundLocationModule {
   isBatteryOptimizationDisabled?: () => boolean;
   getDeviceManufacturer?: () => string;
   openBatteryOptimizationSettings?: () => Promise<boolean>;
-  // Passive geofence monitoring methods
-  startGeofenceMonitoring?: (workerId: string, geofenceAssignments: string) => Promise<void>;
+  // Automatic check-in (native geofences, works with the app closed)
+  startGeofenceMonitoring?: (configJson: string) => Promise<void>;
   stopGeofenceMonitoring?: () => Promise<void>;
   isGeofenceMonitoringActive?: () => Promise<boolean>;
-  updateGeofences?: (geofenceAssignments: string) => Promise<void>;
+  // Notification texts in the app's language
+  setLocalizedStrings?: (stringsJson: string) => Promise<void>;
 }
 
 export interface LocationDiagnostics {

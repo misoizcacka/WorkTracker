@@ -125,6 +125,7 @@ export interface WorkSession {
   end_time: string | null; // timestamp with time zone, nullable
   total_break_minutes: number; // Stored in DB
   correction_minutes: number; // NEW: Stored in DB, for adjustments
+  check_in_method?: 'manual' | 'auto'; // 'auto' = started by automatic check-in (geofence)
   synced?: boolean; // New: 0 for false, 1 for true in SQLite
   worker_assignments?: AssignmentRecord;
 }

@@ -1,4 +1,4 @@
-﻿{
+{
   "common": {
     "ok": "OK",
     "pricing": "Preise",
@@ -318,12 +318,12 @@
       "company": "Unternehmen",
       "logOut": "Abmelden",
       "autoCheckin": "Automatisches Einchecken",
-      "autoCheckinDescription": "Automatisch einchecken, wenn Sie eine Baustelle betreten",
-      "autoCheckinNotice": "Wenn aktiviert, werden Sie automatisch eingecheckt, sobald Sie einen Geofence betreten. Sie können sich weiterhin manuell auschecken.",
+      "autoCheckinDescription": "Automatisch einchecken, wenn Sie an einer geplanten Baustelle ankommen",
+      "autoCheckinNotice": "Sie werden kurz nach Ihrer Ankunft an einer geplanten Baustelle automatisch eingecheckt, auch wenn die App geschlossen ist. Sie erhalten eine Benachrichtigung. Auschecken müssen Sie weiterhin selbst.",
       "autoCheckinEnabled": "Auto-Check-in ist aktiviert",
       "autoCheckinDisabled": "Auto-Check-in ist deaktiviert",
       "autoCheckinConsentTitle": "Automatisches Einchecken aktivieren?",
-      "autoCheckinConsentMessage": "Wenn Sie eine Baustelle betreten, werden Sie automatisch eingecheckt.\n\nSie erhalten eine Benachrichtigung mit 30 Sekunden zum Rückgängig machen. Sie können dies jederzeit deaktivieren.",
+      "autoCheckinConsentMessage": "Wenn Sie an einer Baustelle aus Ihrem Plan ankommen, werden Sie automatisch eingecheckt, auch wenn die App geschlossen ist.\n\nSie erhalten dann eine Benachrichtigung. Auschecken müssen Sie weiterhin selbst, und Sie können die Funktion jederzeit ausschalten.",
       "autoCheckinConsentAgree": "Aktivieren",
       "autoCheckinConsentCancel": "Nicht jetzt",
       "cannotSignOut": "Abmeldung nicht möglich",
@@ -601,6 +601,7 @@
       "failedToUpdateTimeMessage": "Ein unerwarteter Fehler ist aufgetreten."
     },
     "corrections": {
+      "autoCheckInBadge": "AUTO",
       "title": "Korrekturen",
       "subtitle": "Passen Sie erfasste Arbeitssitzungen für Ihr Team an.",
       "workers": "Mitarbeiter",
@@ -1007,5 +1008,15 @@
     "dataMore": "Weitere Einzelheiten finden Sie in der Datenschutzerklärung.",
     "legalTitle": "Rechtliches",
     "back": "Zurück zur Startseite"
+  },
+  "nativeNotifications": {
+    "workingAt": "Arbeit bei {{name}}",
+    "sessionActive": "Arbeitssitzung aktiv",
+    "trackingActive": "Standortverfolgung ist aktiv.",
+    "autoCheckedInTitle": "Automatisch eingecheckt",
+    "autoCheckedInBody": "{{name}} um {{time}}",
+    "autoCheckInFailedTitle": "Automatisches Einchecken nicht bestätigt",
+    "autoCheckInFailedBody": "Bitte checken Sie bei {{name}} manuell ein.",
+    "autoCheckInChannel": "Automatisches Einchecken"
   }
 }

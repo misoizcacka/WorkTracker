@@ -19,10 +19,11 @@ import AnimatedToggleSwitch from "../../components/AnimatedToggleSwitch";
 import { supabase } from "../../utils/supabase";
 import Toast from 'react-native-toast-message';
 import ConfirmationModal from "../../components/ConfirmationModal";
+import { refreshAutoCheckIn, disableAutoCheckIn } from "../../utils/autoCheckIn";
 
 export default function WorkerAccountScreen() {
   const { bottom: tabBarHeight } = useSafeAreaInsets();
-  const { signOut, user, userRole, userCompanyName } = useSession()!;
+  const { signOut, user, userRole, userCompanyName, userCompanyId, deviceToken, deviceSecret } = useSession()!;
   const { profile, refetch: refetchProfile } = useEmployeeProfile();
   const { activeWorkSession } = useAssignments();
   const router = useRouter();
@@ -106,15 +107,19 @@ export default function WorkerAccountScreen() {
           console.error('Failed to log consent:', consentError);
           // Don't block the toggle if consent logging fails
         }
-
-        // Trigger immediate check: if worker is already inside a geofence, start auto check-in flow
-        // This allows enabling auto check-in while already at the site
-        router.push('/(worker)/home?triggerAutoCheckIn=true');
       }
 
       // Update local state and AsyncStorage
       setAutoCheckinEnabled(enabled);
       await AsyncStorage.setItem('auto_checkin_enabled', JSON.stringify(enabled));
+
+      // Native code does the check-in (works with the app closed). If the worker is already on site,
+      // it checks in within about a minute of switching this on.
+      if (enabled && user?.id && userCompanyId) {
+        refreshAutoCheckIn({ workerId: user.id, companyId: userCompanyId, deviceToken, deviceSecret });
+      } else if (!enabled) {
+        disableAutoCheckIn();
+      }
 
       // Show toast on success (industry standard for settings changes)
       Toast.show({

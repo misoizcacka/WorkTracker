@@ -8,6 +8,8 @@ import 'react-native-get-random-values';
 import { v4 as uuidv4 } from 'uuid'; 
 import { Platform, AppState, AppStateStatus } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { disableAutoCheckIn, AUTO_CHECKIN_STORAGE_KEY } from '../utils/autoCheckIn';
 
 const COMPANY_DETAILS_CACHE_KEY = 'cached_company_details';
 const NETWORK_TIMEOUT_MS = 10000; // 10 second timeout for network calls
@@ -461,6 +463,9 @@ export function SessionProvider(props: React.PropsWithChildren<{}>) {
   const value: AuthContextType = {
     signIn: (user: User) => { console.log("User signed in:", user); },
     signOut: async () => {
+      // No automatic check-ins for a signed-out worker (or the next person to sign in on this phone).
+      await disableAutoCheckIn();
+      await AsyncStorage.removeItem(AUTO_CHECKIN_STORAGE_KEY).catch(() => {});
       clearSignedUrlCache();
       await supabase.auth.signOut();
       setSession(null);

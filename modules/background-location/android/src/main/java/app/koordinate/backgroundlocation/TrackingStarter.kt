@@ -1,0 +1,118 @@
+package app.koordinate.backgroundlocation
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import com.google.android.gms.location.LocationServices
+
+/**
+ * Starts and stops session tracking. Used by BackgroundLocationModule (check-in from the app)
+ * and AutoCheckInManager (check-in from a geofence while the app is closed), so both run
+ * exactly the same code.
+ */
+object TrackingStarter {
+    private const val TAG = "TrackingStarter"
+
+    /** The one PendingIntent all geofences use (session tracking and auto check-in). */
+    fun geofencePendingIntent(context: Context): PendingIntent {
+        val intent = Intent(context, GeofenceBroadcastReceiver::class.java).apply {
+            setPackage(context.packageName)
+        }
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        return PendingIntent.getBroadcast(context, Constants.GEOFENCE_PENDING_INTENT_REQUEST_CODE, intent, flags)
+    }
+
+    /** True while a work session is being tracked (start() was called and stop() wasn't). */
+    fun isTrackingSession(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(Constants.KEY_WORKER_ID, null) != null &&
+            prefs.getString(Constants.KEY_ASSIGNMENT_ID, null) != null
+    }
+
+    fun currentSessionId(context: Context): String? =
+        context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(Constants.KEY_SESSION_ID, null)
+
+    /**
+     * Saves the session details and starts the tracking service. Device credentials must already
+     * be stored with DeviceAuthenticator. Throws if Android refuses to start the foreground service.
+     */
+    fun start(
+        context: Context,
+        workerId: String,
+        assignmentId: String,
+        companyId: String,
+        supabaseUrl: String,
+        supabaseKey: String,
+        geofenceAssignments: String,
+        sessionId: String,
+        locationName: String?
+    ) {
+        val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+        // A different work session means a new check-in. Don't inherit the previous
+        // session's inside/outside state or EXIT_PENDING flag, even if stop() was never
+        // called for it (e.g. the shift was ended while the app was closed). The session ID
+        // also catches a new check-in to the same assignment; without it, fall back to
+        // comparing worker and assignment.
+        val isSameSession = if (sessionId.isNotEmpty()) {
+            prefs.getString(Constants.KEY_SESSION_ID, null) == sessionId
+        } else {
+            prefs.getString(Constants.KEY_WORKER_ID, null) == workerId &&
+                prefs.getString(Constants.KEY_ASSIGNMENT_ID, null) == assignmentId
+        }
+
+        prefs.edit().apply {
+            if (!isSameSession) {
+                remove(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE)
+                remove(Constants.SHARED_PREFS_KEY_IS_EXIT_PENDING)
+                // Per-site inside/outside state now survives re-registration, so a new
+                // session has to clear it here.
+                prefs.all.keys.filter { it.startsWith("manual_inside_") }.forEach { remove(it) }
+            }
+            putString(Constants.KEY_SESSION_ID, sessionId)
+            putString(Constants.KEY_WORKER_ID, workerId)
+            putString(Constants.KEY_ASSIGNMENT_ID, assignmentId)
+            putString(Constants.KEY_COMPANY_ID, companyId)
+            putString(Constants.KEY_SUPABASE_URL, supabaseUrl)
+            putString(Constants.KEY_SUPABASE_PUBLISHABLE_KEY, supabaseKey)
+            putString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, geofenceAssignments)
+            putString(Constants.KEY_LOCATION_NAME, locationName ?: "")
+            apply()
+        }
+
+        val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
+            putExtra("geofence_data", geofenceAssignments)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.startForegroundService(serviceIntent)
+        } else {
+            context.startService(serviceIntent)
+        }
+        Log.d(TAG, "Tracking service started for session $sessionId.")
+    }
+
+    /**
+     * Stops session tracking and removes its geofences, then arms auto check-in again (if it is
+     * switched on) so the next arrival at a site is caught. [onDone] runs after the geofences are gone.
+     */
+    fun stop(context: Context, onDone: () -> Unit = {}) {
+        context.stopService(Intent(context, PeriodicLocationTrackingService::class.java))
+        BackgroundLocationManager.stopPeriodicUpdates(context)
+        context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+
+        LocationServices.getGeofencingClient(context)
+            .removeGeofences(geofencePendingIntent(context))
+            .addOnCompleteListener {
+                // Removing by PendingIntent also removed the auto check-in geofences.
+                AutoCheckInStore.setRegisteredGeofenceIds(context, emptyList())
+                AutoCheckInManager.arm(context)
+                onDone()
+            }
+    }
+}

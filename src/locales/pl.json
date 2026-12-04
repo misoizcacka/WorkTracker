@@ -1,4 +1,4 @@
-﻿{
+{
     "common":  {
                    "ok":  "OK",
                    "pricing":  "Cennik",
@@ -318,12 +318,12 @@
                                    "company":  "Firma",
                                    "logOut":  "Wyloguj siÄ™",
       "autoCheckin": "Automatyczne zameldowanie",
-      "autoCheckinDescription": "Automatyczne zameldowanie przy wejściu na teren pracy",
-      "autoCheckinNotice": "Po włączeniu zostaniesz automatycznie zameldowany, gdy tylko wejdziesz w strefę geofence. Nadal możesz się wymeldować ręcznie.",
+      "autoCheckinDescription": "Automatyczne zameldowanie po przybyciu na zaplanowane miejsce pracy",
+      "autoCheckinNotice": "Zostaniesz automatycznie zameldowany wkrótce po przybyciu na zaplanowane miejsce pracy, nawet gdy aplikacja jest zamknięta. Otrzymasz powiadomienie. Wymeldowujesz się nadal samodzielnie.",
       "autoCheckinEnabled": "Automatyczne zameldowanie jest włączone",
       "autoCheckinDisabled": "Automatyczne zameldowanie jest wyłączone",
       "autoCheckinConsentTitle": "Włączyć automatyczne zameldowanie?",
-      "autoCheckinConsentMessage": "Gdy wejdziesz na teren pracy, zostaniesz automatycznie zameldowany.\n\nOtrzymasz powiadomienie z 30 sekundami na cofnięcie. Możesz to wyłączyć w dowolnym momencie.",
+      "autoCheckinConsentMessage": "Gdy przybędziesz na miejsce pracy z harmonogramu, zostaniesz automatycznie zameldowany, nawet jeśli aplikacja jest zamknięta.\n\nOtrzymasz wtedy powiadomienie. Nadal wymeldowujesz się samodzielnie i możesz wyłączyć tę funkcję w dowolnym momencie.",
       "autoCheckinConsentAgree": "Włącz",
       "autoCheckinConsentCancel": "Nie teraz",
                                    "cannotSignOut":  "Nie moÅ¼na siÄ™ wylogowaÄ‡",
@@ -568,6 +568,7 @@
                                         "failedToUpdateTimeMessage":  "Wystąpił nieoczekiwany błąd."
                                     },
                     "corrections":  {
+                                        "autoCheckInBadge": "AUTO",
                                         "title":  "Korekty",
                                         "subtitle":  "Dostosuj zarejestrowane sesje pracy.",
                                         "workers":  "Pracownicy",
@@ -920,5 +921,15 @@
                     "dataMore":  "WiÄ™cej szczegÃ³Å‚Ã³w znajdziesz w Polityce prywatnoÅ›ci.",
                     "legalTitle":  "Informacje prawne",
                     "back":  "PowrÃ³t na stronÄ™ gÅ‚Ã³wnÄ…"
-                }
+                },
+  "nativeNotifications": {
+    "workingAt": "Praca: {{name}}",
+    "sessionActive": "Sesja pracy aktywna",
+    "trackingActive": "Śledzenie lokalizacji jest aktywne.",
+    "autoCheckedInTitle": "Zameldowano automatycznie",
+    "autoCheckedInBody": "{{name}}, {{time}}",
+    "autoCheckInFailedTitle": "Automatyczne zameldowanie niepotwierdzone",
+    "autoCheckInFailedBody": "Zamelduj się ręcznie: {{name}}.",
+    "autoCheckInChannel": "Automatyczne zameldowanie"
+  }
 }

@@ -29,7 +29,10 @@ class BootReceiver : BroadcastReceiver() {
         // Only resume if prefs are present AND the session was never ended
         // (stop() clears all prefs, so any non-null value here means session is still open)
         if (workerId == null || currentAssignmentId == null || geofenceJson == null) {
-            Log.d("BootReceiver", "No active tracking session found. Skipping restart.")
+            Log.d("BootReceiver", "No active tracking session found. Re-arming auto check-in if it is on.")
+            // Android drops all geofences on reboot and on app update.
+            AutoCheckInStore.setRegisteredGeofenceIds(context, emptyList())
+            AutoCheckInManager.arm(context)
             return
         }
 

@@ -1,4 +1,4 @@
-﻿{
+{
     "common":  {
                    "ok":  "OK",
                    "pricing":  "Prijzen",
@@ -318,12 +318,12 @@
                                    "company":  "Bedrijf",
                                    "logOut":  "Uitloggen",
       "autoCheckin": "Automatisch inchecken",
-      "autoCheckinDescription": "Automatisch inchecken bij het betreden van een werklocatie",
-      "autoCheckinNotice": "Indien ingeschakeld, wordt u automatisch ingecheckt zodra u een geofence betreedt. U kunt nog steeds handmatig uitchecken.",
+      "autoCheckinDescription": "Automatisch inchecken wanneer u aankomt op een geplande werklocatie",
+      "autoCheckinNotice": "U wordt kort na aankomst op een geplande werklocatie automatisch ingecheckt, ook als de app gesloten is. U ontvangt een melding. Uitchecken doet u nog steeds zelf.",
       "autoCheckinEnabled": "Auto-inchecken is ingeschakeld",
       "autoCheckinDisabled": "Auto-inchecken is uitgeschakeld",
       "autoCheckinConsentTitle": "Automatisch inchecken inschakelen?",
-      "autoCheckinConsentMessage": "Wanneer u een werklocatie betreedt, wordt u automatisch ingecheckt.\n\nU ontvangt een melding met 30 seconden om het ongedaan te maken. U kunt dit op elk moment uitschakelen.",
+      "autoCheckinConsentMessage": "Wanneer u aankomt op een werklocatie uit uw planning, wordt u automatisch ingecheckt, ook als de app gesloten is.\n\nU ontvangt dan een melding. Uitchecken doet u nog steeds zelf, en u kunt dit op elk moment uitzetten.",
       "autoCheckinConsentAgree": "Inschakelen",
       "autoCheckinConsentCancel": "Niet nu",
                                    "cannotSignOut":  "Kan niet uitloggen",
@@ -570,6 +570,7 @@
                                         "failedToUpdateTimeMessage":  "Er is een onverwachte fout opgetreden."
                                     },
                     "corrections":  {
+                                        "autoCheckInBadge": "AUTO",
                                         "title":  "Correcties",
                                         "subtitle":  "Pas geregistreerde werksessies aan.",
                                         "workers":  "Medewerkers",
@@ -922,5 +923,15 @@
                     "dataMore":  "Meer details staan in het Privacybeleid.",
                     "legalTitle":  "Juridisch",
                     "back":  "Terug naar home"
-                }
+                },
+  "nativeNotifications": {
+    "workingAt": "Aan het werk bij {{name}}",
+    "sessionActive": "Werksessie actief",
+    "trackingActive": "Locatietracking is actief.",
+    "autoCheckedInTitle": "Automatisch ingecheckt",
+    "autoCheckedInBody": "{{name}} om {{time}}",
+    "autoCheckInFailedTitle": "Automatisch inchecken niet bevestigd",
+    "autoCheckInFailedBody": "Check handmatig in bij {{name}}.",
+    "autoCheckInChannel": "Automatisch inchecken"
+  }
 }

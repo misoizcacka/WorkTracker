@@ -53,6 +53,20 @@ CREATE TABLE IF NOT EXISTS local_location_events (
 );
 `;
 
+// Upload queue for automatic check-ins made by the native code (AutoCheckInDb.kt / .swift).
+// The native code also writes the session into local_work_sessions. status: 0 queued, 1 on the
+// server, 2 refused by the server. Same schema as the native side.
+const CREATE_PENDING_AUTO_CHECKINS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS pending_auto_checkins (
+    id TEXT PRIMARY KEY NOT NULL,
+    payload TEXT NOT NULL,
+    assignment_id TEXT NOT NULL,
+    local_date TEXT NOT NULL,
+    status INTEGER DEFAULT 0 NOT NULL,
+    created_at TEXT NOT NULL
+);
+`;
+
 let _db: SQLite.SQLiteDatabase | null = null;
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -62,7 +76,8 @@ async function initializeDb(): Promise<SQLite.SQLiteDatabase> {
   await db.execAsync(
     CREATE_LOCAL_ASSIGNMENTS_TABLE_SQL + '\n' +
     CREATE_LOCAL_WORK_SESSIONS_TABLE_SQL + '\n' +
-    CREATE_LOCAL_LOCATION_EVENTS_TABLE_SQL
+    CREATE_LOCAL_LOCATION_EVENTS_TABLE_SQL + '\n' +
+    CREATE_PENDING_AUTO_CHECKINS_TABLE_SQL
   );
 
   // Migrate local_work_sessions — add new columns if missing (existing installs)
@@ -259,7 +274,13 @@ export async function markLocationEventsAsSynced(eventIds: string[]) {
 
 export async function getUnsyncedWorkSessions(): Promise<WorkSession[]> {
   const db = await getDb();
-  const result = await db.getAllAsync(`SELECT * FROM local_work_sessions WHERE synced = 0`);
+  // Automatic check-ins still queued (0) or refused (2) are uploaded by the native code through
+  // start_work_session_from_device, so the server checks always run. Leave them alone here.
+  const result = await db.getAllAsync(
+    `SELECT * FROM local_work_sessions
+     WHERE synced = 0
+       AND id NOT IN (SELECT id FROM pending_auto_checkins WHERE status IN (0, 2))`
+  );
   return result as WorkSession[];
 }
 

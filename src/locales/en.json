@@ -1,4 +1,4 @@
-﻿{
+{
   "common": {
     "ok": "OK",
     "pricing": "Pricing",
@@ -340,12 +340,12 @@
       "locationDiagnostics": "Location Diagnostics",
       "support": "Help & Support",
       "autoCheckin": "Automatic Check-In",
-      "autoCheckinDescription": "Automatically check in when you enter a work site",
-      "autoCheckinNotice": "When enabled, you'll be automatically checked in as soon as you enter a geofence. You can still check out manually.",
+      "autoCheckinDescription": "Check in automatically when you arrive at a scheduled work site",
+      "autoCheckinNotice": "You're checked in automatically shortly after you arrive at a scheduled work site, even when the app is closed. You get a notification. Checking out is still up to you.",
       "autoCheckinEnabled": "Auto check-in is enabled",
       "autoCheckinDisabled": "Auto check-in is disabled",
       "autoCheckinConsentTitle": "Enable Automatic Check-In?",
-      "autoCheckinConsentMessage": "When you enter a work site, you'll be checked in automatically.\n\nYou'll get a notification with 30 seconds to undo it. You can disable this anytime.",
+      "autoCheckinConsentMessage": "When you arrive at a work site from your schedule, you'll be checked in automatically, even if the app is closed.\n\nYou'll get a notification when it happens. You still check out yourself, and you can turn this off anytime.",
       "autoCheckinConsentAgree": "Enable",
       "autoCheckinConsentCancel": "Not Now"
     },
@@ -569,6 +569,7 @@
       "failedToUpdateTimeMessage": "An unexpected error occurred."
     },
     "corrections": {
+      "autoCheckInBadge": "AUTO",
       "title": "Corrections",
       "subtitle": "Adjust recorded work sessions for your team.",
       "workers": "Workers",
@@ -1107,5 +1108,15 @@
     "dataMore": "More details are in the Privacy Policy.",
     "legalTitle": "Legal",
     "back": "Back to home"
+  },
+  "nativeNotifications": {
+    "workingAt": "Working at {{name}}",
+    "sessionActive": "Work session active",
+    "trackingActive": "Location tracking is active.",
+    "autoCheckedInTitle": "Checked in automatically",
+    "autoCheckedInBody": "{{name}} at {{time}}",
+    "autoCheckInFailedTitle": "Automatic check-in not confirmed",
+    "autoCheckInFailedBody": "Please check in manually at {{name}}.",
+    "autoCheckInChannel": "Automatic check-in"
   }
 }

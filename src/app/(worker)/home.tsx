@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { StyleSheet, Alert, ScrollView, ActivityIndicator, Linking, TouchableOpacity, RefreshControl, Platform, Image, AppState } from "react-native";
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import * as BackgroundLocation from '../../../modules/background-location';
@@ -14,6 +13,7 @@ import { MapView, Marker, Circle } from '../../components/MapView';
 import { useSession } from '~/context/AuthContext';
 import { useAssignments } from '~/context/AssignmentsContext';
 import { saveLocalTransitionEvent } from '~/utils/localTransitionEvents';
+import { refreshAutoCheckIn } from '~/utils/autoCheckIn';
 import { useProjects } from '~/context/ProjectsContext';
 import { ProcessedAssignmentStepWithStatus, AssignmentStatus } from '~/types';
 import moment from 'moment';
@@ -38,8 +38,6 @@ export default function Home() {
   const { profile } = useEmployeeProfile();
   const { loadInitialProjects, isLoading: projectsLoading, projects } = useProjects();
   const { t } = useTranslation();
-  const router = useRouter();
-  const params = useLocalSearchParams();
   
   const isDisabled = profile?.status === 'disabled';
   const [currentDate, setCurrentDate] = useState(moment().format('YYYY-MM-DD'));
@@ -428,8 +426,6 @@ export default function Home() {
         // High accuracy is only needed for check-in verification
         const locationPromise = Location.getCurrentPositionAsync({ 
           accuracy: Location.Accuracy.Balanced,
-          // Android emulator needs longer timeout, but real devices are fast
-          timeoutMs: Platform.OS === 'android' ? 10000 : 5000,
         });
         const timeoutPromise = new Promise((_, reject) => 
           setTimeout(() => reject(new Error('Location timeout')), Platform.OS === 'android' ? 10000 : 5000)
@@ -481,78 +477,17 @@ export default function Home() {
     }
   }, [workerMapLocation, targetProjectLocation]);
 
-  const passiveMonitoringStarted = useRef(false);
-
-  // Check if already inside geofence when auto check-in is enabled from settings
+  // Automatic check-in runs in native code (geofences). Send it the upcoming sites when the screen
+  // opens, when the app comes back to the foreground and after every check-in or check-out.
   useEffect(() => {
-    const checkImmediateAutoCheckIn = async () => {
-      if (params.triggerAutoCheckIn !== 'true' || checkedIn || !assignmentAtCurrentLocation || !user?.id || !workerMapLocation) {
-        return;
-      }
-
-      console.log('[Home] Auto check-in enabled while inside geofence:', assignmentAtCurrentLocation.id);
-      
-      // Clear the parameter
-      router.replace('/(worker)/home');
-      
-      // Manually insert an enter_geofence event so the polling system picks it up
-      await saveLocalTransitionEvent({
-        timestamp: new Date().toISOString(),
-        type: 'enter_geofence',
-        assignmentId: assignmentAtCurrentLocation.id,
-        latitude: workerMapLocation.latitude,
-        longitude: workerMapLocation.longitude,
-        notes: 'Auto check-in enabled while already inside geofence',
-      });
-      
-      console.log('[Home] Inserted synthetic enter_geofence event - polling will trigger auto check-in');
-    };
-
-    checkImmediateAutoCheckIn();
-  }, [params.triggerAutoCheckIn, checkedIn, assignmentAtCurrentLocation, user?.id, workerMapLocation]);
-
-  // Passive geofence monitoring for auto check-in (Phase 2A)
-  // Starts OS-level geofence monitoring when auto check-in is enabled and worker is NOT checked in
-  useEffect(() => {
-    const startPassiveMonitoring = async () => {
-      if (checkedIn) {
-        if (passiveMonitoringStarted.current) {
-          try {
-            await BackgroundLocation.stopGeofenceMonitoring();
-            passiveMonitoringStarted.current = false;
-            console.log('Passive monitoring stopped (checked in)');
-          } catch (err) {}
-        }
-        return;
-      }
-
-      const autoEnabled = await AsyncStorage.getItem('auto_checkin_enabled');
-      if (autoEnabled !== 'true' || currentWorkersAssignments.length === 0) {
-        if (passiveMonitoringStarted.current) {
-          try {
-            await BackgroundLocation.stopGeofenceMonitoring();
-            passiveMonitoringStarted.current = false;
-          } catch (err) {}
-        }
-        return;
-      }
-
-      const hour = moment().hour();
-      if (hour >= 0 && hour < 5) return;
-
-      if (!passiveMonitoringStarted.current && user?.id && backgroundGeofenceAssignments.length > 0) {
-        try {
-          await BackgroundLocation.startGeofenceMonitoring(user.id, JSON.stringify(backgroundGeofenceAssignments));
-          passiveMonitoringStarted.current = true;
-          console.log(`Passive monitoring started (${backgroundGeofenceAssignments.length} geofences)`);
-        } catch (err) {
-          console.error('Failed to start passive monitoring:', err);
-        }
-      }
-    };
-
-    startPassiveMonitoring();
-  }, [checkedIn, currentWorkersAssignments, user?.id, backgroundGeofenceAssignments]);
+    if (Platform.OS === 'web' || !user?.id || !userCompanyId) return;
+    const identity = { workerId: user.id, companyId: userCompanyId, deviceToken, deviceSecret };
+    refreshAutoCheckIn(identity);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshAutoCheckIn(identity);
+    });
+    return () => sub.remove();
+  }, [user?.id, userCompanyId, deviceToken, deviceSecret, checkedIn]);
 
   const startedSessionIdRef = useRef<string | null>(null);
 

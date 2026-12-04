@@ -838,8 +838,12 @@ class PeriodicLocationTrackingService : Service() {
         val locationName = getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
             .getString(Constants.KEY_LOCATION_NAME, null)
 
-        val contentTitle = if (!locationName.isNullOrBlank()) "Working at $locationName" else "Koord â€” Work Session Active"
-        val contentText = "Location tracking is active."
+        val contentTitle = if (!locationName.isNullOrBlank()) {
+            LocalizedStrings.get(this, "workingAt", locationName)
+        } else {
+            LocalizedStrings.get(this, "sessionActive")
+        }
+        val contentText = LocalizedStrings.get(this, "trackingActive")
         
         val notification = NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL_ID)
             .setContentTitle(contentTitle)

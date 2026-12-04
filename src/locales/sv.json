@@ -1,4 +1,4 @@
-﻿{
+{
     "common":  {
                    "ok":  "OK",
                    "pricing":  "Priser",
@@ -318,12 +318,12 @@
                                    "company":  "FÃ¶retag",
                                    "logOut":  "Logga ut",
       "autoCheckin": "Automatisk incheckning",
-      "autoCheckinDescription": "Checka in automatiskt när du kommer till en arbetsplats",
-      "autoCheckinNotice": "När det är aktiverat checkas du automatiskt in så snart du kommer in i en geofence. Du kan fortfarande checka ut manuellt.",
+      "autoCheckinDescription": "Checka in automatiskt när du kommer till en planerad arbetsplats",
+      "autoCheckinNotice": "Du checkas in automatiskt strax efter att du kommit till en planerad arbetsplats, även när appen är stängd. Du får en avisering. Utcheckningen gör du fortfarande själv.",
       "autoCheckinEnabled": "Automatisk incheckning är aktiverad",
       "autoCheckinDisabled": "Automatisk incheckning är inaktiverad",
       "autoCheckinConsentTitle": "Aktivera automatisk incheckning?",
-      "autoCheckinConsentMessage": "När du kommer till en arbetsplats checkas du automatiskt in.\n\nDu får ett meddelande med 30 sekunder att ångra det. Du kan inaktivera detta när som helst.",
+      "autoCheckinConsentMessage": "När du kommer till en arbetsplats i ditt schema checkas du in automatiskt, även om appen är stängd.\n\nDu får en avisering när det sker. Du checkar fortfarande ut själv och kan stänga av detta när som helst.",
       "autoCheckinConsentAgree": "Aktivera",
       "autoCheckinConsentCancel": "Inte nu",
                                    "cannotSignOut":  "Kan inte logga ut",
@@ -568,6 +568,7 @@
                                         "failedToUpdateTimeMessage":  "Ett oväntat fel inträffade."
                                     },
                     "corrections":  {
+                                        "autoCheckInBadge": "AUTO",
                                         "title":  "Korrektioner",
                                         "subtitle":  "Justera registrerade arbetssessioner.",
                                         "workers":  "Medarbetare",
@@ -920,5 +921,15 @@
                     "dataMore":  "Mer information finns i Integritetspolicyn.",
                     "legalTitle":  "Juridik",
                     "back":  "Tillbaka till startsidan"
-                }
+                },
+  "nativeNotifications": {
+    "workingAt": "Arbetar på {{name}}",
+    "sessionActive": "Arbetspass aktivt",
+    "trackingActive": "Platsspårning är aktiv.",
+    "autoCheckedInTitle": "Automatiskt incheckad",
+    "autoCheckedInBody": "{{name}} kl. {{time}}",
+    "autoCheckInFailedTitle": "Automatisk incheckning inte bekräftad",
+    "autoCheckInFailedBody": "Checka in manuellt på {{name}}.",
+    "autoCheckInChannel": "Automatisk incheckning"
+  }
 }

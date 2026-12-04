@@ -88,24 +88,28 @@ public class BackgroundLocationModule: Module {
       LocationFileLogger.shared.clearLogs()
     }
 
-    // ─── Passive Geofence Monitoring (Auto Check-In) ────────────────────────
-    AsyncFunction("startGeofenceMonitoring") { (workerId: String, geofencesJson: String) in
-      try IOSBackgroundLocationManager.shared.startGeofenceMonitoring(
-        workerId: workerId,
-        geofencesJson: geofencesJson
-      )
+    // ─── Automatic check-in ─────────────────────────────────────────────────
+    // The app sends the worker's upcoming sites and assignments plus everything native code needs
+    // to check in on its own. See AutoCheckInManager for the flow.
+    AsyncFunction("startGeofenceMonitoring") { (configJson: String) in
+      guard let data = configJson.data(using: .utf8) else {
+        throw NSError(domain: "BackgroundLocation", code: 2, userInfo: [NSLocalizedDescriptionKey: "Invalid auto check-in config."])
+      }
+      let config = try JSONDecoder().decode(AutoCheckInConfig.self, from: data)
+      AutoCheckInManager.shared.configure(config)
     }
 
     AsyncFunction("stopGeofenceMonitoring") {
-      IOSBackgroundLocationManager.shared.stopGeofenceMonitoring()
+      AutoCheckInManager.shared.disable()
     }
 
     AsyncFunction("isGeofenceMonitoringActive") { () -> Bool in
-      return IOSBackgroundLocationManager.shared.isGeofenceMonitoringActive()
+      return AutoCheckInStore.shared.isEnabled
     }
 
-    AsyncFunction("updateGeofences") { (geofencesJson: String) in
-      try IOSBackgroundLocationManager.shared.updateGeofences(geofencesJson: geofencesJson)
+    // Notification texts in the app's language (native code can't use i18next).
+    AsyncFunction("setLocalizedStrings") { (stringsJson: String) in
+      LocalizedStrings.save(stringsJson)
     }
   }
 }

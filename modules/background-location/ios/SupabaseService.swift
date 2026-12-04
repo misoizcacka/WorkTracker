@@ -3,7 +3,7 @@ import Foundation
 final class SupabaseService {
   /// Outcome of a single upload attempt. Only `.success` and `.rejected` change the row's status.
   /// `.retryable` leaves the row queued (synced = 0) so a later flush tries again.
-  private enum PushResult {
+  enum PushResult {
     case success
     case retryable
     case rejected
@@ -51,6 +51,10 @@ final class SupabaseService {
   /// Returns the number of events successfully pushed.
   @discardableResult
   func flushPendingEvents(limit: Int = 25) async -> Int {
+    // Auto check-ins first: the session has to exist on the server before the app syncs its end
+    // time, and it is the most important row in the queue.
+    _ = await AutoCheckInManager.shared.flushPending(service: self)
+
     var totalFlushed = 0
     var totalRejected = 0
 
@@ -104,8 +108,34 @@ final class SupabaseService {
       }
     }
 
-    guard let requestURL = URL(string: config.url + "/rest/v1/rpc/insert_location_event") else {
-      NSLog("SupabaseService: invalid Supabase URL — event \(event.id) stays queued for retry")
+    switch await post(function: "insert_location_event", body: body, label: "event \(event.id)") {
+    case .success:
+      dbHelper.markSynced(id: event.id)
+      return .success
+    case .rejected:
+      dbHelper.markRejected(id: event.id)
+      return .rejected
+    case .retryable:
+      return .retryable
+    }
+  }
+
+  /// Calls a device-signed RPC (insert_location_event, start_work_session_from_device). No user
+  /// token is needed: the payload is signed with the device secret and the server checks it.
+  func callSignedRpc(_ function: String, payload: String) async -> PushResult {
+    // The Keychain can be unreadable (e.g. before first unlock after a reboot). That is temporary.
+    guard let deviceToken = authenticator.deviceToken else { return .retryable }
+    let hmac = authenticator.computeHmac(payload)
+    guard !hmac.isEmpty else { return .retryable }
+    let body: [String: String] = ["p_payload": payload, "p_device_token": deviceToken, "p_hmac": hmac]
+    guard let data = try? JSONSerialization.data(withJSONObject: body, options: []) else { return .rejected }
+    return await post(function: function, body: data, label: function)
+  }
+
+  /// Posts a signed body to /rest/v1/rpc/[function] and classifies the response.
+  private func post(function: String, body: Data, label: String) async -> PushResult {
+    guard let requestURL = URL(string: config.url + "/rest/v1/rpc/" + function) else {
+      NSLog("SupabaseService: invalid Supabase URL — \(label) stays queued for retry")
       return .retryable
     }
 
@@ -122,7 +152,7 @@ final class SupabaseService {
       response = urlResponse
     } catch {
       // No connectivity, timeout, DNS failure, etc.
-      NSLog("SupabaseService: network error for event \(event.id): \(error.localizedDescription) — stays queued for retry")
+      NSLog("SupabaseService: network error for \(label): \(error.localizedDescription) — stays queued for retry")
       return .retryable
     }
 
@@ -132,16 +162,14 @@ final class SupabaseService {
 
     let status = httpResponse.statusCode
     if (200..<300).contains(status) {
-      dbHelper.markSynced(id: event.id)
       return .success
     }
     if SupabaseService.permanentHttpCodes.contains(status) {
-      NSLog("SupabaseService: server permanently rejected event \(event.id) (HTTP \(status)) — marking rejected")
-      dbHelper.markRejected(id: event.id)
+      NSLog("SupabaseService: server permanently rejected \(label) (HTTP \(status))")
       return .rejected
     }
 
-    NSLog("SupabaseService: server returned HTTP \(status) for event \(event.id) — stays queued for retry")
+    NSLog("SupabaseService: server returned HTTP \(status) for \(label) — stays queued for retry")
     return .retryable
   }
 

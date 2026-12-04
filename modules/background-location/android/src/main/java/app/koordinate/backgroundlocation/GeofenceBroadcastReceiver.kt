@@ -12,12 +12,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 class GeofenceBroadcastReceiver : BroadcastReceiver() {
     private val TAG = "GeofenceReceiver"
 
     companion object {
-        // Shared scope for all geofence events — outlives individual receiver instances
+        // Shared scope for all geofence events â€” outlives individual receiver instances
         // (BroadcastReceiver is reinstantiated per event) but is bounded to the process.
         // SupervisorJob means one failed event doesn't cancel other in-flight events.
         private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -45,19 +46,32 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
 
         Log.d(TAG, "Transition: $transition, IDs: $triggeringIds at $lat, $lon")
 
+        // Auto check-in geofences (registered by AutoCheckInManager, IDs start with "auto:").
+        // Only DWELL is registered for them: the worker has been inside for 60 seconds.
+        val autoCheckInIds = triggeringIds.filter { it.startsWith(AutoCheckInStore.GEOFENCE_ID_PREFIX) }
+        if (autoCheckInIds.isNotEmpty()) {
+            if (transition == Geofence.GEOFENCE_TRANSITION_DWELL) {
+                val pendingResult = goAsync()
+                receiverScope.launch {
+                    try {
+                        // Background broadcasts may run for about a minute; stay well inside that.
+                        withTimeout(50_000L) {
+                            AutoCheckInManager.handleDwell(context, autoCheckInIds, location)
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Auto check-in failed: ${e.message}")
+                        LocationFileLogger.e(context, "AutoCheckIn", "Auto check-in failed: ${e.message}")
+                    } finally {
+                        pendingResult.finish()
+                    }
+                }
+            }
+            return
+        }
+
         if (transition == Geofence.GEOFENCE_TRANSITION_ENTER || transition == Geofence.GEOFENCE_TRANSITION_EXIT) {
             val sharedPrefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
-            
-            // Check if this is passive monitoring (auto check-in) or active tracking
-            val isPassiveMonitoring = sharedPrefs.getBoolean(Constants.KEY_IS_PASSIVE_MONITORING, false)
-            
-            if (isPassiveMonitoring) {
-                // Handle passive monitoring transition (auto check-in)
-                handlePassiveMonitoringTransition(context, transition, triggeringIds, location, sharedPrefs)
-                return
-            }
-            
-            // Active tracking logic continues below...
+
             val workerId = sharedPrefs.getString(Constants.KEY_WORKER_ID, null)
             val companyId = sharedPrefs.getString(Constants.KEY_COMPANY_ID, null)
             val supabaseUrl = sharedPrefs.getString(Constants.KEY_SUPABASE_URL, null)
@@ -103,21 +117,21 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                         
                         if (!canTriggerTransition) {
                             val qualityInfo = qualityResult?.let { "${it.source.label}, trust: ${it.trustScore}%" } ?: "too poor quality"
-                            Log.w(TAG, "⚠️ Geofence $eventType blocked by quality check: $qualityInfo")
+                            Log.w(TAG, "âš ï¸ Geofence $eventType blocked by quality check: $qualityInfo")
                             LocationFileLogger.w(
                                 context,
                                 "Geofence",
-                                "⚠️ Geofence $eventType blocked: quality check failed (got: $qualityInfo)"
+                                "âš ï¸ Geofence $eventType blocked: quality check failed (got: $qualityInfo)"
                             )
                             
                             // CRITICAL FIX: For EXIT events, trigger EXIT_PENDING mode to verify with GPS
                             // instead of just ignoring the exit signal
                             if (transition == Geofence.GEOFENCE_TRANSITION_EXIT) {
-                                Log.d(TAG, "🔍 Poor quality exit signal - triggering EXIT_PENDING mode for GPS verification")
+                                Log.d(TAG, "ðŸ” Poor quality exit signal - triggering EXIT_PENDING mode for GPS verification")
                                 LocationFileLogger.w(
                                     context,
                                     "Geofence",
-                                    "🔍 Possible exit detected (low quality signal) → activating EXIT_PENDING mode for GPS verification"
+                                    "ðŸ” Possible exit detected (low quality signal) â†’ activating EXIT_PENDING mode for GPS verification"
                                 )
                                 
                                 // Switch to EXIT_PENDING mode to force HIGH_ACCURACY GPS verification
@@ -171,11 +185,11 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                         }
                         
                         if (wasInside.isEmpty()) {
-                            Log.w(TAG, "⚠️ Exit event triggered for geofences never entered: $triggeringIds. Ignoring.")
+                            Log.w(TAG, "âš ï¸ Exit event triggered for geofences never entered: $triggeringIds. Ignoring.")
                             LocationFileLogger.w(
                                 context,
                                 "Geofence",
-                                "⚠️ Exit blocked: worker never entered geofences $triggeringIds"
+                                "âš ï¸ Exit blocked: worker never entered geofences $triggeringIds"
                             )
                             return@launch  // Don't send any events
                         }
@@ -206,58 +220,5 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                 }
             }
         }
-    }
-
-    /**
-     * Handle geofence transitions during passive monitoring (auto check-in mode).
-     * This inserts enter_geofence/exit_geofence events into location_events table
-     * WITHOUT starting active GPS tracking. The React Native layer polls this table
-     * and triggers auto check-in after 60s verification delay.
-     */
-    private fun handlePassiveMonitoringTransition(
-        context: Context,
-        transition: Int,
-        triggeringIds: List<String>,
-        location: android.location.Location?,
-        sharedPrefs: android.content.SharedPreferences
-    ) {
-        val workerId = sharedPrefs.getString(Constants.KEY_WORKER_ID, null)
-        if (workerId == null) {
-            Log.e(TAG, "Passive monitoring: workerId is null")
-            return
-        }
-
-        // For passive monitoring, we insert events locally (React Native will sync them)
-        val eventType = if (transition == Geofence.GEOFENCE_TRANSITION_ENTER) "enter_geofence" else "exit_geofence"
-        val lat = location?.latitude ?: 0.0
-        val lon = location?.longitude ?: 0.0
-        val timestamp = Constants.eventTimeFor(location)
-        
-        Log.d(TAG, "✅ Passive monitoring $eventType for ${triggeringIds.joinToString()} - will trigger auto check-in after 60s verification")
-        LocationFileLogger.i(
-            context,
-            "Geofence",
-            "🟢 PASSIVE $eventType for ${triggeringIds.firstOrNull()?.take(8)} - awaiting auto check-in"
-        )
-
-        // Insert events into local database (React Native will poll and handle auto check-in)
-        val dbHelper = LocationDbHelper(context)
-        triggeringIds.forEach { assignmentId ->
-            val eventId = java.util.UUID.randomUUID().toString()
-            dbHelper.insertLocationEvent(
-                id = eventId,
-                timestamp = timestamp,
-                companyId = "", // Will be filled by React Native during auto check-in
-                type = eventType,
-                assignmentId = assignmentId,
-                workerId = workerId,
-                latitude = lat,
-                longitude = lon,
-                notes = "Passive monitoring $eventType - awaiting auto check-in",
-                synced = 0 // 0 = not synced
-            )
-        }
-
-        Log.d(TAG, "Passive monitoring: Inserted ${triggeringIds.size} $eventType events into local database")
     }
 }
