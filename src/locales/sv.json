@@ -488,7 +488,20 @@
                                       "noWorkers":  "Inga medarbetare an.",
                                       "siteFallback":  "Plats",
                                       "projectFallback":  "Projekt",
-                                      "locationFallback":  "Plats"
+                                      "locationFallback":  "Plats",
+                                      "qaPlanTomorrow":  "Planera i morgon",
+                                      "qaTimeOff":  "Registrera frånvaro",
+                                      "qaTimeOffSub":  "Sjukdom eller semester",
+                                      "qaPayroll":  "Gör lönekörning",
+                                      "qaInvite":  "Bjud in medarbetare",
+                                      "qaInviteSub":  "Lägg till någon i ditt team",
+                                      "qaOpenSessions":  "Ej utcheckade",
+                                      "qaOpenSessionsSub":  "Incheckad i mer än {{hours}} timmar",
+                                      "qaMissingRates":  "Saknar timtaxa",
+                                      "qaMissingRatesSub":  "Behövs för att räkna ut lönen",
+                                      "qaPickWorker":  "Välj en medarbetare",
+                                      "qaSearchWorkers":  "Sök medarbetare...",
+                                      "qaNoResults":  "Inga träffar"
                                   },
                     "employees":  {
                                       "title":  "Team",

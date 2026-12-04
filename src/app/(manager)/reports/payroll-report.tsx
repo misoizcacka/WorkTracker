@@ -4,7 +4,7 @@ import { Text } from '../../../components/Themed';
 import AnimatedScreen from '../../../components/AnimatedScreen';
 import { theme } from '../../../theme';
 import { supabase } from '../../../utils/supabase';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import moment from 'moment';
 import * as XLSX from 'xlsx-js-style';
@@ -40,13 +40,31 @@ const PayrollReport = () => {
   const visibleWorkerIds = useMemo(() => new Set(employees.filter(employee => employee.role === 'worker').map(employee => employee.id)), [employees]);
   const showDATEVExport = userCompanyCountry === 'DE' || userCompanyCountry === 'AT';
   
+  // The dashboard's "Run payroll" opens a month with ?year=2026&month=11 (1-12).
+  const params = useLocalSearchParams<{ year?: string; month?: string }>();
+  const paramMonth = (() => {
+    const year = Number(params.year);
+    const month = Number(params.month);
+    return Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12 && year >= 2000
+      ? { year, month }
+      : null;
+  })();
+
   // Date range mode: 'month' or 'custom'
   const [dateMode, setDateMode] = useState<'month' | 'custom'>('month');
   const [selectedSegmentIndex, setSelectedSegmentIndex] = useState(0);
-  const [selectedMonth, setSelectedMonth] = useState(moment().month() + 1);
-  const [selectedYear, setSelectedYear] = useState(moment().year());
+  const [selectedMonth, setSelectedMonth] = useState(paramMonth?.month ?? moment().month() + 1);
+  const [selectedYear, setSelectedYear] = useState(paramMonth?.year ?? moment().year());
   const [startDate, setStartDate] = useState(moment().startOf('month').toDate());
   const [endDate, setEndDate] = useState(moment().endOf('month').toDate());
+
+  useEffect(() => {
+    if (!paramMonth) return;
+    setDateMode('month');
+    setSelectedSegmentIndex(0);
+    setSelectedYear(paramMonth.year);
+    setSelectedMonth(paramMonth.month);
+  }, [params.year, params.month]);
   
   const [reportData, setReportData] = useState<PayrollReportItem[]>([]);
   const [loading, setLoading] = useState(false);

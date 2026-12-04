@@ -488,7 +488,20 @@
                                       "noWorkers":  "Aucun travailleur pour l\u0027instant.",
                                       "siteFallback":  "Site",
                                       "projectFallback":  "Projet",
-                                      "locationFallback":  "Emplacement"
+                                      "locationFallback":  "Emplacement",
+                                      "qaPlanTomorrow":  "Planifier demain",
+                                      "qaTimeOff":  "Saisir une absence",
+                                      "qaTimeOffSub":  "Maladie ou congés",
+                                      "qaPayroll":  "Préparer la paie",
+                                      "qaInvite":  "Inviter un travailleur",
+                                      "qaInviteSub":  "Ajoutez quelqu'un à votre équipe",
+                                      "qaOpenSessions":  "Sorties non pointées",
+                                      "qaOpenSessionsSub":  "Pointé depuis plus de {{hours}} heures",
+                                      "qaMissingRates":  "Taux horaires manquants",
+                                      "qaMissingRatesSub":  "Nécessaires pour calculer la paie",
+                                      "qaPickWorker":  "Choisir un travailleur",
+                                      "qaSearchWorkers":  "Rechercher des travailleurs...",
+                                      "qaNoResults":  "Aucun résultat"
                                   },
                     "employees":  {
                                       "title":  "Equipe",

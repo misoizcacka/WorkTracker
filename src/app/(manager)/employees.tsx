@@ -1,4 +1,4 @@
-import React, { useState, useContext, useMemo } from "react";
+import React, { useState, useContext, useMemo, useEffect } from "react";
 import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Share, Modal } from 'react-native';
 import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
@@ -19,7 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Dropdown } from '../../components/Dropdown';
 import UserAvatar from "../../components/UserAvatar";
 import { useSession } from "../../context/AuthContext";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import HourlyRateModal from "../../components/HourlyRateModal";
 import { useTranslation } from 'react-i18next';
 
@@ -241,6 +241,15 @@ export default function ManagerEmployees() {
     }
     setInviteModalVisible(true);
   };
+
+  // The dashboard's "Invite worker" opens this screen with ?invite=1.
+  const params = useLocalSearchParams<{ invite?: string }>();
+  useEffect(() => {
+    if (params.invite !== '1') return;
+    router.setParams({ invite: undefined });
+    handleInvite();
+  }, [params.invite]);
+
   const handleEdit = (employee: Employee) => { // Only active employees can be edited
     setSelectedEmployee(employee);
     setEditModalVisible(true);

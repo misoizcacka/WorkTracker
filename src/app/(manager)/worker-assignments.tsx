@@ -7,6 +7,7 @@ import { DragDropContext, DropResult, Droppable } from '@hello-pangea/dnd';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import SubNavBar from '~/components/SubNavBar';
 import { useTranslation } from 'react-i18next';
+import { useLocalSearchParams } from 'expo-router';
 
 // NEW: Use new types for AssignmentsContext
 import { Employee, Project, CommonLocation, AssignmentRecord, ProcessedAssignmentStep } from '~/types';
@@ -58,7 +59,19 @@ export default function ProjectAssignmentScreen() {
     updateAssignmentStartTime,
   } = useAssignments();
 
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  // The dashboard's "Plan tomorrow" opens this screen with ?date=YYYY-MM-DD.
+  const { date: dateParam } = useLocalSearchParams<{ date?: string }>();
+  const parseDateParam = (value?: string) => {
+    const m = value ? moment(value, 'YYYY-MM-DD', true) : null;
+    return m?.isValid() ? m.toDate() : null;
+  };
+
+  const [selectedDate, setSelectedDate] = useState<Date>(() => parseDateParam(dateParam) ?? new Date());
+
+  useEffect(() => {
+    const parsed = parseDateParam(dateParam);
+    if (parsed) setSelectedDate(prev => (moment(prev).isSame(parsed, 'day') ? prev : parsed));
+  }, [dateParam]);
   // NEW: State for SetAssignmentTimeModal, uses editingStep
   const [isSetTimeModalVisible, setIsSetTimeModalVisible] = useState(false);
   const [editingStep, setEditingStep] = useState<{workerId: string, stepId: string, startTime: string | null} | null>(null);

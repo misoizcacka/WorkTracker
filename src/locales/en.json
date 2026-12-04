@@ -481,7 +481,20 @@
       "noWorkers": "No workers yet.",
       "siteFallback": "Site",
       "projectFallback": "Project",
-      "locationFallback": "Location"
+      "locationFallback": "Location",
+      "qaPlanTomorrow": "Plan tomorrow",
+      "qaTimeOff": "Record time off",
+      "qaTimeOffSub": "Sick leave or vacation",
+      "qaPayroll": "Run payroll",
+      "qaInvite": "Invite worker",
+      "qaInviteSub": "Add someone to your team",
+      "qaOpenSessions": "Missing check-outs",
+      "qaOpenSessionsSub": "Checked in for more than {{hours}} hours",
+      "qaMissingRates": "Missing hourly rates",
+      "qaMissingRatesSub": "Needed to calculate payroll",
+      "qaPickWorker": "Choose a worker",
+      "qaSearchWorkers": "Search workers...",
+      "qaNoResults": "No matches"
     },
     "employees": {
       "title": "Team",

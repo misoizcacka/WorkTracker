@@ -488,7 +488,20 @@
                                       "noWorkers":  "Nog geen medewerkers.",
                                       "siteFallback":  "Locatie",
                                       "projectFallback":  "Project",
-                                      "locationFallback":  "Plaats"
+                                      "locationFallback":  "Plaats",
+                                      "qaPlanTomorrow":  "Morgen plannen",
+                                      "qaTimeOff":  "Afwezigheid registreren",
+                                      "qaTimeOffSub":  "Ziekte of vakantie",
+                                      "qaPayroll":  "Salaris berekenen",
+                                      "qaInvite":  "Medewerker uitnodigen",
+                                      "qaInviteSub":  "Voeg iemand toe aan je team",
+                                      "qaOpenSessions":  "Niet uitgecheckt",
+                                      "qaOpenSessionsSub":  "Al meer dan {{hours}} uur ingecheckt",
+                                      "qaMissingRates":  "Ontbrekende uurtarieven",
+                                      "qaMissingRatesSub":  "Nodig om het salaris te berekenen",
+                                      "qaPickWorker":  "Kies een medewerker",
+                                      "qaSearchWorkers":  "Medewerkers zoeken...",
+                                      "qaNoResults":  "Geen resultaten"
                                   },
                     "employees":  {
                                       "title":  "Team",

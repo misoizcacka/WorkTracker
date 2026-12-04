@@ -481,7 +481,20 @@
       "noWorkers": "Još nema radnika.",
       "siteFallback": "Lokacija",
       "projectFallback": "Projekat",
-      "locationFallback": "Mesto"
+      "locationFallback": "Mesto",
+      "qaPlanTomorrow": "Planiraj sutra",
+      "qaTimeOff": "Upiši odsustvo",
+      "qaTimeOffSub": "Bolovanje ili godišnji odmor",
+      "qaPayroll": "Obračun plata",
+      "qaInvite": "Pozovi radnika",
+      "qaInviteSub": "Dodaj nekoga u tim",
+      "qaOpenSessions": "Nedostaje odjava",
+      "qaOpenSessionsSub": "Prijavljeni duže od {{hours}} sati",
+      "qaMissingRates": "Nedostaje satnica",
+      "qaMissingRatesSub": "Potrebna za obračun plata",
+      "qaPickWorker": "Izaberi radnika",
+      "qaSearchWorkers": "Pretraži radnike...",
+      "qaNoResults": "Nema rezultata"
     },
     "employees": {
       "title": "Tim",

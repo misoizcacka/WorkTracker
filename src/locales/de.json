@@ -508,7 +508,20 @@
       "noWorkers": "Noch keine Mitarbeiter.",
       "siteFallback": "Standort",
       "projectFallback": "Projekt",
-      "locationFallback": "Ort"
+      "locationFallback": "Ort",
+      "qaPlanTomorrow": "Morgen planen",
+      "qaTimeOff": "Abwesenheit eintragen",
+      "qaTimeOffSub": "Krankheit oder Urlaub",
+      "qaPayroll": "Gehaltsabrechnung erstellen",
+      "qaInvite": "Mitarbeiter einladen",
+      "qaInviteSub": "Jemanden zum Team hinzufügen",
+      "qaOpenSessions": "Nicht ausgecheckt",
+      "qaOpenSessionsSub": "Seit über {{hours}} Stunden eingecheckt",
+      "qaMissingRates": "Fehlende Stundensätze",
+      "qaMissingRatesSub": "Für die Gehaltsabrechnung nötig",
+      "qaPickWorker": "Mitarbeiter auswählen",
+      "qaSearchWorkers": "Mitarbeiter suchen...",
+      "qaNoResults": "Keine Treffer"
     },
     "employees": {
       "title": "Team",

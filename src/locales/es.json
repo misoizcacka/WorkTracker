@@ -488,7 +488,20 @@
                                       "noWorkers":  "Aun no hay trabajadores.",
                                       "siteFallback":  "Sitio",
                                       "projectFallback":  "Proyecto",
-                                      "locationFallback":  "Ubicación"
+                                      "locationFallback":  "Ubicación",
+                                      "qaPlanTomorrow":  "Planificar mañana",
+                                      "qaTimeOff":  "Registrar ausencia",
+                                      "qaTimeOffSub":  "Baja por enfermedad o vacaciones",
+                                      "qaPayroll":  "Preparar nómina",
+                                      "qaInvite":  "Invitar trabajador",
+                                      "qaInviteSub":  "Añade a alguien a tu equipo",
+                                      "qaOpenSessions":  "Salidas sin registrar",
+                                      "qaOpenSessionsSub":  "Con entrada registrada hace más de {{hours}} horas",
+                                      "qaMissingRates":  "Faltan tarifas por hora",
+                                      "qaMissingRatesSub":  "Necesarias para calcular la nómina",
+                                      "qaPickWorker":  "Elige un trabajador",
+                                      "qaSearchWorkers":  "Buscar trabajadores...",
+                                      "qaNoResults":  "Sin resultados"
                                   },
                     "employees":  {
                                       "title":  "Equipo",

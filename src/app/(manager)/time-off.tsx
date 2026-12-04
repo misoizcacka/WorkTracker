@@ -16,6 +16,7 @@ import { Button } from '~/components/Button';
 import UserAvatar from '~/components/UserAvatar';
 import CrossPlatformDatePicker from '../../components/CrossPlatformDatePicker';
 import { useTranslation } from 'react-i18next';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSession } from '~/context/AuthContext';
 import Toast from 'react-native-toast-message';
 
@@ -95,6 +96,18 @@ const TimeOffPage = () => {
     });
     setModalVisible(true);
   };
+
+  // The dashboard's "Record time off" opens this screen with ?workerId=…&new=1.
+  const router = useRouter();
+  const params = useLocalSearchParams<{ workerId?: string; new?: string }>();
+  useEffect(() => {
+    if (!params.workerId) return;
+    const worker = employees.find((e: Employee) => e.id === params.workerId);
+    if (!worker) return; // employees not loaded yet; runs again when they are
+    setSelectedWorker(worker);
+    if (params.new === '1') openCreateModal();
+    router.setParams({ workerId: undefined, new: undefined });
+  }, [params.workerId, employees]);
 
   const openEditModal = (record: TimeOffRecord) => {
     setEditingRecord(record);

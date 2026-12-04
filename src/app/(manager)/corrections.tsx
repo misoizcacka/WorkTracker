@@ -8,7 +8,8 @@ import SubNavBar from '../../components/SubNavBar';
 import { Card } from '../../components/Card';
 import { theme } from '../../theme';
 import { EmployeesContext } from '../../context/EmployeesContext';
-import { useState, useContext, useMemo, useEffect } from 'react';
+import { useState, useContext, useMemo, useEffect, useRef } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../utils/supabase';
 import { WorkSession, Employee } from '~/types';
 import ThemedInput from '~/components/ThemedInput';
@@ -92,6 +93,36 @@ const CorrectionsPage = () => {
     useEffect(() => {
         fetchSessions();
     }, [selectedWorker, selectedMonth, selectedYear]);
+
+    // The dashboard's "Missing check-outs" opens a session here:
+    // ?workerId=…&sessionId=…&date=YYYY-MM-DD (the session's start day).
+    const router = useRouter();
+    const params = useLocalSearchParams<{ workerId?: string; sessionId?: string; date?: string }>();
+    const pendingSessionIdRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!params.workerId) return;
+        const worker = employees.find((e: Employee) => e.id === params.workerId);
+        if (!worker) return; // employees not loaded yet; runs again when they are
+        const day = params.date ? moment(params.date, 'YYYY-MM-DD', true) : null;
+        if (day?.isValid()) {
+            setSelectedYear(day.year());
+            setSelectedMonth(day.month() + 1);
+        }
+        setSelectedWorker(worker);
+        pendingSessionIdRef.current = params.sessionId ?? null;
+        router.setParams({ workerId: undefined, sessionId: undefined, date: undefined });
+    }, [params.workerId, employees]);
+
+    useEffect(() => {
+        const id = pendingSessionIdRef.current;
+        if (!id || loading) return;
+        const session = sessions.find(s => s.id === id);
+        if (session) {
+            pendingSessionIdRef.current = null;
+            openEditModal(session);
+        }
+    }, [sessions, loading]);
 
     const openEditModal = (session: WorkSession) => {
         setEditingSession(session);

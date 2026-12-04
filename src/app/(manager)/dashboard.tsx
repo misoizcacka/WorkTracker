@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Platform, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSession } from '../../context/AuthContext';
 import { supabase } from '../../utils/supabase';
@@ -13,6 +13,8 @@ import { EmployeesContext } from '../../context/EmployeesContext';
 import moment from 'moment';
 import { useTranslation } from 'react-i18next';
 import { getCurrencySymbol } from '../../utils/currency';
+import QuickPickModal, { QuickPickItem } from '../../components/QuickPickModal';
+import HourlyRateModal from '../../components/HourlyRateModal';
 
 interface DashboardStats {
   totalWorkers: number;
@@ -31,7 +33,15 @@ interface DashboardStats {
   unassignedCount: number;
   monthToDatePay: number | null; // null if no rates set at all
   missingRatesCount: number;     // workers with no rate set this month
+  missingRateWorkerIds: string[];
 }
+
+/** An open session older than this is shown as a probably forgotten check-out. */
+const FORGOTTEN_CHECKOUT_HOURS = 14;
+/** In the first days of a month, "Run payroll" opens the month before. */
+const PAYROLL_PREVIOUS_MONTH_UNTIL_DAY = 5;
+
+type QuickPick = 'checkouts' | 'rates' | 'timeOff' | null;
 
 interface ActivityEvent {
   id: string;
@@ -65,10 +75,15 @@ export default function NewManagerDashboard() {
     unassignedCount: 0,
     monthToDatePay: null,
     missingRatesCount: 0,
+    missingRateWorkerIds: [],
   });
   
   const [activities, setActivities] = useState<ActivityEvent[]>([]);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
+  // Bumped to fetch the dashboard again, e.g. after setting an hourly rate here.
+  const [reloadKey, setReloadKey] = useState(0);
+  const [quickPick, setQuickPick] = useState<QuickPick>(null);
+  const [rateWorker, setRateWorker] = useState<{ id: string; name: string } | null>(null);
 
   const employees = employeesContext?.employees || [];
   const workers = useMemo(() => employees.filter(e => e.role === 'worker' && e.status === 'active'), [employees]);
@@ -201,6 +216,7 @@ export default function NewManagerDashboard() {
         const payrollRows = (payrollRes.data || []).filter((r: any) => visibleWorkerIds.has(r.worker_id));
         const ratedRows = payrollRows.filter((r: any) => r.total_pay !== null);
         const missingRatesCount = payrollRows.length - ratedRows.length;
+        const missingRateWorkerIds = payrollRows.filter((r: any) => r.total_pay === null).map((r: any) => r.worker_id as string);
         // Sum only workers who have rates — partial total is still useful
         const monthToDatePay = ratedRows.length > 0
           ? ratedRows.reduce((sum: number, r: any) => sum + Number(r.total_pay), 0)
@@ -243,6 +259,7 @@ export default function NewManagerDashboard() {
           unassignedCount,
           monthToDatePay,
           missingRatesCount,
+          missingRateWorkerIds,
         });
 
         const locationActivities: ActivityEvent[] = (locationsRes.data || [])
@@ -334,9 +351,141 @@ export default function NewManagerDashboard() {
       supabase.removeChannel(sessionsChannel);
       supabase.removeChannel(locationsChannel);
     };
-  }, [userCompanyId, totalWorkersCount, workers]);
+  }, [userCompanyId, totalWorkersCount, workers, reloadKey]);
 
   const currency = getCurrencySymbol(userCompanyCountry);
+  const isOwner = userRole === 'owner';
+
+  // Open sessions running much longer than a shift: the worker probably forgot to check out.
+  const forgottenCheckouts = useMemo(
+    () => stats.activeSessions
+      .filter(s => moment().diff(moment(s.start_time), 'hours') >= FORGOTTEN_CHECKOUT_HOURS)
+      .sort((a, b) => moment(a.start_time).valueOf() - moment(b.start_time).valueOf()),
+    [stats.activeSessions]
+  );
+  // Only owners can set hourly rates.
+  const missingRateWorkers = useMemo(
+    () => (isOwner ? workers.filter(w => stats.missingRateWorkerIds.includes(w.id)) : []),
+    [isOwner, workers, stats.missingRateWorkerIds]
+  );
+
+  const tomorrow = moment().add(1, 'day');
+  const payrollMonth = moment().date() <= PAYROLL_PREVIOUS_MONTH_UNTIL_DAY
+    ? moment().subtract(1, 'month')
+    : moment();
+
+  const openCorrection = (session: any) => {
+    setQuickPick(null);
+    router.push({
+      pathname: '/(manager)/corrections',
+      params: {
+        workerId: session.worker_id,
+        sessionId: session.id,
+        date: moment(session.start_time).format('YYYY-MM-DD'),
+      },
+    });
+  };
+
+  const handleForgottenCheckouts = () => {
+    if (forgottenCheckouts.length === 1) openCorrection(forgottenCheckouts[0]);
+    else setQuickPick('checkouts');
+  };
+
+  const handleMissingRates = () => {
+    if (missingRateWorkers.length === 1) {
+      setRateWorker({ id: missingRateWorkers[0].id, name: missingRateWorkers[0].full_name });
+    } else {
+      setQuickPick('rates');
+    }
+  };
+
+  const pickItems: QuickPickItem[] = quickPick === 'checkouts'
+    ? forgottenCheckouts.map(s => {
+        const worker = workers.find(w => w.id === s.worker_id);
+        const hours = moment().diff(moment(s.start_time), 'hours');
+        return {
+          id: s.id,
+          title: worker?.full_name || (s.employees as any)?.full_name || t('manager.dashboard.workerFallback'),
+          subtitle: `${moment(s.start_time).format('ddd D MMM, HH:mm')} · ${hours}h`,
+          avatarUrl: worker?.avatar_url,
+        };
+      })
+    : (quickPick === 'rates' ? missingRateWorkers : workers).map(w => ({
+        id: w.id,
+        title: w.full_name,
+        subtitle: w.employee_number ? `#${w.employee_number}` : undefined,
+        avatarUrl: w.avatar_url,
+      }));
+
+  const handlePick = (id: string) => {
+    if (quickPick === 'checkouts') {
+      const session = forgottenCheckouts.find(s => s.id === id);
+      if (session) openCorrection(session);
+      return;
+    }
+    const worker = workers.find(w => w.id === id);
+    if (!worker) return;
+    if (quickPick === 'rates') {
+      setQuickPick(null);
+      setRateWorker({ id: worker.id, name: worker.full_name });
+    } else {
+      setQuickPick(null);
+      router.push({ pathname: '/(manager)/time-off', params: { workerId: worker.id, new: '1' } });
+    }
+  };
+
+  const attentionItems = [
+    forgottenCheckouts.length > 0 && {
+      key: 'checkouts',
+      icon: 'alarm-outline' as const,
+      title: t('manager.dashboard.qaOpenSessions'),
+      subtitle: t('manager.dashboard.qaOpenSessionsSub', { hours: FORGOTTEN_CHECKOUT_HOURS }),
+      count: forgottenCheckouts.length,
+      onPress: handleForgottenCheckouts,
+    },
+    missingRateWorkers.length > 0 && {
+      key: 'rates',
+      icon: 'cash-outline' as const,
+      title: t('manager.dashboard.qaMissingRates'),
+      subtitle: t('manager.dashboard.qaMissingRatesSub'),
+      count: missingRateWorkers.length,
+      onPress: handleMissingRates,
+    },
+  ].filter(Boolean) as { key: string; icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; count: number; onPress: () => void }[];
+
+  const actionTiles: { key: string; icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; onPress: () => void }[] = [
+    {
+      key: 'plan',
+      icon: 'calendar-outline',
+      title: t('manager.dashboard.qaPlanTomorrow'),
+      subtitle: tomorrow.format('dddd, D MMM'),
+      onPress: () => router.push({ pathname: '/(manager)/worker-assignments', params: { date: tomorrow.format('YYYY-MM-DD') } }),
+    },
+    {
+      key: 'timeOff',
+      icon: 'medkit-outline',
+      title: t('manager.dashboard.qaTimeOff'),
+      subtitle: t('manager.dashboard.qaTimeOffSub'),
+      onPress: () => setQuickPick('timeOff'),
+    },
+    {
+      key: 'payroll',
+      icon: 'wallet-outline',
+      title: t('manager.dashboard.qaPayroll'),
+      subtitle: payrollMonth.format('MMMM YYYY'),
+      onPress: () => router.push({
+        pathname: '/(manager)/reports/payroll-report',
+        params: { year: String(payrollMonth.year()), month: String(payrollMonth.month() + 1) },
+      }),
+    },
+    {
+      key: 'invite',
+      icon: 'person-add-outline',
+      title: t('manager.dashboard.qaInvite'),
+      subtitle: t('manager.dashboard.qaInviteSub'),
+      onPress: () => router.push({ pathname: '/(manager)/employees', params: { invite: '1' } }),
+    },
+  ];
 
   if (isAuthLoading || isLoadingStats) {
     return (
@@ -356,6 +505,59 @@ export default function NewManagerDashboard() {
           <Text style={styles.pageTitle} fontType="bold">{t('manager.dashboard.title')}</Text>
           <Text style={styles.pageSubtitle}>{userCompanyName}</Text>
         </View>
+
+        {/* Quick actions: things that need fixing first, then the everyday tasks */}
+        <Card style={styles.sectionCard}>
+          <Text style={styles.sectionTitle} fontType="bold">{t('manager.dashboard.quickActions')}</Text>
+
+          {attentionItems.length > 0 && (
+            <View style={styles.attentionList}>
+              {attentionItems.map(item => (
+                <Pressable
+                  key={item.key}
+                  onPress={item.onPress}
+                  style={(state: any) => [
+                    styles.attentionRow,
+                    state.hovered && styles.attentionRowHovered,
+                    state.pressed && styles.pressed,
+                  ]}
+                >
+                  <View style={styles.attentionIcon}>
+                    <Ionicons name={item.icon} size={20} color={theme.colors.primary} />
+                  </View>
+                  <View style={styles.attentionText}>
+                    <Text style={styles.attentionTitle} fontType="bold">{item.title}</Text>
+                    <Text style={styles.attentionSubtitle} numberOfLines={2}>{item.subtitle}</Text>
+                  </View>
+                  <View style={styles.countPill}>
+                    <Text style={styles.countPillText} fontType="bold">{item.count}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={theme.colors.disabledText} />
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          <View style={styles.quickActionsGrid}>
+            {actionTiles.map(tile => (
+              <Pressable
+                key={tile.key}
+                onPress={tile.onPress}
+                style={(state: any) => [
+                  styles.quickActionTile,
+                  state.hovered && styles.quickActionTileHovered,
+                  state.pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.quickActionIcon}>
+                  <Ionicons name={tile.icon} size={20} color={theme.colors.primary} />
+                </View>
+                <Text style={styles.quickActionTitle} fontType="bold" numberOfLines={1}>{tile.title}</Text>
+                <Text style={styles.quickActionSubtitle} numberOfLines={1}>{tile.subtitle}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
 
         <View style={styles.dashboardContent}>
           <View style={styles.column}>
@@ -598,34 +800,35 @@ export default function NewManagerDashboard() {
                 ))
               )}
             </Card>
-
-            {/* 8. Quick Actions */}
-            <Card style={styles.sectionCard}>
-              <Text style={styles.sectionTitle} fontType="bold">{t('manager.dashboard.quickActions')}</Text>
-              <View style={styles.quickActionsGrid}>
-                <TouchableOpacity style={styles.quickActionButton} onPress={() => router.push('/(manager)/employees')}>
-                  <Ionicons name="person-add-outline" size={24} color={theme.colors.primary} />
-                  <Text style={styles.quickActionLabel}>{t('manager.dashboard.addWorker')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.quickActionButton} onPress={() => router.push('/(manager)/reports')}>
-                  <Ionicons name="document-text-outline" size={24} color={theme.colors.primary} />
-                  <Text style={styles.quickActionLabel}>{t('manager.sidebar.reports')}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.quickActionButton} onPress={() => router.push('/(manager)/projects')}>
-                  <Ionicons name="folder-outline" size={24} color={theme.colors.primary} />
-                  <Text style={styles.quickActionLabel}>{t('manager.dashboard.projects')}</Text>
-                </TouchableOpacity>
-                {userRole === 'owner' ? (
-                  <TouchableOpacity style={styles.quickActionButton} onPress={() => router.push('/(manager)/subscription')}>
-                    <Ionicons name="card-outline" size={24} color={theme.colors.primary} />
-                    <Text style={styles.quickActionLabel}>{t('manager.dashboard.billing')}</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            </Card>
           </View>
         </View>
       </ScrollView>
+
+      <QuickPickModal
+        visible={quickPick !== null}
+        title={quickPick === 'checkouts' ? t('manager.dashboard.qaOpenSessions') : t('manager.dashboard.qaPickWorker')}
+        subtitle={
+          quickPick === 'checkouts' ? t('manager.dashboard.qaOpenSessionsSub', { hours: FORGOTTEN_CHECKOUT_HOURS })
+          : quickPick === 'rates' ? t('manager.dashboard.qaMissingRatesSub')
+          : quickPick === 'timeOff' ? t('manager.dashboard.qaTimeOff')
+          : undefined
+        }
+        items={pickItems}
+        onSelect={handlePick}
+        onClose={() => setQuickPick(null)}
+        searchPlaceholder={t('manager.dashboard.qaSearchWorkers')}
+        emptyText={workers.length === 0 ? t('manager.dashboard.noWorkers') : t('manager.dashboard.qaNoResults')}
+      />
+
+      {rateWorker && userCompanyId && (
+        <HourlyRateModal
+          visible
+          onClose={() => { setRateWorker(null); setReloadKey(k => k + 1); }}
+          employeeId={rateWorker.id}
+          companyId={userCompanyId}
+          employeeName={rateWorker.name}
+        />
+      )}
     </AnimatedScreen>
   );
 }
@@ -814,24 +1017,92 @@ const styles = StyleSheet.create({
   quickActionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: theme.spacing(2),
+    gap: theme.spacing(1.5),
   },
-  quickActionButton: {
-    width: '47%',
-    aspectRatio: 1.2,
+  quickActionTile: {
+    flexGrow: 1,
+    flexBasis: 140,
     backgroundColor: theme.colors.background,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.borderColor,
+    padding: theme.spacing(2),
+    alignItems: 'flex-start',
+  },
+  quickActionTileHovered: {
+    borderColor: theme.colors.headingText,
+  },
+  quickActionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.primary + '10',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: theme.spacing(1),
+    marginBottom: theme.spacing(1.5),
   },
-  quickActionLabel: {
-    marginTop: theme.spacing(1),
-    fontSize: theme.fontSizes.sm,
+  quickActionTitle: {
+    fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
-    textAlign: 'center',
+  },
+  quickActionSubtitle: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    marginTop: 2,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  attentionList: {
+    gap: theme.spacing(1),
+    marginBottom: theme.spacing(2),
+  },
+  attentionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(1.5),
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+    borderRadius: theme.radius.lg,
+    paddingVertical: theme.spacing(1.5),
+    paddingHorizontal: theme.spacing(2),
+  },
+  attentionRowHovered: {
+    borderColor: theme.colors.headingText,
+  },
+  attentionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.primary + '10',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  attentionText: {
+    flex: 1,
+  },
+  attentionTitle: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+  },
+  attentionSubtitle: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    marginTop: 2,
+  },
+  countPill: {
+    minWidth: 28,
+    height: 28,
+    paddingHorizontal: theme.spacing(1),
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.secondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  countPillText: {
+    fontSize: theme.fontSizes.sm,
+    color: '#FFFFFF',
   },
   statsGrid: {
     flexDirection: 'row',

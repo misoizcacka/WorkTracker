@@ -488,7 +488,20 @@
                                       "noWorkers":  "Brak pracownikow.",
                                       "siteFallback":  "Miejsce",
                                       "projectFallback":  "Projekt",
-                                      "locationFallback":  "Lokalizacja"
+                                      "locationFallback":  "Lokalizacja",
+                                      "qaPlanTomorrow":  "Zaplanuj jutro",
+                                      "qaTimeOff":  "Dodaj nieobecność",
+                                      "qaTimeOffSub":  "Zwolnienie lekarskie lub urlop",
+                                      "qaPayroll":  "Przygotuj listę płac",
+                                      "qaInvite":  "Zaproś pracownika",
+                                      "qaInviteSub":  "Dodaj kogoś do zespołu",
+                                      "qaOpenSessions":  "Brak wymeldowania",
+                                      "qaOpenSessionsSub":  "Zameldowani od ponad {{hours}} godzin",
+                                      "qaMissingRates":  "Brak stawek godzinowych",
+                                      "qaMissingRatesSub":  "Potrzebne do rozliczenia płac",
+                                      "qaPickWorker":  "Wybierz pracownika",
+                                      "qaSearchWorkers":  "Szukaj pracowników...",
+                                      "qaNoResults":  "Brak wyników"
                                   },
                     "employees":  {
                                       "title":  "Zespol",
