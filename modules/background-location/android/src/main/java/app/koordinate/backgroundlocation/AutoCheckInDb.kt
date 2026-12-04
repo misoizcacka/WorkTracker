@@ -2,31 +2,40 @@ package app.koordinate.backgroundlocation
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** A check-in started on the phone that still has to reach (or was refused by) the server. */
-data class PendingAutoCheckIn(
+/** One row of auto_checkins (see AUTO_CHECKIN.md). */
+data class AutoCheckInRow(
     val id: String,          // work session ID
     val payload: String,     // JSON text that gets signed and sent as-is
+    val workerId: String,
+    val companyId: String,
     val assignmentId: String,
+    val siteKey: String,
     val localDate: String,
-    val status: Int
+    val startTime: String,
+    val assignedDate: String,
+    val sortKey: String,
+    val refId: String,
+    val refType: String,
+    val status: Int,
+    val ended: Int
 )
 
 /**
- * Auto check-in rows in the app's SQLite file (the one expo-sqlite opens), so the app sees them.
- *  - local_work_sessions: the same table the app uses, so the app shows the worker as checked in,
- *    even offline. Rows are written with synced = 0.
- *  - pending_auto_checkins: the upload queue. The app's own session sync skips sessions that are
- *    still queued here, so auto check-ins always reach the server through
- *    start_work_session_from_device and its checks.
- * The app creates both tables too (src/db/database.ts); the schemas must match.
+ * Auto check-in rows in the NATIVE SQLite file (databases/workhourstracker.db, the file
+ * LocationDbHelper uses). Never the app's expo-sqlite file: expo-sqlite bundles its own SQLite
+ * library, and two libraries on one file can corrupt it. The app reads the rows through
+ * getAutoCheckIns(). Rows are never deleted here.
+ *
+ * used_sites remembers the sites where a session was started today (manual or auto), so an
+ * arrival after a check-out on site doesn't check the worker in again.
  */
 class AutoCheckInDb(private val context: Context) {
 
@@ -34,59 +43,65 @@ class AutoCheckInDb(private val context: Context) {
         private const val TAG = "AutoCheckInDb"
         private const val DATABASE_NAME = "workhourstracker.db"
 
-        const val STATUS_PENDING = 0
-        const val STATUS_SYNCED = 1
+        const val STATUS_QUEUED = 0
+        const val STATUS_CREATED = 1
         const val STATUS_REJECTED = 2
         const val STATUS_ALREADY_CHECKED_IN = 3
+        const val STATUS_OPEN_SESSION_EARLIER = 4
+        const val STATUS_CANCELLED = 5
 
-        private const val CREATE_PENDING_SQL = """
-            CREATE TABLE IF NOT EXISTS pending_auto_checkins (
+        private const val CREATE_AUTO_CHECKINS_SQL = """
+            CREATE TABLE IF NOT EXISTS auto_checkins (
                 id TEXT PRIMARY KEY NOT NULL,
                 payload TEXT NOT NULL,
+                worker_id TEXT NOT NULL,
+                company_id TEXT NOT NULL,
                 assignment_id TEXT NOT NULL,
+                site_key TEXT NOT NULL,
                 local_date TEXT NOT NULL,
-                status INTEGER DEFAULT 0 NOT NULL,
-                created_at TEXT NOT NULL
+                start_time TEXT NOT NULL,
+                assigned_date TEXT NOT NULL,
+                sort_key TEXT NOT NULL,
+                ref_id TEXT NOT NULL,
+                ref_type TEXT NOT NULL,
+                status INTEGER NOT NULL DEFAULT 0,
+                ended INTEGER NOT NULL DEFAULT 0,
+                app_seen_status INTEGER,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
             );
         """
 
-        // Same columns as CREATE_LOCAL_WORK_SESSIONS_TABLE_SQL in src/db/database.ts
-        private const val CREATE_SESSIONS_SQL = """
-            CREATE TABLE IF NOT EXISTS local_work_sessions (
-                id TEXT PRIMARY KEY NOT NULL,
-                created_at TEXT NOT NULL,
-                company_id TEXT NOT NULL,
-                worker_id TEXT NOT NULL,
-                assignment_id TEXT NOT NULL,
-                start_time TEXT NOT NULL,
-                end_time TEXT,
-                total_break_minutes INTEGER DEFAULT 0 NOT NULL,
-                correction_minutes INTEGER DEFAULT 0 NOT NULL,
-                assigned_date TEXT,
-                sort_key TEXT,
-                ref_id TEXT,
-                ref_type TEXT,
-                synced INTEGER DEFAULT 0 NOT NULL
+        private const val CREATE_USED_SITES_SQL = """
+            CREATE TABLE IF NOT EXISTS used_sites (
+                site_key TEXT NOT NULL,
+                local_date TEXT NOT NULL,
+                PRIMARY KEY (site_key, local_date)
             );
         """
+
+        private const val ROW_COLUMNS =
+            "id, payload, worker_id, company_id, assignment_id, site_key, local_date, start_time, " +
+                "assigned_date, sort_key, ref_id, ref_type, status, ended"
 
         fun isoUtc(timeMs: Long): String {
             val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             f.timeZone = TimeZone.getTimeZone("UTC")
             return f.format(Date(timeMs))
         }
+
+        fun localDate(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     }
 
     private fun open(): SQLiteDatabase {
-        // The app's file: expo-sqlite keeps it in filesDir/SQLite/ (its defaultDatabaseDirectory),
-        // not in Android's databases/ folder that getDatabasePath() points to.
-        val file = File(File(context.filesDir.canonicalPath, "SQLite"), DATABASE_NAME)
+        val file = context.getDatabasePath(DATABASE_NAME)
         file.parentFile?.let { if (!it.exists()) it.mkdirs() }
         val db = SQLiteDatabase.openOrCreateDatabase(file.absolutePath, null)
-        // Same journal mode as expo-sqlite on the JS side (PRAGMA must go through rawQuery).
+        // PRAGMA must go through rawQuery (execSQL rejects statements that return rows).
         db.rawQuery("PRAGMA journal_mode=WAL;", null).use { it.moveToFirst() }
-        db.execSQL(CREATE_PENDING_SQL)
-        db.execSQL(CREATE_SESSIONS_SQL)
+        db.rawQuery("PRAGMA busy_timeout=5000;", null).use { it.moveToFirst() }
+        db.execSQL(CREATE_AUTO_CHECKINS_SQL)
+        db.execSQL(CREATE_USED_SITES_SQL)
         return db
     }
 
@@ -103,128 +118,123 @@ class AutoCheckInDb(private val context: Context) {
         }
     }
 
-    /** Writes the local session and the upload row in one transaction. */
-    fun insertCheckIn(
-        sessionId: String,
-        payload: String,
-        companyId: String,
-        workerId: String,
-        assignment: AutoCheckInAssignment,
-        startTimeMs: Long
-    ): Boolean = withDb(false) { db ->
-        val now = isoUtc(System.currentTimeMillis())
-        db.beginTransaction()
+    /** Runs [block] in a write transaction (BEGIN IMMEDIATE). */
+    private inline fun <T> write(default: T, block: (SQLiteDatabase) -> T): T = withDb(default) { db ->
+        db.beginTransactionNonExclusive()
         try {
-            db.insertOrThrow("pending_auto_checkins", null, ContentValues().apply {
-                put("id", sessionId)
-                put("payload", payload)
-                put("assignment_id", assignment.id)
-                put("local_date", assignment.assignedDate)
-                put("status", STATUS_PENDING)
-                put("created_at", now)
-            })
-            db.insertOrThrow("local_work_sessions", null, ContentValues().apply {
-                put("id", sessionId)
-                put("created_at", now)
-                put("company_id", companyId)
-                put("worker_id", workerId)
-                put("assignment_id", assignment.id)
-                put("start_time", isoUtc(startTimeMs))
-                putNull("end_time")
-                put("total_break_minutes", 0)
-                put("correction_minutes", 0)
-                put("assigned_date", assignment.assignedDate)
-                put("sort_key", assignment.sortKey)
-                put("ref_id", assignment.refId)
-                put("ref_type", assignment.refType)
-                put("synced", 0)
-            })
+            val result = block(db)
             db.setTransactionSuccessful()
-            true
+            result
         } finally {
             db.endTransaction()
         }
     }
 
-    /** Assignments that already had a session (manual or auto) or an auto attempt on this day. */
-    fun assignmentIdsUsedOn(workerId: String, localDate: String, assignmentIds: List<String>): Set<String> =
-        withDb(emptySet()) { db ->
-            if (assignmentIds.isEmpty()) return@withDb emptySet()
-            val placeholders = assignmentIds.joinToString(",") { "?" }
-            val used = mutableSetOf<String>()
-            db.rawQuery(
-                "SELECT DISTINCT assignment_id FROM local_work_sessions WHERE worker_id = ? AND assignment_id IN ($placeholders)",
-                arrayOf(workerId, *assignmentIds.toTypedArray())
-            ).use { c -> while (c.moveToNext()) used.add(c.getString(0)) }
-            db.rawQuery(
-                "SELECT DISTINCT assignment_id FROM pending_auto_checkins WHERE local_date = ? AND assignment_id IN ($placeholders)",
-                arrayOf(localDate, *assignmentIds.toTypedArray())
-            ).use { c -> while (c.moveToNext()) used.add(c.getString(0)) }
-            used
-        }
+    private fun Cursor.toRow() = AutoCheckInRow(
+        id = getString(0), payload = getString(1), workerId = getString(2), companyId = getString(3),
+        assignmentId = getString(4), siteKey = getString(5), localDate = getString(6), startTime = getString(7),
+        assignedDate = getString(8), sortKey = getString(9), refId = getString(10), refType = getString(11),
+        status = getInt(12), ended = getInt(13)
+    )
 
-    /**
-     * True if the worker is already checked in as far as this phone knows: an open session that
-     * hasn't reached the server yet (any day), or any open session started today (manual check-ins
-     * are mirrored here by the app). Older synced open rows are ignored, they can be left over
-     * from a shift a manager ended while the app was closed.
-     */
-    fun hasOpenSession(workerId: String, startOfTodayUtc: String): Boolean = withDb(false) { db ->
+    fun insert(row: AutoCheckInRow): Boolean = write(false) { db ->
+        val now = isoUtc(System.currentTimeMillis())
+        db.insertOrThrow("auto_checkins", null, ContentValues().apply {
+            put("id", row.id)
+            put("payload", row.payload)
+            put("worker_id", row.workerId)
+            put("company_id", row.companyId)
+            put("assignment_id", row.assignmentId)
+            put("site_key", row.siteKey)
+            put("local_date", row.localDate)
+            put("start_time", row.startTime)
+            put("assigned_date", row.assignedDate)
+            put("sort_key", row.sortKey)
+            put("ref_id", row.refId)
+            put("ref_type", row.refType)
+            put("status", row.status)
+            put("ended", row.ended)
+            putNull("app_seen_status")
+            put("created_at", now)
+            put("updated_at", now)
+        })
+        true
+    }
+
+    /** An auto check-in from today that is queued or on the server and still being worked. */
+    fun hasOpenCheckIn(localDate: String): Boolean = withDb(false) { db ->
         db.rawQuery(
-            """
-            SELECT 1 FROM local_work_sessions
-            WHERE worker_id = ? AND (end_time IS NULL OR end_time = '')
-              AND (synced = 0 OR substr(start_time, 1, 19) >= substr(?, 1, 19))
-            LIMIT 1
-            """.trimIndent(),
-            arrayOf(workerId, startOfTodayUtc)
+            "SELECT 1 FROM auto_checkins WHERE local_date = ? AND status IN (?, ?) AND ended = 0 LIMIT 1",
+            arrayOf(localDate, STATUS_QUEUED.toString(), STATUS_CREATED.toString())
         ).use { it.moveToFirst() }
     }
 
-    fun pending(limit: Int = 20): List<PendingAutoCheckIn> = withDb(emptyList()) { db ->
-        val rows = mutableListOf<PendingAutoCheckIn>()
+    /** True if an auto check-in (any status) or any session start happened at this site on this day. */
+    fun isSiteUsed(siteKey: String, localDate: String): Boolean = withDb(false) { db ->
         db.rawQuery(
-            "SELECT id, payload, assignment_id, local_date, status FROM pending_auto_checkins WHERE status = ? ORDER BY created_at ASC LIMIT ?",
-            arrayOf(STATUS_PENDING.toString(), limit.toString())
-        ).use { c ->
-            while (c.moveToNext()) {
-                rows.add(PendingAutoCheckIn(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4)))
-            }
-        }
-        rows
+            """
+            SELECT 1 FROM auto_checkins WHERE site_key = ? AND local_date = ?
+            UNION ALL
+            SELECT 1 FROM used_sites WHERE site_key = ? AND local_date = ?
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(siteKey, localDate, siteKey, localDate)
+        ).use { it.moveToFirst() }
     }
 
-    fun hasPending(): Boolean = withDb(false) { db ->
-        db.rawQuery("SELECT 1 FROM pending_auto_checkins WHERE status = ? LIMIT 1", arrayOf(STATUS_PENDING.toString()))
+    /** Records a session start at [siteKey] today. Older days are no longer needed and are dropped. */
+    fun recordUsedSite(siteKey: String, localDate: String) = write(Unit) { db ->
+        db.delete("used_sites", "local_date < ?", arrayOf(localDate))
+        db.insertWithOnConflict("used_sites", null, ContentValues().apply {
+            put("site_key", siteKey)
+            put("local_date", localDate)
+        }, SQLiteDatabase.CONFLICT_IGNORE)
+        Unit
+    }
+
+    /** Native tracking for this session stopped. */
+    fun markEnded(sessionId: String) = write(Unit) { db ->
+        db.update("auto_checkins", ContentValues().apply {
+            put("ended", 1)
+            put("updated_at", isoUtc(System.currentTimeMillis()))
+        }, "id = ? AND ended = 0", arrayOf(sessionId))
+        Unit
+    }
+
+    fun queued(limit: Int = 50): List<AutoCheckInRow> = withDb(emptyList()) { db ->
+        db.rawQuery(
+            "SELECT $ROW_COLUMNS FROM auto_checkins WHERE status = ? ORDER BY created_at ASC LIMIT ?",
+            arrayOf(STATUS_QUEUED.toString(), limit.toString())
+        ).use { c -> buildList { while (c.moveToNext()) add(c.toRow()) } }
+    }
+
+    fun hasQueued(): Boolean = withDb(false) { db ->
+        db.rawQuery("SELECT 1 FROM auto_checkins WHERE status = ? LIMIT 1", arrayOf(STATUS_QUEUED.toString()))
             .use { it.moveToFirst() }
     }
 
-    /**
-     * The server stored the session. If it is still open and unchanged locally, it is in sync now.
-     * If the app already ended it offline, leave synced = 0 so the app uploads the end time.
-     */
-    fun markSynced(sessionId: String) = withDb(Unit) { db ->
-        db.update("pending_auto_checkins", ContentValues().apply { put("status", STATUS_SYNCED) }, "id = ?", arrayOf(sessionId))
-        db.update(
-            "local_work_sessions",
-            ContentValues().apply { put("synced", 1) },
-            "id = ? AND (end_time IS NULL OR end_time = '')",
-            arrayOf(sessionId)
-        )
-        Unit
+    /** Moves a queued row to [status]. Returns true if the row was still queued. */
+    fun setStatusFromQueued(sessionId: String, status: Int): Boolean = write(false) { db ->
+        db.update("auto_checkins", ContentValues().apply {
+            put("status", status)
+            put("updated_at", isoUtc(System.currentTimeMillis()))
+        }, "id = ? AND status = ?", arrayOf(sessionId, STATUS_QUEUED.toString())) > 0
     }
 
-    /** The server refused the check-in. Remove the local session so the app doesn't upload it either. */
-    fun markRejected(sessionId: String) = withDb(Unit) { db ->
-        db.update("pending_auto_checkins", ContentValues().apply { put("status", STATUS_REJECTED) }, "id = ?", arrayOf(sessionId))
-        db.delete("local_work_sessions", "id = ?", arrayOf(sessionId))
-        Unit
+    /** Rows whose current status the app hasn't acknowledged yet. */
+    fun unseen(): List<AutoCheckInRow> = withDb(emptyList()) { db ->
+        db.rawQuery(
+            "SELECT $ROW_COLUMNS FROM auto_checkins WHERE app_seen_status IS NULL OR app_seen_status != status ORDER BY created_at ASC",
+            null
+        ).use { c -> buildList { while (c.moveToNext()) add(c.toRow()) } }
     }
 
-    /** The worker was already checked in (button, manager, another phone). Drop our copy. */
-    fun markAlreadyCheckedIn(sessionId: String) = withDb(Unit) { db ->
-        db.update("pending_auto_checkins", ContentValues().apply { put("status", STATUS_ALREADY_CHECKED_IN) }, "id = ?", arrayOf(sessionId))
-        db.delete("local_work_sessions", "id = ?", arrayOf(sessionId))
+    /** Marks each (id, status) as seen by the app, if the row still has that status. */
+    fun ack(items: List<Pair<String, Int>>) = write(Unit) { db ->
+        for ((id, status) in items) {
+            db.update("auto_checkins", ContentValues().apply { put("app_seen_status", status) },
+                "id = ? AND status = ?", arrayOf(id, status.toString()))
+        }
         Unit
     }
 }

@@ -222,6 +222,19 @@ final class TrackingStateStore {
     ].forEach(defaults.removeObject(forKey:))
   }
 
+  /// The old passive-monitoring build stored workerId and geofenceAssignments without a session,
+  /// plus bg.isPassiveMonitoring. Remove them, but only while no session is tracked.
+  func clearLegacyPassiveState() {
+    guard defaults.object(forKey: Keys.isPassiveMonitoring) != nil, !isSessionActive else { return }
+    [
+      Keys.isPassiveMonitoring,
+      Keys.workerId,
+      Keys.geofenceAssignments,
+      Keys.lastInsideStates,
+    ].forEach(defaults.removeObject(forKey:))
+    NSLog("TrackingStateStore: removed leftover passive-monitoring state")
+  }
+
   func clear() {
     [
       Keys.workerId,

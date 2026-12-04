@@ -1,6 +1,8 @@
 import BackgroundLocationModule from './src/BackgroundLocationModule';
-import type { LocationDiagnostics, AutoCheckInEvent } from './src/BackgroundLocationModule';
-export type { LocationDiagnostics, AutoCheckInEvent };
+import { AutoCheckInStatus } from './src/AutoCheckInStatus';
+import type { LocationDiagnostics, AutoCheckInEvent, NativeAutoCheckIn } from './src/BackgroundLocationModule';
+export type { LocationDiagnostics, AutoCheckInEvent, NativeAutoCheckIn };
+export { AutoCheckInStatus };
 
 export interface GeofenceAssignment {
   id: string;
@@ -168,10 +170,15 @@ export interface AutoCheckInConfig {
   companyId: string;
   supabaseUrl: string;
   supabaseKey: string;
+  // Stored by native code in secure storage only (Keychain / encrypted prefs), never in settings.
   deviceToken: string;
   deviceSecret: string;
   sites: AutoCheckInSite[];
   assignments: AutoCheckInAssignment[];
+  /** The app's local date when this config was built (YYYY-MM-DD). */
+  today: string;
+  /** Sites that already had a session today (manual or auto). No auto check-in there today. */
+  sitesWithSessionToday: string[];
 }
 
 /** Turns automatic check-in on (or refreshes its sites). Safe to call repeatedly. */
@@ -201,6 +208,9 @@ export interface NativeStrings {
   autoCheckInFailedTitle: string;
   autoCheckInFailedBody: string;
   autoCheckInChannel: string;
+  autoCheckInVerifying: string;
+  autoCheckInOpenSessionTitle: string;
+  autoCheckInOpenSessionBody: string;
 }
 
 export function setLocalizedStrings(strings: NativeStrings): Promise<void> {
@@ -213,4 +223,20 @@ export function setLocalizedStrings(strings: NativeStrings): Promise<void> {
  */
 export function addAutoCheckInListener(listener: (event: AutoCheckInEvent) => void): { remove: () => void } {
     return BackgroundLocationModule.addListener?.('onAutoCheckIn', listener) ?? { remove: () => {} };
+}
+
+/** Auto check-ins whose status the app hasn't acknowledged yet. */
+export function getAutoCheckIns(): Promise<NativeAutoCheckIn[]> {
+    return BackgroundLocationModule.getAutoCheckIns?.() ?? Promise.resolve([]);
+}
+
+/** Marks statuses as seen by the app, so getAutoCheckIns() stops returning them. */
+export function ackAutoCheckIns(items: { id: string; status: number }[]): Promise<void> {
+    if (items.length === 0) return Promise.resolve();
+    return BackgroundLocationModule.ackAutoCheckIns?.(JSON.stringify(items)) ?? Promise.resolve();
+}
+
+/** Cancels a queued auto check-in. False if it already reached the server (or doesn't exist). */
+export function cancelAutoCheckIn(id: string): Promise<boolean> {
+    return BackgroundLocationModule.cancelAutoCheckIn?.(id) ?? Promise.resolve(false);
 }

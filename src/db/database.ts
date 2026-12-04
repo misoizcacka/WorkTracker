@@ -53,9 +53,10 @@ CREATE TABLE IF NOT EXISTS local_location_events (
 );
 `;
 
-// Upload queue for automatic check-ins made by the native code (AutoCheckInDb.kt / .swift).
-// The native code also writes the session into local_work_sessions. status: 0 queued, 1 on the
-// server, 2 refused by the server. Same schema as the native side.
+// Mirror of the native auto check-in queue (the native code keeps the real queue in its own file,
+// see modules/background-location/AUTO_CHECKIN.md). Only id and status are used; status follows the
+// native codes (0 queued, 1 on the server, 2 refused, 3 already checked in, 4 open session from an
+// earlier day, 5 cancelled).
 const CREATE_PENDING_AUTO_CHECKINS_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS pending_auto_checkins (
     id TEXT PRIMARY KEY NOT NULL,
@@ -274,14 +275,73 @@ export async function markLocationEventsAsSynced(eventIds: string[]) {
 
 export async function getUnsyncedWorkSessions(): Promise<WorkSession[]> {
   const db = await getDb();
-  // Automatic check-ins still queued (0) or refused (2) are uploaded by the native code through
+  // Automatic check-ins that are still queued (status 0) are uploaded by the native code through
   // start_work_session_from_device, so the server checks always run. Leave them alone here.
   const result = await db.getAllAsync(
     `SELECT * FROM local_work_sessions
      WHERE synced = 0
-       AND id NOT IN (SELECT id FROM pending_auto_checkins WHERE status IN (0, 2))`
+       AND id NOT IN (SELECT id FROM pending_auto_checkins WHERE status = 0)`
   );
   return result as WorkSession[];
+}
+
+// ─── Automatic check-in mirror ───────────────────────────────────────────────
+// Native code keeps its own queue (separate SQLite file, see modules/background-location/
+// AUTO_CHECKIN.md). The app copies each auto check-in into local_work_sessions and remembers its
+// native status here.
+
+export async function getLocalWorkSessionById(id: string): Promise<any | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync(`SELECT * FROM local_work_sessions WHERE id = ?`, id);
+  return row ? hydrateWorkSession(row) : null;
+}
+
+export async function deleteLocalWorkSession(id: string) {
+  const db = await getDb();
+  await db.runAsync(`DELETE FROM local_work_sessions WHERE id = ?`, id);
+}
+
+/**
+ * Another open session of this worker that the server doesn't have yet (checked in by hand while
+ * offline). Synced open rows don't count: they may have been ended remotely, and the server
+ * itself answers "already checked in" for a real one.
+ */
+export async function getOtherOpenLocalSession(workerId: string, exceptId: string): Promise<any | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync(
+    `SELECT * FROM local_work_sessions
+     WHERE worker_id = ? AND id != ? AND (end_time IS NULL OR end_time = '') AND synced = 0
+       AND id NOT IN (SELECT id FROM pending_auto_checkins)
+     ORDER BY start_time ASC LIMIT 1`,
+    workerId, exceptId
+  );
+  return row ? hydrateWorkSession(row) : null;
+}
+
+export async function setAutoCheckInMirror(id: string, assignmentId: string, localDate: string, status: number) {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO pending_auto_checkins (id, payload, assignment_id, local_date, status, created_at)
+     VALUES (?, '', ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET status = excluded.status`,
+    id, assignmentId, localDate, status, new Date().toISOString()
+  );
+}
+
+export async function getAutoCheckInMirrorStatus(id: string): Promise<number | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ status: number }>(`SELECT status FROM pending_auto_checkins WHERE id = ?`, id);
+  return row ? row.status : null;
+}
+
+/** Unsynced sessions of a worker for one assigned date (e.g. an auto check-in not uploaded yet). */
+export async function getUnsyncedLocalWorkSessions(workerId: string, assignedDate: string): Promise<any[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync(
+    `SELECT * FROM local_work_sessions WHERE worker_id = ? AND synced = 0 AND assigned_date = ?`,
+    workerId, assignedDate
+  );
+  return rows.map(hydrateWorkSession);
 }
 
 export async function markWorkSessionsAsSynced(sessionIds: string[]) {

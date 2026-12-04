@@ -30,13 +30,37 @@ interface BackgroundLocationModule {
   isGeofenceMonitoringActive?: () => Promise<boolean>;
   // Notification texts in the app's language
   setLocalizedStrings?: (stringsJson: string) => Promise<void>;
+  // Handoff of native auto check-ins to the app (see AUTO_CHECKIN.md)
+  getAutoCheckIns?: () => Promise<NativeAutoCheckIn[]>;
+  ackAutoCheckIns?: (json: string) => Promise<void>;
+  cancelAutoCheckIn?: (id: string) => Promise<boolean>;
   // Expo native modules are event emitters ("onAutoCheckIn")
   addListener?: (eventName: 'onAutoCheckIn', listener: (event: AutoCheckInEvent) => void) => { remove: () => void };
 }
 
 export interface AutoCheckInEvent {
   sessionId: string;
-  status: 'checked_in' | 'synced' | 'already_checked_in' | 'rejected';
+  status: 'checked_in' | 'synced' | 'already_checked_in' | 'open_session_earlier' | 'rejected';
+}
+
+/** Native auto check-in status. See AUTO_CHECKIN.md. */
+export { AutoCheckInStatus } from './AutoCheckInStatus';
+
+/** One auto check-in as kept by the native code (returned by getAutoCheckIns). */
+export interface NativeAutoCheckIn {
+  id: string;
+  status: number;
+  workerId: string;
+  companyId: string;
+  assignmentId: string;
+  siteKey: string;
+  localDate: string;
+  startTime: string;
+  assignedDate: string;
+  sortKey: string;
+  refId: string;
+  refType: string;
+  ended: number;
 }
 
 export interface LocationDiagnostics {
@@ -56,6 +80,7 @@ export interface LocationDiagnostics {
   monitoredRegionCount?: number;      // Number of CLRegions currently monitored
   authorizationStatus?: string;       // CLAuthorizationStatus as string
   trackingGapSeconds?: number;        // Seconds since last live location tick; > 600 = gap detected
+  autoCheckInInProgress?: boolean;    // Native code is confirming an arrival (automatic check-in)
 }
 
 let BackgroundLocationModule: BackgroundLocationModule;

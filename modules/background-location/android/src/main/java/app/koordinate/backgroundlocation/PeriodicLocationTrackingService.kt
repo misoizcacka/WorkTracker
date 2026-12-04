@@ -19,10 +19,12 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
@@ -83,6 +85,8 @@ class PeriodicLocationTrackingService : Service() {
     )
     private var activeAssignments: List<GeofenceAssignment> = emptyList()
     private var lastLocationSentTime: Long = 0L
+    // Auto check-ins being verified in this service (ACTION_AUTO_CHECKIN).
+    private val autoCheckInsRunning = java.util.concurrent.atomic.AtomicInteger(0)
 
     private val geofencePendingIntent: PendingIntent by lazy {
         val intent = Intent(this, GeofenceBroadcastReceiver::class.java)
@@ -513,6 +517,11 @@ class PeriodicLocationTrackingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val isTracking = TrackingStarter.isTrackingSession(this)
+        if (intent?.action == Constants.ACTION_AUTO_CHECKIN && !isTracking) {
+            return startAutoCheckIn(intent)
+        }
+
         val appPackageName = applicationContext.packageName
         if (!showForegroundNotification(appPackageName)) {
             // Can't run as a foreground service (e.g. location permission revoked). Stop instead of
@@ -522,6 +531,17 @@ class PeriodicLocationTrackingService : Service() {
         }
 
         val action = intent?.action
+        if (action == Constants.ACTION_AUTO_CHECKIN) {
+            // A session is already tracked: nothing to check.
+            return START_STICKY
+        }
+        if (intent == null && !isTracking && autoCheckInsRunning.get() == 0) {
+            // Sticky restart without a session (e.g. after an auto check-in that didn't happen).
+            Log.d("PeriodicLocationTrackingService", "Restarted without a tracked session - stopping.")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (action == Constants.ACTION_START_ACTIVE_TRACKING) {
             startLocationUpdates(true)
             return START_STICKY
@@ -562,6 +582,78 @@ class PeriodicLocationTrackingService : Service() {
         }
 
         return START_STICKY
+    }
+
+    /**
+     * DWELL on an auto check-in geofence while no session is tracked. Shows a "verifying"
+     * notification in the foreground and runs the check. If it starts a session, TrackingStarter
+     * sends geofence_data to this running service and it becomes the session tracker. Otherwise
+     * the service stops again.
+     */
+    private fun startAutoCheckIn(intent: Intent): Int {
+        val ids = intent.getStringArrayExtra(Constants.EXTRA_AUTO_CHECKIN_IDS)?.toList().orEmpty()
+        val triggering: Location? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Constants.EXTRA_AUTO_CHECKIN_LOCATION, Location::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Constants.EXTRA_AUTO_CHECKIN_LOCATION)
+        }
+        val siteName = ids.firstOrNull()?.let { AutoCheckInManager.siteNameForGeofenceId(this, it) }
+        val shown = showForegroundNotification(
+            applicationContext.packageName,
+            titleOverride = LocalizedStrings.get(this, "autoCheckInVerifying", siteName),
+            textOverride = LocalizedStrings.get(this, "trackingActive")
+        )
+        if (!shown || ids.isEmpty()) {
+            stopIfIdle()
+            return START_NOT_STICKY
+        }
+
+        autoCheckInsRunning.incrementAndGet()
+        serviceScope.launch {
+            try {
+                AutoCheckInManager.handleDwell(applicationContext, ids, triggering)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("PeriodicLocationTrackingService", "Auto check-in failed: ${e.message}", e)
+                LocationFileLogger.e(this@PeriodicLocationTrackingService, "AutoCheckIn", "Auto check-in failed: ${e.message}")
+            } finally {
+                autoCheckInsRunning.decrementAndGet()
+                // Cancelled means the service is being destroyed already.
+                if (isActive) mainHandler.post { stopIfIdle() }
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    /**
+     * Called when an auto check-in ends (and if the "verifying" notification couldn't be shown).
+     * Stops the service if no session is tracked and no other check is running.
+     */
+    private fun stopIfIdle() {
+        if (autoCheckInsRunning.get() > 0) return
+        if (TrackingStarter.isTrackingSession(this)) {
+            // TrackingStarter.start() normally delivered geofence_data to this service already. If
+            // Android refused that start, take over the session here so it isn't left untracked.
+            val json = getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, null)
+            if (lastGeofenceRegistrationTime == 0L && json != null) {
+                LocationFileLogger.w(this, "AutoCheckIn", "Tracking start was not delivered - starting it in the service")
+                showForegroundNotification(applicationContext.packageName)
+                val sp = getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+                val url = sp.getString(Constants.KEY_SUPABASE_URL, null)
+                val key = sp.getString(Constants.KEY_SUPABASE_PUBLISHABLE_KEY, null)
+                if (url != null && key != null) {
+                    supabaseService = SupabaseService(applicationContext, url, key, DeviceAuthenticator(applicationContext))
+                }
+                registerGeofences(json)
+            }
+            return
+        }
+        Log.d("PeriodicLocationTrackingService", "No session tracked - stopping the service.")
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     private fun registerGeofences(json: String) {
@@ -821,7 +913,11 @@ class PeriodicLocationTrackingService : Service() {
         switchToMode(if (active) TrackingMode.ACTIVE else TrackingMode.PASSIVE)
     }
 
-    private fun showForegroundNotification(appPackageName: String): Boolean {
+    private fun showForegroundNotification(
+        appPackageName: String,
+        titleOverride: String? = null,
+        textOverride: String? = null
+    ): Boolean {
         // Class.forName can throw ClassNotFoundException on some Expo/EAS builds where
         // MainActivity lives at a different path â€” fall back to a generic launch intent.
         val notificationIntent = try {
@@ -838,12 +934,12 @@ class PeriodicLocationTrackingService : Service() {
         val locationName = getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
             .getString(Constants.KEY_LOCATION_NAME, null)
 
-        val contentTitle = if (!locationName.isNullOrBlank()) {
+        val contentTitle = titleOverride ?: if (!locationName.isNullOrBlank()) {
             LocalizedStrings.get(this, "workingAt", locationName)
         } else {
             LocalizedStrings.get(this, "sessionActive")
         }
-        val contentText = LocalizedStrings.get(this, "trackingActive")
+        val contentText = textOverride ?: LocalizedStrings.get(this, "trackingActive")
         
         val notification = NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL_ID)
             .setContentTitle(contentTitle)

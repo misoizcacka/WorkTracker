@@ -29,6 +29,8 @@ class SupabaseService(
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
+        // Upper bound for the whole call, so a check-in in the service or worker never hangs.
+        .callTimeout(20, TimeUnit.SECONDS)
         .build()
     private val locationDbHelper = LocationDbHelper(context)
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaTypeOrNull()

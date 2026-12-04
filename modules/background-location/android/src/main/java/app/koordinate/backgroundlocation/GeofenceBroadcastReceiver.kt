@@ -12,7 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 
 class GeofenceBroadcastReceiver : BroadcastReceiver() {
     private val TAG = "GeofenceReceiver"
@@ -47,23 +46,30 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
         Log.d(TAG, "Transition: $transition, IDs: $triggeringIds at $lat, $lon")
 
         // Auto check-in geofences (registered by AutoCheckInManager, IDs start with "auto:").
-        // Only DWELL is registered for them: the worker has been inside for 60 seconds.
+        // Only DWELL is registered for them: the worker has been inside for 60 seconds. Start the
+        // tracking service right away: a geofence event allows a foreground service start from the
+        // background, and the service then has time to confirm the position.
         val autoCheckInIds = triggeringIds.filter { it.startsWith(AutoCheckInStore.GEOFENCE_ID_PREFIX) }
         if (autoCheckInIds.isNotEmpty()) {
             if (transition == Geofence.GEOFENCE_TRANSITION_DWELL) {
-                val pendingResult = goAsync()
-                receiverScope.launch {
-                    try {
-                        // Background broadcasts may run for about a minute; stay well inside that.
-                        withTimeout(50_000L) {
-                            AutoCheckInManager.handleDwell(context, autoCheckInIds, location)
-                        }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Auto check-in failed: ${e.message}")
-                        LocationFileLogger.e(context, "AutoCheckIn", "Auto check-in failed: ${e.message}")
-                    } finally {
-                        pendingResult.finish()
+                if (!AutoCheckInManager.isWorthChecking(context, autoCheckInIds)) {
+                    Log.d(TAG, "Auto check-in DWELL ignored: off, already checked in, or nothing to do at this site today.")
+                    return
+                }
+                val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
+                    action = Constants.ACTION_AUTO_CHECKIN
+                    putExtra(Constants.EXTRA_AUTO_CHECKIN_IDS, autoCheckInIds.toTypedArray())
+                    if (location != null) putExtra(Constants.EXTRA_AUTO_CHECKIN_LOCATION, location)
+                }
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(serviceIntent)
+                    } else {
+                        context.startService(serviceIntent)
                     }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Auto check-in: could not start the service: ${e.message}")
+                    LocationFileLogger.e(context, "AutoCheckIn", "Could not start the service for auto check-in: ${e.message}")
                 }
             }
             return

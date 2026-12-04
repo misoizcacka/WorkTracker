@@ -4,7 +4,7 @@ import SQLite3
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 // ─── Config sent by JS in startGeofenceMonitoring() ──────────────────────────
-// Same shape as Android's AutoCheckInConfig.
+// Same shape as Android's AutoCheckInConfig. See AUTO_CHECKIN.md.
 
 struct AutoCheckInSite: Codable {
   let key: String          // "project:<uuid>" or "common_location:<uuid>"
@@ -28,15 +28,49 @@ struct AutoCheckInConfig: Codable {
   let companyId: String
   let supabaseUrl: String
   let supabaseKey: String
-  let deviceToken: String
-  let deviceSecret: String
+  /// Only transported from JS. Stored in the Keychain; the saved config keeps "" here.
+  var deviceToken: String
+  var deviceSecret: String
   let sites: [AutoCheckInSite]
   let assignments: [AutoCheckInAssignment]
+  /// The phone's local date when JS built the config (yyyy-MM-dd).
+  let today: String
+  /// Sites that already had a session on `today`. Only valid while `today` is the current date.
+  let sitesWithSessionToday: [String]
+
+  private enum CodingKeys: String, CodingKey {
+    case workerId, companyId, supabaseUrl, supabaseKey, deviceToken, deviceSecret
+    case sites, assignments, today, sitesWithSessionToday
+  }
+
+  // Lenient: configs stored by an older build have no today / sitesWithSessionToday.
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    workerId = try c.decode(String.self, forKey: .workerId)
+    companyId = try c.decode(String.self, forKey: .companyId)
+    supabaseUrl = try c.decode(String.self, forKey: .supabaseUrl)
+    supabaseKey = try c.decode(String.self, forKey: .supabaseKey)
+    deviceToken = try c.decodeIfPresent(String.self, forKey: .deviceToken) ?? ""
+    deviceSecret = try c.decodeIfPresent(String.self, forKey: .deviceSecret) ?? ""
+    sites = try c.decode([AutoCheckInSite].self, forKey: .sites)
+    assignments = try c.decode([AutoCheckInAssignment].self, forKey: .assignments)
+    today = try c.decodeIfPresent(String.self, forKey: .today) ?? ""
+    sitesWithSessionToday = try c.decodeIfPresent([String].self, forKey: .sitesWithSessionToday) ?? []
+  }
+
+  /// Copy without the device credentials, for storing in UserDefaults.
+  func withoutCredentials() -> AutoCheckInConfig {
+    var copy = self
+    copy.deviceToken = ""
+    copy.deviceSecret = ""
+    return copy
+  }
 }
 
 /// Auto check-in settings. Separate keys from TrackingStateStore because its clear() runs at every
 /// check-out, and auto check-in has to survive that. Same App Group suite, so a process relaunched
-/// by a region event can read it.
+/// by a region event can read it. The device credentials are never stored here (UserDefaults goes
+/// into backups); DeviceAuthenticator keeps them in the Keychain.
 final class AutoCheckInStore {
   static let shared = AutoCheckInStore()
 
@@ -53,19 +87,33 @@ final class AutoCheckInStore {
   var isEnabled: Bool { defaults.bool(forKey: Keys.enabled) }
 
   var config: AutoCheckInConfig? {
-    guard let data = defaults.data(forKey: Keys.config) else { return nil }
-    return try? JSONDecoder().decode(AutoCheckInConfig.self, from: data)
+    guard let data = defaults.data(forKey: Keys.config),
+          let stored = try? JSONDecoder().decode(AutoCheckInConfig.self, from: data) else { return nil }
+    if !stored.deviceToken.isEmpty || !stored.deviceSecret.isEmpty {
+      // Saved by an older build with the credentials inside. Move them to the Keychain if it has
+      // none, then rewrite the config without them.
+      let authenticator = DeviceAuthenticator()
+      if authenticator.deviceToken == nil, !stored.deviceToken.isEmpty, !stored.deviceSecret.isEmpty {
+        authenticator.storeCredentials(token: stored.deviceToken, secret: stored.deviceSecret)
+      }
+      let stripped = stored.withoutCredentials()
+      defaults.set(try? JSONEncoder().encode(stripped), forKey: Keys.config)
+      return stripped
+    }
+    return stored
   }
 
+  /// Saves the config without the credentials (store those with DeviceAuthenticator first).
   func save(_ config: AutoCheckInConfig) {
     defaults.set(true, forKey: Keys.enabled)
-    defaults.set(try? JSONEncoder().encode(config), forKey: Keys.config)
+    defaults.set(try? JSONEncoder().encode(config.withoutCredentials()), forKey: Keys.config)
   }
 
   /// Switch off. Queued check-ins stay in SQLite and still upload.
+  /// Switch off. The config (already without credentials) stays, so check-ins still queued can
+  /// upload; everything that acts on it checks isEnabled first.
   func disable() {
     defaults.set(false, forKey: Keys.enabled)
-    defaults.removeObject(forKey: Keys.config)
   }
 }
 
@@ -84,6 +132,10 @@ enum LocalizedStrings {
     "autoCheckInFailedTitle": "Automatic check-in not confirmed",
     "autoCheckInFailedBody": "Please check in manually at {{name}}.",
     "autoCheckInChannel": "Automatic check-in",
+    // Android only (foreground notification while confirming); kept so both platforms share keys.
+    "autoCheckInVerifying": "Confirming your arrival at {{name}}…",
+    "autoCheckInOpenSessionTitle": "You're still checked in",
+    "autoCheckInOpenSessionBody": "Your session from an earlier day is still open. Check out in the app first.",
   ]
 
   static func save(_ json: String) {
@@ -105,52 +157,67 @@ enum LocalizedStrings {
   }
 }
 
-/// A check-in started on the phone that still has to reach (or was refused by) the server.
+/// A check-in started on the phone that still has to reach the server (status 0).
 struct PendingAutoCheckIn {
   let id: String
   let payload: String
   let assignmentId: String
+  let siteKey: String
   let localDate: String
+  /// Native tracking for it was already stopped (the worker checked out).
+  let ended: Bool
 }
 
-/// Auto check-in rows in the app's shared SQLite file, next to the location events.
-///  - local_work_sessions: the table the app uses, so the app shows the worker as checked in, even
-///    offline. Rows are written with synced = 0.
-///  - pending_auto_checkins: the upload queue. The app's session sync skips sessions still queued
-///    here, so auto check-ins always reach the server through start_work_session_from_device.
-/// Schemas must match src/db/database.ts and Android's AutoCheckInDb.
+/// Values of a new auto_checkins row.
+struct NewAutoCheckIn {
+  let id: String
+  let payload: String
+  let workerId: String
+  let companyId: String
+  let assignment: AutoCheckInAssignment
+  let localDate: String
+  let startTime: String
+}
+
+/// Auto check-in tables in the native-only SQLite file (LocationDbHelper.openDatabase()).
+///  - auto_checkins: one row per automatic check-in, never deleted. The app reads changed rows with
+///    getAutoCheckIns() and mirrors them into its own database. Schema: AUTO_CHECKIN.md.
+///  - used_sites: sites that had a session started on this phone on a given day (manual or auto),
+///    so a check-out on site doesn't lead to a new automatic check-in there the same day.
 final class AutoCheckInDb {
   static let shared = AutoCheckInDb()
 
-  static let statusPending: Int32 = 0
-  static let statusSynced: Int32 = 1
-  static let statusRejected: Int32 = 2
+  static let statusQueued: Int32 = 0
+  static let statusOnServer: Int32 = 1
+  static let statusRefused: Int32 = 2
   static let statusAlreadyCheckedIn: Int32 = 3
+  static let statusOpenSessionEarlier: Int32 = 4
+  static let statusCancelled: Int32 = 5
 
   private let createSQL = """
-    CREATE TABLE IF NOT EXISTS pending_auto_checkins (
+    CREATE TABLE IF NOT EXISTS auto_checkins (
       id TEXT PRIMARY KEY NOT NULL,
       payload TEXT NOT NULL,
-      assignment_id TEXT NOT NULL,
-      local_date TEXT NOT NULL,
-      status INTEGER DEFAULT 0 NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS local_work_sessions (
-      id TEXT PRIMARY KEY NOT NULL,
-      created_at TEXT NOT NULL,
-      company_id TEXT NOT NULL,
       worker_id TEXT NOT NULL,
+      company_id TEXT NOT NULL,
       assignment_id TEXT NOT NULL,
+      site_key TEXT NOT NULL,
+      local_date TEXT NOT NULL,
       start_time TEXT NOT NULL,
-      end_time TEXT,
-      total_break_minutes INTEGER DEFAULT 0 NOT NULL,
-      correction_minutes INTEGER DEFAULT 0 NOT NULL,
-      assigned_date TEXT,
-      sort_key TEXT,
-      ref_id TEXT,
-      ref_type TEXT,
-      synced INTEGER DEFAULT 0 NOT NULL
+      assigned_date TEXT NOT NULL,
+      sort_key TEXT NOT NULL,
+      ref_id TEXT NOT NULL,
+      ref_type TEXT NOT NULL,
+      status INTEGER NOT NULL DEFAULT 0,
+      ended INTEGER NOT NULL DEFAULT 0,
+      app_seen_status INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS used_sites (
+      site_key TEXT NOT NULL,
+      local_date TEXT NOT NULL,
+      PRIMARY KEY (site_key, local_date)
     );
   """
 
@@ -163,6 +230,18 @@ final class AutoCheckInDb {
     return f.string(from: date)
   }
 
+  /// The phone's local date, yyyy-MM-dd.
+  static func localDate(_ date: Date = Date()) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.calendar = Calendar(identifier: .gregorian)
+    f.timeZone = .current
+    f.dateFormat = "yyyy-MM-dd"
+    return f.string(from: date)
+  }
+
+  // ─── SQLite helpers ─────────────────────────────────────────────────────
+
   private func withDb<T>(_ fallback: T, _ body: (OpaquePointer) -> T) -> T {
     guard let db = LocationDbHelper.shared.openDatabase() else { return fallback }
     defer { sqlite3_close(db) }
@@ -170,98 +249,117 @@ final class AutoCheckInDb {
     return body(db)
   }
 
-  private func bind(_ text: String?, _ index: Int32, _ statement: OpaquePointer?) {
-    if let text {
+  /// Binds String, Int, Int32, Double or nil (NULL).
+  private func bind(_ value: Any?, _ index: Int32, _ statement: OpaquePointer?) {
+    guard let value = value else {
+      sqlite3_bind_null(statement, index)
+      return
+    }
+    switch value {
+    case let text as String:
       sqlite3_bind_text(statement, index, text, -1, SQLITE_TRANSIENT)
-    } else {
+    case let number as Int32:
+      sqlite3_bind_int(statement, index, number)
+    case let number as Int:
+      sqlite3_bind_int64(statement, index, Int64(number))
+    case let number as Double:
+      sqlite3_bind_double(statement, index, number)
+    default:
       sqlite3_bind_null(statement, index)
     }
   }
 
-  private func run(_ db: OpaquePointer, _ sql: String, _ args: [String?]) -> Bool {
+  /// Runs one statement. Returns the number of changed rows, or -1 on error.
+  @discardableResult
+  private func execute(_ db: OpaquePointer, _ sql: String, _ args: [Any?]) -> Int32 {
+    var statement: OpaquePointer?
+    guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+      NSLog("AutoCheckInDb: prepare failed: \(String(cString: sqlite3_errmsg(db)))")
+      return -1
+    }
+    defer { sqlite3_finalize(statement) }
+    for (i, arg) in args.enumerated() { bind(arg, Int32(i + 1), statement) }
+    guard sqlite3_step(statement) == SQLITE_DONE else {
+      NSLog("AutoCheckInDb: step failed: \(String(cString: sqlite3_errmsg(db)))")
+      return -1
+    }
+    return sqlite3_changes(db)
+  }
+
+  private func exists(_ db: OpaquePointer, _ sql: String, _ args: [Any?]) -> Bool {
     var statement: OpaquePointer?
     guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return false }
     defer { sqlite3_finalize(statement) }
     for (i, arg) in args.enumerated() { bind(arg, Int32(i + 1), statement) }
-    return sqlite3_step(statement) == SQLITE_DONE
+    return sqlite3_step(statement) == SQLITE_ROW
   }
 
-  private func strings(_ db: OpaquePointer, _ sql: String, _ args: [String]) -> [String] {
-    var statement: OpaquePointer?
-    guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return [] }
-    defer { sqlite3_finalize(statement) }
-    for (i, arg) in args.enumerated() { bind(arg, Int32(i + 1), statement) }
-    var result: [String] = []
-    while sqlite3_step(statement) == SQLITE_ROW {
-      if let c = sqlite3_column_text(statement, 0) { result.append(String(cString: c)) }
-    }
-    return result
+  private static func text(_ statement: OpaquePointer?, _ column: Int32) -> String {
+    sqlite3_column_text(statement, column).map { String(cString: $0) } ?? ""
   }
 
-  /// Writes the local session and the upload row in one transaction.
-  func insertCheckIn(sessionId: String, payload: String, companyId: String, workerId: String,
-                     assignment: AutoCheckInAssignment, startTime: Date) -> Bool {
+  // ─── Queries ────────────────────────────────────────────────────────────
+
+  func insert(_ row: NewAutoCheckIn) -> Bool {
     withDb(false) { db in
       let now = AutoCheckInDb.isoUtc(Date())
-      guard sqlite3_exec(db, "BEGIN TRANSACTION;", nil, nil, nil) == SQLITE_OK else { return false }
-      let ok =
-        run(db, """
-          INSERT INTO pending_auto_checkins (id, payload, assignment_id, local_date, status, created_at)
-          VALUES (?, ?, ?, ?, 0, ?);
-          """, [sessionId, payload, assignment.id, assignment.assignedDate, now]) &&
-        run(db, """
-          INSERT INTO local_work_sessions
-            (id, created_at, company_id, worker_id, assignment_id, start_time, end_time,
-             total_break_minutes, correction_minutes, assigned_date, sort_key, ref_id, ref_type, synced)
-          VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 0, ?, ?, ?, ?, 0);
-          """, [sessionId, now, companyId, workerId, assignment.id, AutoCheckInDb.isoUtc(startTime),
-                assignment.assignedDate, assignment.sortKey, assignment.refId, assignment.refType])
-      sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", nil, nil, nil)
-      return ok
+      return execute(db, """
+        INSERT INTO auto_checkins
+          (id, payload, worker_id, company_id, assignment_id, site_key, local_date, start_time,
+           assigned_date, sort_key, ref_id, ref_type, status, ended, app_seen_status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?);
+        """, [row.id, row.payload, row.workerId, row.companyId, row.assignment.id, row.assignment.siteKey,
+              row.localDate, row.startTime, row.assignment.assignedDate, row.assignment.sortKey,
+              row.assignment.refId, row.assignment.refType, now, now]) > 0
     }
   }
 
-  /// Assignments that already had a session (manual or auto) or an auto attempt on this day.
-  func assignmentIdsUsed(workerId: String, localDate: String, assignmentIds: [String]) -> Set<String> {
-    guard !assignmentIds.isEmpty else { return [] }
-    let placeholders = assignmentIds.map { _ in "?" }.joined(separator: ",")
-    return withDb([]) { db in
-      let sessions = strings(db,
-        "SELECT DISTINCT assignment_id FROM local_work_sessions WHERE worker_id = ? AND assignment_id IN (\(placeholders));",
-        [workerId] + assignmentIds)
-      let attempts = strings(db,
-        "SELECT DISTINCT assignment_id FROM pending_auto_checkins WHERE local_date = ? AND assignment_id IN (\(placeholders));",
-        [localDate] + assignmentIds)
-      return Set(sessions + attempts)
-    }
-  }
-
-  /// True if the worker is already checked in as far as this phone knows: an open session that
-  /// hasn't reached the server yet (any day), or any open session started today (manual check-ins
-  /// are mirrored here by the app). Older synced open rows are ignored, they can be left over from a
-  /// shift a manager ended while the app was closed.
-  func hasOpenSession(workerId: String, startOfTodayUtc: String) -> Bool {
+  /// An automatic check-in today that is queued or on the server and whose tracking hasn't ended.
+  func hasActiveCheckIn(localDate: String) -> Bool {
     withDb(false) { db in
-      !strings(db, """
-        SELECT id FROM local_work_sessions
-        WHERE worker_id = ? AND (end_time IS NULL OR end_time = '')
-          AND (synced = 0 OR substr(start_time, 1, 19) >= substr(?, 1, 19))
+      exists(db, """
+        SELECT 1 FROM auto_checkins
+        WHERE local_date = ? AND status IN (0, 1) AND ended = 0
         LIMIT 1;
-        """, [workerId, startOfTodayUtc]).isEmpty
+        """, [localDate])
     }
   }
 
+  /// The site already had an automatic check-in (any status) or a tracked session on this day.
+  func isSiteUsed(siteKey: String, localDate: String) -> Bool {
+    withDb(false) { db in
+      exists(db, "SELECT 1 FROM auto_checkins WHERE site_key = ? AND local_date = ? LIMIT 1;", [siteKey, localDate]) ||
+        exists(db, "SELECT 1 FROM used_sites WHERE site_key = ? AND local_date = ? LIMIT 1;", [siteKey, localDate])
+    }
+  }
+
+  func recordUsedSite(siteKey: String, localDate: String) {
+    _ = withDb(false) { db in
+      execute(db, "INSERT OR IGNORE INTO used_sites (site_key, local_date) VALUES (?, ?);", [siteKey, localDate]) >= 0
+    }
+  }
+
+  /// Queued rows (status 0), oldest first.
   func pending(limit: Int = 20) -> [PendingAutoCheckIn] {
     withDb([]) { db in
       var statement: OpaquePointer?
-      let sql = "SELECT id, payload, assignment_id, local_date FROM pending_auto_checkins WHERE status = 0 ORDER BY created_at ASC LIMIT ?;"
+      let sql = """
+        SELECT id, payload, assignment_id, site_key, local_date, ended FROM auto_checkins
+        WHERE status = 0 ORDER BY created_at ASC LIMIT ?;
+        """
       guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return [] }
       defer { sqlite3_finalize(statement) }
       sqlite3_bind_int(statement, 1, Int32(limit))
       var rows: [PendingAutoCheckIn] = []
       while sqlite3_step(statement) == SQLITE_ROW {
-        func col(_ i: Int32) -> String { sqlite3_column_text(statement, i).map { String(cString: $0) } ?? "" }
-        rows.append(PendingAutoCheckIn(id: col(0), payload: col(1), assignmentId: col(2), localDate: col(3)))
+        rows.append(PendingAutoCheckIn(
+          id: AutoCheckInDb.text(statement, 0),
+          payload: AutoCheckInDb.text(statement, 1),
+          assignmentId: AutoCheckInDb.text(statement, 2),
+          siteKey: AutoCheckInDb.text(statement, 3),
+          localDate: AutoCheckInDb.text(statement, 4),
+          ended: sqlite3_column_int(statement, 5) != 0
+        ))
       }
       return rows
     }
@@ -269,28 +367,84 @@ final class AutoCheckInDb {
 
   func hasPending() -> Bool { !pending(limit: 1).isEmpty }
 
-  /// The server stored the session. If it is still open locally it is in sync now; if the app
-  /// already ended it offline, leave synced = 0 so the app uploads the end time.
-  func markSynced(_ id: String) {
-    _ = withDb(false) { db in
-      run(db, "UPDATE pending_auto_checkins SET status = 1 WHERE id = ?;", [id]) &&
-        run(db, "UPDATE local_work_sessions SET synced = 1 WHERE id = ? AND (end_time IS NULL OR end_time = '');", [id])
+  /// Moves a row from status 0 to `status`. Returns true if the row changed.
+  @discardableResult
+  func updateQueued(_ id: String, to status: Int32) -> Bool {
+    withDb(false) { db in
+      execute(db, "UPDATE auto_checkins SET status = ?, updated_at = ? WHERE id = ? AND status = 0;",
+              [status, AutoCheckInDb.isoUtc(Date()), id]) > 0
     }
   }
 
-  /// The server refused the check-in. Remove the local session so the app doesn't upload it either.
-  func markRejected(_ id: String) {
+  /// Native tracking for this session stopped.
+  func markEnded(_ id: String) {
     _ = withDb(false) { db in
-      run(db, "UPDATE pending_auto_checkins SET status = 2 WHERE id = ?;", [id]) &&
-        run(db, "DELETE FROM local_work_sessions WHERE id = ?;", [id])
+      execute(db, "UPDATE auto_checkins SET ended = 1, updated_at = ? WHERE id = ? AND ended = 0;",
+              [AutoCheckInDb.isoUtc(Date()), id]) >= 0
     }
   }
 
-  /// The worker was already checked in (button, manager, another phone). Drop our copy.
-  func markAlreadyCheckedIn(_ id: String) {
+  /// Rows whose current status the app hasn't acknowledged yet (getAutoCheckIns()).
+  func unseen() -> [[String: Any]] {
+    withDb([]) { db in
+      var statement: OpaquePointer?
+      let sql = """
+        SELECT id, status, worker_id, company_id, assignment_id, site_key, local_date, start_time,
+               assigned_date, sort_key, ref_id, ref_type, ended
+        FROM auto_checkins
+        WHERE app_seen_status IS NULL OR app_seen_status != status
+        ORDER BY created_at ASC;
+        """
+      guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return [] }
+      defer { sqlite3_finalize(statement) }
+      var rows: [[String: Any]] = []
+      while sqlite3_step(statement) == SQLITE_ROW {
+        let row: [String: Any] = [
+          "id": AutoCheckInDb.text(statement, 0),
+          "status": Int(sqlite3_column_int(statement, 1)),
+          "workerId": AutoCheckInDb.text(statement, 2),
+          "companyId": AutoCheckInDb.text(statement, 3),
+          "assignmentId": AutoCheckInDb.text(statement, 4),
+          "siteKey": AutoCheckInDb.text(statement, 5),
+          "localDate": AutoCheckInDb.text(statement, 6),
+          "startTime": AutoCheckInDb.text(statement, 7),
+          "assignedDate": AutoCheckInDb.text(statement, 8),
+          "sortKey": AutoCheckInDb.text(statement, 9),
+          "refId": AutoCheckInDb.text(statement, 10),
+          "refType": AutoCheckInDb.text(statement, 11),
+          "ended": Int(sqlite3_column_int(statement, 12)),
+        ]
+        rows.append(row)
+      }
+      return rows
+    }
+  }
+
+  /// ackAutoCheckIns(): `[{ "id": "...", "status": 1 }]`. Sets app_seen_status where the status
+  /// still matches, so a status that changed meanwhile is reported again.
+  func ack(json: String) {
+    guard let data = json.data(using: .utf8),
+          let items = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
+      NSLog("AutoCheckInDb: ackAutoCheckIns got invalid JSON")
+      return
+    }
+    let acks: [(id: String, status: Int)] = items.compactMap { item in
+      guard let id = item["id"] as? String, let status = (item["status"] as? NSNumber)?.intValue else { return nil }
+      return (id: id, status: status)
+    }
+    guard !acks.isEmpty else { return }
     _ = withDb(false) { db in
-      run(db, "UPDATE pending_auto_checkins SET status = 3 WHERE id = ?;", [id]) &&
-        run(db, "DELETE FROM local_work_sessions WHERE id = ?;", [id])
+      guard sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil) == SQLITE_OK else { return false }
+      var ok = true
+      for item in acks {
+        if execute(db, "UPDATE auto_checkins SET app_seen_status = ? WHERE id = ? AND status = ?;",
+                   [item.status, item.id, item.status]) < 0 {
+          ok = false
+          break
+        }
+      }
+      sqlite3_exec(db, ok ? "COMMIT;" : "ROLLBACK;", nil, nil, nil)
+      return ok
     }
   }
 }

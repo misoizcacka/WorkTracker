@@ -932,6 +932,9 @@
     "autoCheckedInBody": "{{name}} à {{time}}",
     "autoCheckInFailedTitle": "Pointage automatique non confirmé",
     "autoCheckInFailedBody": "Veuillez pointer manuellement : {{name}}.",
-    "autoCheckInChannel": "Pointage automatique"
+    "autoCheckInChannel": "Pointage automatique",
+    "autoCheckInVerifying": "Confirmation de votre arrivée : {{name}}…",
+    "autoCheckInOpenSessionTitle": "Vous êtes toujours pointé",
+    "autoCheckInOpenSessionBody": "Votre session d'un jour précédent est encore ouverte. Pointez d'abord votre sortie dans l'application."
   }
 }

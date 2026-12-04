@@ -932,6 +932,9 @@
     "autoCheckedInBody": "{{name}} om {{time}}",
     "autoCheckInFailedTitle": "Automatisch inchecken niet bevestigd",
     "autoCheckInFailedBody": "Check handmatig in bij {{name}}.",
-    "autoCheckInChannel": "Automatisch inchecken"
+    "autoCheckInChannel": "Automatisch inchecken",
+    "autoCheckInVerifying": "Uw aankomst bij {{name}} wordt bevestigd…",
+    "autoCheckInOpenSessionTitle": "U bent nog ingecheckt",
+    "autoCheckInOpenSessionBody": "Uw sessie van een eerdere dag staat nog open. Check eerst uit in de app."
   }
 }

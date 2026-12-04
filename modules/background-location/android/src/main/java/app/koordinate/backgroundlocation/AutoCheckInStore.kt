@@ -22,16 +22,22 @@ data class AutoCheckInAssignment(
     val refType: String
 )
 
-/** Sent by JS in startGeofenceMonitoring(). */
+/**
+ * Sent by JS in startGeofenceMonitoring(). Every field has a default so Gson uses the no-arg
+ * constructor and fields missing from the JSON get these defaults instead of null.
+ * deviceToken/deviceSecret only travel in; they are saved with DeviceAuthenticator and stored here as "".
+ */
 data class AutoCheckInConfig(
-    val workerId: String,
-    val companyId: String,
-    val supabaseUrl: String,
-    val supabaseKey: String,
-    val deviceToken: String,
-    val deviceSecret: String,
+    val workerId: String = "",
+    val companyId: String = "",
+    val supabaseUrl: String = "",
+    val supabaseKey: String = "",
+    val deviceToken: String = "",
+    val deviceSecret: String = "",
     val sites: List<AutoCheckInSite> = emptyList(),
-    val assignments: List<AutoCheckInAssignment> = emptyList()
+    val assignments: List<AutoCheckInAssignment> = emptyList(),
+    val today: String = "",                               // the app's local date when it sent this
+    val sitesWithSessionToday: List<String> = emptyList() // only valid while today == phone's date
 )
 
 /**
@@ -55,21 +61,36 @@ object AutoCheckInStore {
 
     fun config(context: Context): AutoCheckInConfig? {
         val json = prefs(context).getString(KEY_CONFIG, null) ?: return null
-        return try { gson.fromJson(json, AutoCheckInConfig::class.java) } catch (e: Exception) { null }
+        val config = try { gson.fromJson(json, AutoCheckInConfig::class.java) } catch (e: Exception) { null } ?: return null
+        // Older builds stored the device credentials here in plain text. Move them to encrypted
+        // storage if it has none yet, then strip them.
+        if (config.deviceToken.isNotEmpty() || config.deviceSecret.isNotEmpty()) {
+            val authenticator = DeviceAuthenticator(context)
+            if (authenticator.deviceToken == null && config.deviceToken.isNotEmpty() && config.deviceSecret.isNotEmpty()) {
+                authenticator.storeCredentials(config.deviceToken, config.deviceSecret)
+            }
+            val stripped = config.copy(deviceToken = "", deviceSecret = "")
+            prefs(context).edit().putString(KEY_CONFIG, gson.toJson(stripped)).apply()
+            return stripped
+        }
+        return config
     }
 
+    /** Saves the config without the device credentials (store those with DeviceAuthenticator). */
     fun save(context: Context, config: AutoCheckInConfig) {
         prefs(context).edit()
             .putBoolean(KEY_ENABLED, true)
-            .putString(KEY_CONFIG, gson.toJson(config))
+            .putString(KEY_CONFIG, gson.toJson(config.copy(deviceToken = "", deviceSecret = "")))
             .apply()
     }
 
-    /** Switch off. The config is dropped, queued check-ins stay in SQLite and still upload. */
+    /**
+     * Switch off. The config (already without credentials) stays, so check-ins still queued can
+     * upload; everything that acts on it checks isEnabled first.
+     */
     fun disable(context: Context) {
         prefs(context).edit()
             .putBoolean(KEY_ENABLED, false)
-            .remove(KEY_CONFIG)
             .apply()
     }
 
@@ -113,7 +134,10 @@ object LocalizedStrings {
         "autoCheckedInBody" to "{{name}} at {{time}}",
         "autoCheckInFailedTitle" to "Automatic check-in not confirmed",
         "autoCheckInFailedBody" to "Please check in manually at {{name}}.",
-        "autoCheckInChannel" to "Automatic check-in"
+        "autoCheckInChannel" to "Automatic check-in",
+        "autoCheckInVerifying" to "Confirming your arrival at {{name}}…",
+        "autoCheckInOpenSessionTitle" to "You're still checked in",
+        "autoCheckInOpenSessionBody" to "Your session from an earlier day is still open. Check out in the app first."
     )
 
     fun save(context: Context, json: String) {

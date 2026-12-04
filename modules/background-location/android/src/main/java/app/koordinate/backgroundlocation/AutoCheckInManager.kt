@@ -8,44 +8,49 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Build
+import android.os.Looper
+import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.UUID
 
 /**
  * Automatic check-in, run entirely in native code so it works with the app closed or swiped away.
+ * See AUTO_CHECKIN.md for the contract.
  *
  * 1. arm(): one geofence per upcoming work site, DWELL after 60 s inside. INITIAL_TRIGGER_DWELL also
  *    fires when the worker is already inside when the geofences are registered.
- * 2. handleDwell(): picks today's assignment for that site, confirms the position, writes the session
- *    to SQLite (synced = 0) plus an upload row, starts session tracking, posts a notification and
- *    tries to upload.
+ * 2. handleDwell(): runs in PeriodicLocationTrackingService (ACTION_AUTO_CHECKIN). Picks today's
+ *    assignment for the site, confirms the position, writes an auto_checkins row (status 0),
+ *    starts session tracking, posts a notification and tries to upload.
  * 3. flushPending(): sends queued check-ins to start_work_session_from_device. Runs from every
- *    SupabaseService.flushPendingEvents(), so the existing triggers (reconnect, tracking service,
- *    app foreground) cover offline check-ins too.
+ *    SupabaseService.flushPendingEvents() and from AutoCheckInUploadWorker.
  */
 object AutoCheckInManager {
     private const val TAG = "AutoCheckIn"
 
     private const val DWELL_MS = 60_000
     private const val MAX_SITES = 20
-    private const val FIX_TIMEOUT_MS = 10_000L
+    private const val SAMPLE_TIMEOUT_MS = 60_000L
+    private const val SAMPLE_INTERVAL_MS = 2_000L
     private const val MAX_FIX_AGE_MS = 2 * 60 * 1000L
     private const val MAX_ACCURACY_M = 100f
     // Must match c_max_accuracy_allowance in start_work_session_from_device.
@@ -54,6 +59,7 @@ object AutoCheckInManager {
     private const val CHANNEL_ID = "koordinate_auto_checkin"
     private const val NOTIFICATION_ID_CHECKED_IN = 22001
     private const val NOTIFICATION_ID_FAILED = 22002
+    private const val NOTIFICATION_ID_OPEN_SESSION = 22003
 
     private const val RPC_NAME = "start_work_session_from_device"
 
@@ -64,7 +70,9 @@ object AutoCheckInManager {
     // ─── Configuration (called from JS) ─────────────────────────────────────
 
     fun configure(context: Context, config: AutoCheckInConfig) {
-        DeviceAuthenticator(context).storeCredentials(config.deviceToken, config.deviceSecret)
+        if (config.deviceToken.isNotEmpty() && config.deviceSecret.isNotEmpty()) {
+            DeviceAuthenticator(context).storeCredentials(config.deviceToken, config.deviceSecret)
+        }
         AutoCheckInStore.save(context, config)
         arm(context)
     }
@@ -90,12 +98,13 @@ object AutoCheckInManager {
             Log.d(TAG, "arm: a session is being tracked, auto check-in geofences stay off.")
             return
         }
+        clearPassiveLeftovers(context)
         if (!hasLocationPermission(context)) {
             LocationFileLogger.w(context, "AutoCheckIn", "Not armed: background location permission missing")
             return
         }
 
-        val today = localDate()
+        val today = AutoCheckInDb.localDate()
         val siteKeys = config.assignments
             .filter { it.assignedDate >= today }
             .sortedBy { it.assignedDate }
@@ -103,10 +112,19 @@ object AutoCheckInManager {
             .distinct()
         val sites = siteKeys.mapNotNull { key -> config.sites.firstOrNull { it.key == key } }.take(MAX_SITES)
 
-        removeRegisteredGeofences(context) {
+        val client = LocationServices.getGeofencingClient(context)
+        val pendingIntent = TrackingStarter.geofencePendingIntent(context)
+        // No session is tracked, so every geofence on this PendingIntent is ours or a leftover
+        // (the old passive build used plain assignment IDs). Remove them all, then add ours.
+        client.removeGeofences(pendingIntent).addOnCompleteListener {
+            AutoCheckInStore.setRegisteredGeofenceIds(context, emptyList())
+            if (TrackingStarter.isTrackingSession(context)) {
+                Log.d(TAG, "arm: a session started meanwhile, not adding auto check-in geofences.")
+                return@addOnCompleteListener
+            }
             if (sites.isEmpty()) {
                 Log.d(TAG, "arm: no upcoming sites.")
-                return@removeRegisteredGeofences
+                return@addOnCompleteListener
             }
             val fences = sites.map { site ->
                 Geofence.Builder()
@@ -122,8 +140,7 @@ object AutoCheckInManager {
                 .addGeofences(fences)
                 .build()
             try {
-                LocationServices.getGeofencingClient(context)
-                    .addGeofences(request, TrackingStarter.geofencePendingIntent(context))
+                client.addGeofences(request, pendingIntent)
                     .addOnSuccessListener {
                         AutoCheckInStore.setRegisteredGeofenceIds(context, fences.map { it.requestId })
                         LocationFileLogger.i(context, "AutoCheckIn", "Armed: ${fences.size} sites")
@@ -135,6 +152,20 @@ object AutoCheckInManager {
                 LocationFileLogger.e(context, "AutoCheckIn", "Could not register geofences: ${e.message}")
             }
         }
+    }
+
+    /** The old passive-monitoring build left these in the tracking prefs. Only called while no session is tracked. */
+    private fun clearPassiveLeftovers(context: Context) {
+        val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.contains(Constants.KEY_IS_PASSIVE_MONITORING)) return
+        // It also wrote worker_id and the geofence list without an assignment; those would make
+        // the service and receivers think a session is open.
+        prefs.edit()
+            .remove(Constants.KEY_IS_PASSIVE_MONITORING)
+            .remove(Constants.KEY_WORKER_ID)
+            .remove(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS)
+            .apply()
+        LocationFileLogger.i(context, "AutoCheckIn", "Removed passive-monitoring leftovers")
     }
 
     private fun removeRegisteredGeofences(context: Context, then: () -> Unit) {
@@ -156,88 +187,102 @@ object AutoCheckInManager {
         return fine && background
     }
 
+    /** Site name for a geofence request ID ("auto:<siteKey>"), for the "verifying" notification. */
+    fun siteNameForGeofenceId(context: Context, geofenceId: String): String? {
+        val key = geofenceId.removePrefix(AutoCheckInStore.GEOFENCE_ID_PREFIX)
+        return AutoCheckInStore.config(context)?.sites?.firstOrNull { it.key == key }?.name
+    }
+
     // ─── Check-in ───────────────────────────────────────────────────────────
 
-    /** Called by GeofenceBroadcastReceiver for DWELL on an auto check-in geofence. */
-    suspend fun handleDwell(context: Context, geofenceIds: List<String>, triggering: Location?) = checkInMutex.withLock {
+    /**
+     * The check from AUTO_CHECKIN.md, steps 1-11. Runs in PeriodicLocationTrackingService after a
+     * DWELL on an auto check-in geofence. One at a time.
+     */
+    /** True while an arrival is being checked (position sampling etc.). Read by getDiagnostics. */
+    val inProgress = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    suspend fun handleDwell(context: Context, geofenceIds: List<String>, triggering: Location?) {
+        inProgress.set(true)
+        try {
+            handleDwellLocked(context, geofenceIds, triggering)
+        } finally {
+            inProgress.set(false)
+        }
+    }
+
+    private suspend fun handleDwellLocked(context: Context, geofenceIds: List<String>, triggering: Location?): Unit = checkInMutex.withLock {
+        // 1. Enabled and configured.
         val config = AutoCheckInStore.config(context)
         if (!AutoCheckInStore.isEnabled(context) || config == null) return@withLock
-        if (TrackingStarter.isTrackingSession(context)) {
-            log(context, "Ignored: a session is already being tracked")
-            return@withLock
-        }
         val db = AutoCheckInDb(context)
-        if (isAlreadyCheckedIn(context, db, config.workerId)) {
+        val today = AutoCheckInDb.localDate()
+
+        // 2. Already checked in.
+        if (isAlreadyCheckedIn(context, db, today)) {
             log(context, "Ignored: already checked in")
             return@withLock
         }
 
-        // Today's assignment at this site that wasn't worked or tried yet today. After a check-out
-        // on site the geofence fires again, and this keeps it from checking the worker back in.
-        val today = localDate()
-        val siteKeys = geofenceIds.map { it.removePrefix(AutoCheckInStore.GEOFENCE_ID_PREFIX) }.toSet()
-        val candidates = config.assignments
-            .filter { it.assignedDate == today && it.siteKey in siteKeys }
-            .sortedBy { it.sortKey }
-        if (candidates.isEmpty()) {
-            log(context, "Ignored: no assignment today at ${siteKeys.joinToString()}")
+        // 3. Sites that already had a session or an attempt today are skipped. This also stops a
+        //    re-check-in after a check-out on site.
+        val siteKeys = geofenceIds.map { it.removePrefix(AutoCheckInStore.GEOFENCE_ID_PREFIX) }.distinct()
+        val openSites = siteKeys.filterNot { isSiteSkipped(config, db, it, today) }
+        if (openSites.isEmpty()) {
+            log(context, "Ignored: already a session or attempt today at ${siteKeys.joinToString()}")
             return@withLock
         }
-        val used = db.assignmentIdsUsedOn(config.workerId, today, candidates.map { it.id })
-        val assignment = candidates.firstOrNull { it.id !in used }
+
+        // 4. Today's assignment at the site, first by sortKey.
+        val assignment = config.assignments
+            .filter { it.assignedDate == today && it.siteKey in openSites }
+            .minByOrNull { it.sortKey }
         if (assignment == null) {
-            log(context, "Ignored: today's assignments at this site already have a session")
+            log(context, "Ignored: no assignment today at ${openSites.joinToString()}")
             return@withLock
         }
         val site = config.sites.firstOrNull { it.key == assignment.siteKey } ?: return@withLock
 
-        // Confirm the position. The dwell location is usually fresh enough; otherwise ask for one.
-        val fix = triggering?.takeIf { isUsable(it) } ?: currentFix(context)
-        if (fix == null || !isUsable(fix)) {
-            log(context, "Not checked in: no accurate position (accuracy ${fix?.accuracy})")
-            return@withLock
-        }
-        if (Constants.isMockLocation(fix)) {
-            // Fake GPS: no automatic check-in. The worker can still check in by hand, which flags it.
-            log(context, "Not checked in: position comes from a mock location app")
-            return@withLock
-        }
-        val distance = FloatArray(1)
-        Location.distanceBetween(fix.latitude, fix.longitude, site.latitude, site.longitude, distance)
-        if (distance[0] > site.radius + minOf(fix.accuracy, ACCURACY_ALLOWANCE_M)) {
-            log(context, "Not checked in: ${distance[0].toInt()} m from ${site.name}, radius ${site.radius.toInt()} m")
-            return@withLock
-        }
+        // 5. Confirm the position.
+        val fix = sampleFix(context, site, triggering) ?: return@withLock
 
-        // Check again right before writing: the worker may have tapped Check In while we waited for
-        // the position. Already checked in means there's nothing to do, and that is fine.
-        if (isAlreadyCheckedIn(context, db, config.workerId)) {
+        // 6. Check again: the worker may have tapped Check In while we waited for the position.
+        if (isAlreadyCheckedIn(context, db, today) || isSiteSkipped(config, db, site.key, today)) {
             log(context, "Not checked in automatically: already checked in")
             return@withLock
         }
 
-        // Record the check-in locally first, so it survives no signal and a killed process.
+        // 7. Record the check-in locally first, so it survives no signal and a killed process.
         val sessionId = UUID.randomUUID().toString()
         val startMs = System.currentTimeMillis()
+        val startTime = AutoCheckInDb.isoUtc(startMs)
         val payload = JSONObject().apply {
             put("id", sessionId)
             put("worker_id", config.workerId)
             put("company_id", config.companyId)
             put("assignment_id", assignment.id)
-            put("start_time", AutoCheckInDb.isoUtc(startMs))
+            put("start_time", startTime)
             put("local_date", today)
             put("latitude", fix.latitude)
             put("longitude", fix.longitude)
             put("accuracy", fix.accuracy.toDouble())
         }.toString()
-        if (!db.insertCheckIn(sessionId, payload, config.companyId, config.workerId, assignment, startMs)) {
+        val inserted = db.insert(
+            AutoCheckInRow(
+                id = sessionId, payload = payload, workerId = config.workerId, companyId = config.companyId,
+                assignmentId = assignment.id, siteKey = site.key, localDate = today, startTime = startTime,
+                assignedDate = assignment.assignedDate, sortKey = assignment.sortKey, refId = assignment.refId,
+                refType = assignment.refType, status = AutoCheckInDb.STATUS_QUEUED, ended = 0
+            )
+        )
+        if (!inserted) {
             log(context, "Not checked in: could not save the session locally")
             return@withLock
         }
+        AutoCheckInUploadWorker.enqueue(context)
         log(context, "Checked in at ${site.name} (session ${sessionId.take(8)})")
-        AutoCheckInEvents.emit(sessionId, "checked_in")
 
-        // Start session tracking with all of today's sites, like the app does at check-in.
+        // 8. Start session tracking with all of today's sites, like the app does at check-in.
         val todaysFences = config.assignments.filter { it.assignedDate == today }.mapNotNull { a ->
             config.sites.firstOrNull { it.key == a.siteKey }?.let { s ->
                 GeofenceAssignment(a.id, s.latitude, s.longitude, s.radius, a.refType, if (a.id == assignment.id) "active" else "pending")
@@ -255,107 +300,209 @@ object AutoCheckInManager {
             LocationFileLogger.e(context, "AutoCheckIn", "Tracking service could not start: ${e.message}")
         }
 
+        // 9. Notification.
         notify(
             context, NOTIFICATION_ID_CHECKED_IN,
             LocalizedStrings.get(context, "autoCheckedInTitle"),
             LocalizedStrings.get(context, "autoCheckedInBody", site.name, DateFormat.getTimeFormat(context).format(Date(startMs)))
         )
 
+        // 10. Tell the app.
+        AutoCheckInEvents.emit(sessionId, "checked_in")
+
+        // 11. Upload now; a retryable result schedules the background worker.
         try {
             flushPending(context, SupabaseService(context, config.supabaseUrl, config.supabaseKey, DeviceAuthenticator(context)))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Upload deferred: ${e.message}")
         }
     }
 
-    private fun isUsable(location: Location): Boolean =
-        location.hasAccuracy() && location.accuracy <= MAX_ACCURACY_M &&
-            System.currentTimeMillis() - location.time <= MAX_FIX_AGE_MS
+    /** Checked in = a session is tracked natively, or today's auto check-in is queued/created and not ended. */
+    private fun isAlreadyCheckedIn(context: Context, db: AutoCheckInDb, today: String): Boolean =
+        TrackingStarter.isTrackingSession(context) || db.hasOpenCheckIn(today)
 
-    private suspend fun currentFix(context: Context): Location? {
-        val cts = CancellationTokenSource()
-        return try {
-            withTimeoutOrNull(FIX_TIMEOUT_MS) {
-                LocationServices.getFusedLocationProviderClient(context)
-                    .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token)
-                    .await()
-            }.also { if (it == null) cts.cancel() }
+    /**
+     * Cheap checks the geofence receiver runs before starting the foreground service, so a re-arm
+     * on a site that needs nothing doesn't flash a "Confirming your arrival" notification.
+     */
+    fun isWorthChecking(context: Context, geofenceIds: List<String>): Boolean {
+        val config = AutoCheckInStore.config(context)
+        if (!AutoCheckInStore.isEnabled(context) || config == null) return false
+        val db = AutoCheckInDb(context)
+        val today = AutoCheckInDb.localDate()
+        if (isAlreadyCheckedIn(context, db, today)) return false
+        val openSites = geofenceIds.map { it.removePrefix(AutoCheckInStore.GEOFENCE_ID_PREFIX) }
+            .distinct()
+            .filterNot { isSiteSkipped(config, db, it, today) }
+        return config.assignments.any { it.assignedDate == today && it.siteKey in openSites }
+    }
+
+    private fun isSiteSkipped(config: AutoCheckInConfig, db: AutoCheckInDb, siteKey: String, today: String): Boolean =
+        (config.today == today && siteKey in config.sitesWithSessionToday) || db.isSiteUsed(siteKey, today)
+
+    /** Why [location] can't confirm the arrival, or null if it can. */
+    private fun rejectReason(location: Location, site: AutoCheckInSite): String? {
+        if (!location.hasAccuracy() || location.accuracy > MAX_ACCURACY_M) return "accuracy ${location.accuracy.toInt()} m"
+        val ageMs = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000L
+        if (ageMs > MAX_FIX_AGE_MS) return "fix ${ageMs / 1000} s old"
+        // Fake GPS: no automatic check-in. The worker can still check in by hand, which flags it.
+        if (Constants.isMockLocation(location)) return "mock location"
+        val distance = FloatArray(1)
+        Location.distanceBetween(location.latitude, location.longitude, site.latitude, site.longitude, distance)
+        if (distance[0] > site.radius + minOf(location.accuracy, ACCURACY_ALLOWANCE_M)) {
+            return "${distance[0].toInt()} m from site, radius ${site.radius.toInt()} m"
+        }
+        return null
+    }
+
+    /**
+     * Samples high-accuracy locations for up to 60 s and returns the first one that confirms the
+     * worker is at [site]. The geofence's triggering location is tried first.
+     */
+    private suspend fun sampleFix(context: Context, site: AutoCheckInSite, triggering: Location?): Location? {
+        var lastReason: String? = null
+        if (triggering != null) {
+            lastReason = rejectReason(triggering, site) ?: return triggering
+        }
+
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        val fixes = Channel<Location>(Channel.UNLIMITED)
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                result.locations.forEach { fixes.trySend(it) }
+            }
+        }
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, SAMPLE_INTERVAL_MS)
+            .setMinUpdateIntervalMillis(1_000L)
+            .setDurationMillis(SAMPLE_TIMEOUT_MS)
+            .build()
+        try {
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper()).await()
+            val accepted = withTimeoutOrNull(SAMPLE_TIMEOUT_MS) {
+                for (location in fixes) {
+                    val reason = rejectReason(location, site) ?: return@withTimeoutOrNull location
+                    lastReason = reason
+                }
+                null
+            }
+            if (accepted == null) {
+                log(context, "Not checked in at ${site.name}: no confirming position in 60 s (last: ${lastReason ?: "no fix"})")
+            }
+            return accepted
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: SecurityException) {
-            null
+            log(context, "Not checked in: location permission missing")
+            return null
         } catch (e: Exception) {
-            Log.w(TAG, "Location fix failed: ${e.message}")
-            null
+            log(context, "Not checked in: location updates failed: ${e.message}")
+            return null
+        } finally {
+            client.removeLocationUpdates(callback)
+            fixes.close()
         }
     }
 
     // ─── Upload ─────────────────────────────────────────────────────────────
 
-    /** Sends queued check-ins, oldest first. Returns how many the server accepted. */
+    /**
+     * Sends queued check-ins, oldest first. Returns how many the server created. Serialized: a
+     * second caller waits for the first to finish. A retryable failure stops the loop and
+     * schedules AutoCheckInUploadWorker.
+     */
     suspend fun flushPending(context: Context, service: SupabaseService): Int = uploadMutex.withLock {
         val db = AutoCheckInDb(context)
-        var sent = 0
-        for (row in db.pending()) {
+        var created = 0
+        for (row in db.queued()) {
             val response = service.callSignedRpc(RPC_NAME, row.payload)
-            when (response.result) {
-                SupabaseService.PushResult.SUCCESS -> {
-                    // The function returns "created" or "already_checked_in" (JSON string).
-                    if (response.body?.contains("already_checked_in") == true) {
-                        // Checked in some other way in the meantime: drop our copy, keep tracking,
-                        // say nothing. Not an error.
-                        db.markAlreadyCheckedIn(row.id)
-                        log(context, "Auto check-in ${row.id.take(8)} dropped: already checked in")
-                        AutoCheckInEvents.emit(row.id, "already_checked_in")
-                    } else {
-                        db.markSynced(row.id)
-                        sent++
-                        AutoCheckInEvents.emit(row.id, "synced")
-                    }
+            val body = response.body.orEmpty()
+            val status = when (response.result) {
+                SupabaseService.PushResult.SUCCESS -> when {
+                    // The time is already covered by another session: drop it like already_checked_in.
+                    body.contains("duplicate") -> AutoCheckInDb.STATUS_ALREADY_CHECKED_IN
+                    body.contains("open_session_earlier") -> AutoCheckInDb.STATUS_OPEN_SESSION_EARLIER
+                    body.contains("already_checked_in") -> AutoCheckInDb.STATUS_ALREADY_CHECKED_IN
+                    body.contains("created") -> AutoCheckInDb.STATUS_CREATED
+                    else -> null
                 }
-                SupabaseService.PushResult.REJECTED -> {
-                    db.markRejected(row.id)
-                    onRejected(context, row)
+                SupabaseService.PushResult.REJECTED -> AutoCheckInDb.STATUS_REJECTED
+                SupabaseService.PushResult.RETRYABLE -> null
+            }
+            if (status == null) {
+                if (response.result == SupabaseService.PushResult.SUCCESS) {
+                    Log.w(TAG, "Unexpected response for ${row.id.take(8)}: $body. Retrying later.")
+                }
+                AutoCheckInUploadWorker.enqueue(context)
+                break
+            }
+            if (!db.setStatusFromQueued(row.id, status)) continue
+            when (status) {
+                AutoCheckInDb.STATUS_CREATED -> {
+                    created++
+                    AutoCheckInEvents.emit(row.id, "synced")
+                }
+                AutoCheckInDb.STATUS_ALREADY_CHECKED_IN -> {
+                    if (body.contains("duplicate")) {
+                        // No open session on the server for this one: don't keep tracking it.
+                        log(context, "Auto check-in ${row.id.take(8)}: time already covered by another session")
+                        stopTrackingIfCurrent(context, row.id)
+                    } else {
+                        // Checked in some other way in the meantime. Keep tracking, say nothing.
+                        log(context, "Auto check-in ${row.id.take(8)}: already checked in")
+                    }
+                    AutoCheckInEvents.emit(row.id, "already_checked_in")
+                }
+                AutoCheckInDb.STATUS_OPEN_SESSION_EARLIER -> {
+                    LocationFileLogger.w(context, "AutoCheckIn", "Auto check-in ${row.id.take(8)}: open session from an earlier day")
+                    stopTrackingIfCurrent(context, row.id)
+                    notify(
+                        context, NOTIFICATION_ID_OPEN_SESSION,
+                        LocalizedStrings.get(context, "autoCheckInOpenSessionTitle"),
+                        LocalizedStrings.get(context, "autoCheckInOpenSessionBody")
+                    )
+                    AutoCheckInEvents.emit(row.id, "open_session_earlier")
+                }
+                AutoCheckInDb.STATUS_REJECTED -> {
+                    LocationFileLogger.w(context, "AutoCheckIn", "Server refused auto check-in ${row.id.take(8)}")
+                    stopTrackingIfCurrent(context, row.id)
+                    // Already checked out: the app keeps the hours and uploads them; nothing to ask.
+                    if (row.ended == 0) {
+                        val siteName = AutoCheckInStore.config(context)?.sites?.firstOrNull { it.key == row.siteKey }?.name
+                        notify(
+                            context, NOTIFICATION_ID_FAILED,
+                            LocalizedStrings.get(context, "autoCheckInFailedTitle"),
+                            LocalizedStrings.get(context, "autoCheckInFailedBody", siteName)
+                        )
+                    }
                     AutoCheckInEvents.emit(row.id, "rejected")
                 }
-                SupabaseService.PushResult.RETRYABLE -> break
             }
         }
-        sent
+        created
     }
 
-    private fun onRejected(context: Context, row: PendingAutoCheckIn) {
-        LocationFileLogger.w(context, "AutoCheckIn", "Server refused auto check-in ${row.id.take(8)}")
-        if (TrackingStarter.currentSessionId(context) == row.id) {
+    /** App side: cancel a queued auto check-in (status 0 → 5). Returns whether it changed. */
+    suspend fun cancel(context: Context, sessionId: String): Boolean {
+        val changed = uploadMutex.withLock {
+            AutoCheckInDb(context).setStatusFromQueued(sessionId, AutoCheckInDb.STATUS_CANCELLED)
+        }
+        if (changed) {
+            log(context, "Auto check-in ${sessionId.take(8)} cancelled by the app")
+            stopTrackingIfCurrent(context, sessionId)
+        }
+        return changed
+    }
+
+    private fun stopTrackingIfCurrent(context: Context, sessionId: String) {
+        if (TrackingStarter.currentSessionId(context) == sessionId) {
             TrackingStarter.stop(context)
         }
-        val siteName = AutoCheckInStore.config(context)?.let { c ->
-            val siteKey = c.assignments.firstOrNull { it.id == row.assignmentId }?.siteKey
-            c.sites.firstOrNull { it.key == siteKey }?.name
-        }
-        notify(
-            context, NOTIFICATION_ID_FAILED,
-            LocalizedStrings.get(context, "autoCheckInFailedTitle"),
-            LocalizedStrings.get(context, "autoCheckInFailedBody", siteName)
-        )
     }
 
     // ─── Helpers ────────────────────────────────────────────────────────────
-
-    private fun localDate(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-
-    /** Local midnight today, as a UTC timestamp in the same format the sessions use. */
-    private fun startOfTodayUtc(): String {
-        val cal = java.util.Calendar.getInstance().apply {
-            set(java.util.Calendar.HOUR_OF_DAY, 0)
-            set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
-        }
-        return AutoCheckInDb.isoUtc(cal.timeInMillis)
-    }
-
-    /** A session is tracked or open on this phone: never create a second one. */
-    private fun isAlreadyCheckedIn(context: Context, db: AutoCheckInDb, workerId: String): Boolean =
-        TrackingStarter.isTrackingSession(context) || db.hasOpenSession(workerId, startOfTodayUtc())
 
     private fun log(context: Context, message: String) {
         Log.d(TAG, message)
@@ -384,6 +531,7 @@ object AutoCheckInManager {
             .setSmallIcon(if (iconResId != 0) iconResId else android.R.drawable.ic_dialog_info)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .apply { if (contentIntent != null) setContentIntent(contentIntent) }

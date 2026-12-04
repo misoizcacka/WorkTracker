@@ -5,7 +5,7 @@ public class BackgroundLocationModule: Module {
     Name("BackgroundLocation")
 
     // Fired when native code checks in automatically and when the server answers the upload.
-    // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "rejected" }.
+    // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "open_session_earlier" | "rejected" }.
     Events("onAutoCheckIn")
 
     OnCreate {
@@ -124,6 +124,21 @@ public class BackgroundLocationModule: Module {
     // Notification texts in the app's language (native code can't use i18next).
     AsyncFunction("setLocalizedStrings") { (stringsJson: String) in
       LocalizedStrings.save(stringsJson)
+    }
+
+    // Auto check-ins whose current status the app hasn't acknowledged yet (see AUTO_CHECKIN.md).
+    AsyncFunction("getAutoCheckIns") { () -> [[String: Any]] in
+      return AutoCheckInDb.shared.unseen()
+    }
+
+    // JSON array [{ "id": "...", "status": 1 }]: statuses the app has imported.
+    AsyncFunction("ackAutoCheckIns") { (json: String) in
+      AutoCheckInDb.shared.ack(json: json)
+    }
+
+    // Cancels a queued (not yet uploaded) auto check-in. Returns false if it already reached the server.
+    AsyncFunction("cancelAutoCheckIn") { (id: String) -> Bool in
+      return await AutoCheckInManager.shared.cancel(id: id)
     }
   }
 }

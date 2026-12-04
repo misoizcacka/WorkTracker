@@ -4,14 +4,14 @@ import UIKit
 import UserNotifications
 
 /// Automatic check-in, run in native code so it works with the app closed, swiped away or force-quit:
-/// iOS relaunches the app in the background for region events.
+/// iOS relaunches the app in the background for region events. Contract: AUTO_CHECKIN.md.
 ///
 /// 1. arm(): one region per upcoming work site. iOS has no dwell trigger, but its region entry is
 ///    already filtered (it waits until the phone is clearly inside). requestState() also reports
 ///    "inside" when the worker is already on site when the regions are registered.
-/// 2. handleRegionInside(): picks today's assignment for that site, confirms the position with a
-///    fresh fix, writes the session to SQLite (synced = 0) plus an upload row, starts session
-///    tracking, posts a notification and tries to upload. Mirrors Android's AutoCheckInManager.
+/// 2. handleRegionInside(): runs the check (one at a time), confirms the position with fresh fixes,
+///    writes an auto_checkins row (status 0), starts session tracking, posts a notification and
+///    tries to upload. Mirrors Android's AutoCheckInManager.
 /// 3. flushPending(): sends queued check-ins to start_work_session_from_device. Runs from every
 ///    SupabaseService.flushPendingEvents(), so offline check-ins go out with the next flush.
 final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
@@ -22,19 +22,25 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   // Must match c_max_accuracy_allowance in start_work_session_from_device.
   private static let accuracyAllowance: CLLocationAccuracy = 50
   private static let maxFixAge: TimeInterval = 120
-  private static let fixTimeout: TimeInterval = 10
+  private static let samplingTimeout: TimeInterval = 60
   private static let rpcName = "start_work_session_from_device"
   private static let checkedInNotificationId = "koord.auto.checkin"
   private static let failedNotificationId = "koord.auto.checkin.failed"
+  private static let openSessionNotificationId = "koord.auto.checkin.open"
 
   private let store = AutoCheckInStore.shared
   private let db = AutoCheckInDb.shared
-  private let checkInGate = Gate()
-  private let uploadGate = Gate()
+  /// One check at a time; a second region event waits for the first check.
+  private let checkLock = AsyncLock()
+  /// One upload run at a time; cancelAutoCheckIn() also takes it.
+  private let uploadLock = AsyncLock()
 
-  // One-shot location fix (main thread only)
+  // Position sampling (main thread only). Check-ins are serialized, so there is one at a time.
   private var fixManager: CLLocationManager?
   private var fixContinuation: CheckedContinuation<CLLocation?, Never>?
+  private var fixSite: AutoCheckInSite?
+  private var fixTimeoutWork: DispatchWorkItem?
+  private var fixLastRejection: String?
 
   private override init() {
     super.init()
@@ -43,14 +49,17 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   // ─── Configuration (called from JS) ─────────────────────────────────────
 
   func configure(_ config: AutoCheckInConfig) {
-    DeviceAuthenticator().storeCredentials(token: config.deviceToken, secret: config.deviceSecret)
+    // Credentials go to the Keychain only; the stored config has them blanked.
+    if !config.deviceToken.isEmpty, !config.deviceSecret.isEmpty {
+      DeviceAuthenticator().storeCredentials(token: config.deviceToken, secret: config.deviceSecret)
+    }
     store.save(config)
     arm()
   }
 
   func disable() {
     store.disable()
-    IOSBackgroundLocationManager.shared.replaceAutoCheckInRegions([])
+    IOSBackgroundLocationManager.shared.armAutoCheckInRegions([])
   }
 
   // ─── Regions ────────────────────────────────────────────────────────────
@@ -60,7 +69,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   func arm() {
     let manager = IOSBackgroundLocationManager.shared
     guard store.isEnabled, let config = store.config else {
-      manager.replaceAutoCheckInRegions([])
+      manager.armAutoCheckInRegions([])
       return
     }
     guard !manager.isTrackingSession else {
@@ -72,7 +81,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
       return
     }
 
-    let today = Self.localDate()
+    let today = AutoCheckInDb.localDate()
     var seen = Set<String>()
     let siteKeys = config.assignments
       .filter { $0.assignedDate >= today }
@@ -92,7 +101,8 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
         region.notifyOnExit = false
         return region
       }
-    manager.replaceAutoCheckInRegions(regions)
+    // Checks again on the main thread that no session is tracked before registering.
+    manager.armAutoCheckInRegions(regions)
     LocationFileLogger.shared.info("AutoCheckIn", "Armed: \(regions.count) sites")
   }
 
@@ -104,81 +114,76 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     // A relaunched app only gets a few seconds; ask for more to finish the fix and the upload.
     let task = BackgroundTask.begin("KoordAutoCheckIn")
     Task {
+      await self.checkLock.lock()
+      self.isChecking = true
       await self.checkIn(siteKey: siteKey)
+      self.isChecking = false
+      await self.checkLock.unlock()
       task.end()
     }
   }
 
-  private func checkIn(siteKey: String) async {
-    guard await checkInGate.enter() else { return }
-    defer { Task { await self.checkInGate.leave() } }
+  /// True while an arrival is being checked (position sampling etc.). Read by getDiagnostics.
+  private(set) var isChecking = false
 
+  /// Checked in = a session is tracked natively, or today's auto check-in is queued or on the
+  /// server and its tracking hasn't ended.
+  private func isCheckedIn(today: String) -> Bool {
+    IOSBackgroundLocationManager.shared.isTrackingSession || db.hasActiveCheckIn(localDate: today)
+  }
+
+  private func checkIn(siteKey: String) async {
+    // 1. Enabled and configured.
     guard store.isEnabled, let config = store.config else { return }
     let tracker = IOSBackgroundLocationManager.shared
-    if tracker.isTrackingSession {
-      log("Ignored: a session is already being tracked")
-      return
-    }
-    if db.hasOpenSession(workerId: config.workerId, startOfTodayUtc: Self.startOfTodayUtc()) {
+    let today = AutoCheckInDb.localDate()
+
+    // 2. Already checked in: nothing to do.
+    if isCheckedIn(today: today) {
       log("Ignored: already checked in")
       return
     }
 
-    // Today's assignment at this site that wasn't worked or tried yet today. After a check-out on
-    // site the region reports "inside" again, and this keeps it from checking the worker back in.
-    let today = Self.localDate()
-    let candidates = config.assignments
-      .filter { $0.assignedDate == today && $0.siteKey == siteKey }
-      .sorted { $0.sortKey < $1.sortKey }
-    guard !candidates.isEmpty else {
+    // 3. The site already had a session or an auto check-in today. This also keeps a check-out on
+    //    site from leading to a new check-in, into any assignment at that site.
+    let sitesWithSession = config.today == today ? config.sitesWithSessionToday : []
+    if sitesWithSession.contains(siteKey) || db.isSiteUsed(siteKey: siteKey, localDate: today) {
+      log("Ignored: \(siteKey) already had a session today")
+      return
+    }
+
+    // 4. Today's first assignment at this site.
+    guard let assignment = config.assignments
+            .filter({ $0.assignedDate == today && $0.siteKey == siteKey })
+            .sorted(by: { $0.sortKey < $1.sortKey })
+            .first,
+          let site = config.sites.first(where: { $0.key == siteKey }) else {
       log("Ignored: no assignment today at \(siteKey)")
       return
     }
-    let used = db.assignmentIdsUsed(workerId: config.workerId, localDate: today, assignmentIds: candidates.map { $0.id })
-    guard let assignment = candidates.first(where: { !used.contains($0.id) }),
-          let site = config.sites.first(where: { $0.key == assignment.siteKey }) else {
-      log("Ignored: today's assignments at this site already have a session")
+
+    // 5. Confirm the position with a fresh, accurate, real fix inside the site.
+    guard let fix = await sampleFix(site: site) else {
+      log("Not checked in at \(site.name ?? siteKey): no accepted position within \(Int(Self.samplingTimeout)) s (\(fixLastRejection ?? "no fix"))")
       return
     }
 
-    // Confirm the position with a fresh, accurate, real fix.
-    var candidate = tracker.lastLocationFix.flatMap { Self.isUsable($0) ? $0 : nil }
-    if candidate == nil {
-      candidate = await currentFix()
-    }
-    guard let fix = candidate, Self.isUsable(fix) else {
-      log("Not checked in: no accurate position")
-      return
-    }
-    if IOSBackgroundLocationManager.isMock(fix) {
-      // Fake GPS: no automatic check-in. The worker can still check in by hand, which flags it.
-      log("Not checked in: position comes from a simulated location")
-      return
-    }
-    let siteLocation = CLLocation(latitude: site.latitude, longitude: site.longitude)
-    let distance = fix.distance(from: siteLocation)
-    guard distance <= site.radius + min(fix.horizontalAccuracy, Self.accuracyAllowance) else {
-      log("Not checked in: \(Int(distance)) m from \(site.name ?? siteKey), radius \(Int(site.radius)) m")
-      return
-    }
-
-    // Check again right before writing: the worker may have tapped Check In while we waited for the
-    // position. Already checked in means there's nothing to do, and that is fine.
-    if tracker.isTrackingSession ||
-        db.hasOpenSession(workerId: config.workerId, startOfTodayUtc: Self.startOfTodayUtc()) {
+    // 6. The worker may have tapped Check In while we waited for the position.
+    if isCheckedIn(today: today) {
       log("Not checked in automatically: already checked in")
       return
     }
 
-    // Record the check-in locally first, so it survives no signal and a killed process.
+    // 7. Record the check-in locally first, so it survives no signal and a killed process.
     let sessionId = UUID().uuidString.lowercased()
-    let startTime = Date()
+    let startDate = Date()
+    let startTime = AutoCheckInDb.isoUtc(startDate)
     let payloadObject: [String: Any] = [
       "id": sessionId,
       "worker_id": config.workerId,
       "company_id": config.companyId,
       "assignment_id": assignment.id,
-      "start_time": AutoCheckInDb.isoUtc(startTime),
+      "start_time": startTime,
       "local_date": today,
       "latitude": fix.coordinate.latitude,
       "longitude": fix.coordinate.longitude,
@@ -186,15 +191,17 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     ]
     guard let payloadData = try? JSONSerialization.data(withJSONObject: payloadObject, options: [.sortedKeys]),
           let payload = String(data: payloadData, encoding: .utf8),
-          db.insertCheckIn(sessionId: sessionId, payload: payload, companyId: config.companyId,
-                           workerId: config.workerId, assignment: assignment, startTime: startTime) else {
-      log("Not checked in: could not save the session locally")
+          db.insert(NewAutoCheckIn(id: sessionId, payload: payload, workerId: config.workerId,
+                                   companyId: config.companyId, assignment: assignment,
+                                   localDate: today, startTime: startTime)) else {
+      log("Not checked in: could not save the check-in locally")
       return
     }
     log("Checked in at \(site.name ?? siteKey) (session \(sessionId.prefix(8)))")
-    AutoCheckInEvents.emit(sessionId, "checked_in")
+    // Retry later without the app if the upload below doesn't get through.
+    tracker.scheduleBackgroundRefresh()
 
-    // Start session tracking with all of today's sites, like the app does at check-in.
+    // 8. Session tracking with all of today's sites, like the app does at check-in.
     let todaysFences: [GeofenceAssignment] = config.assignments
       .filter { $0.assignedDate == today }
       .compactMap { a in
@@ -203,140 +210,223 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
                                   type: a.refType, status: a.id == assignment.id ? "active" : "pending")
       }
     do {
-      // start() also flushes the queue, which uploads this check-in.
       try tracker.start(
         workerId: config.workerId,
         assignmentId: assignment.id,
         companyId: config.companyId,
         supabaseConfig: SupabaseConfig(url: config.supabaseUrl, key: config.supabaseKey,
                                        locationName: site.name, accessToken: nil, sessionId: sessionId),
-        deviceToken: config.deviceToken,
-        deviceSecret: config.deviceSecret,
+        deviceToken: nil,   // already in the Keychain
+        deviceSecret: nil,
         geofenceAssignments: todaysFences,
         sessionId: sessionId
       )
     } catch {
-      // The session is recorded; the app starts tracking for it when it's opened.
+      // The check-in is recorded; the app starts tracking for it when it's opened.
       LocationFileLogger.shared.error("AutoCheckIn", "Tracking could not start: \(error.localizedDescription)")
-      let service = SupabaseService(
-        config: SupabaseConfig(url: config.supabaseUrl, key: config.supabaseKey, locationName: nil, accessToken: nil),
-        authenticator: DeviceAuthenticator()
-      )
-      _ = await flushPending(service: service)
     }
 
-    let time = DateFormatter.localizedString(from: startTime, dateStyle: .none, timeStyle: .short)
+    // 9. Notification.
+    let time = DateFormatter.localizedString(from: startDate, dateStyle: .none, timeStyle: .short)
     notify(id: Self.checkedInNotificationId,
            title: LocalizedStrings.get("autoCheckedInTitle"),
            body: LocalizedStrings.get("autoCheckedInBody", siteName: site.name, time: time))
+
+    // 10. Tell the app, if it is running.
+    AutoCheckInEvents.emit(sessionId, "checked_in")
+
+    // 11. Upload now. A retryable result schedules a background retry (see flushPending).
+    let service = SupabaseService(
+      config: SupabaseConfig(url: config.supabaseUrl, key: config.supabaseKey, locationName: nil, accessToken: nil),
+      authenticator: DeviceAuthenticator()
+    )
+    _ = await flushPending(service: service)
   }
 
-  private static func isUsable(_ location: CLLocation) -> Bool {
-    location.horizontalAccuracy >= 0 &&
-      location.horizontalAccuracy <= maxAccuracy &&
-      -location.timestamp.timeIntervalSinceNow <= maxFixAge
-  }
+  // ─── Position sampling ──────────────────────────────────────────────────
 
-  private func currentFix() async -> CLLocation? {
+  /// First fix that is recent, accurate, not simulated and inside the site, or nil after 60 s.
+  private func sampleFix(site: AutoCheckInSite) async -> CLLocation? {
     await withCheckedContinuation { (continuation: CheckedContinuation<CLLocation?, Never>) in
       DispatchQueue.main.async {
-        // Only one fix at a time (check-ins are serialized by checkInGate).
+        // Safety net: end a sampling that is somehow still running.
+        self.finishFix(nil)
+        self.fixLastRejection = nil
+
+        // A recent fix from the tracking location manager may already be good enough.
+        if let cached = IOSBackgroundLocationManager.shared.lastLocationFix,
+           self.rejection(for: cached, site: site) == nil {
+          continuation.resume(returning: cached)
+          return
+        }
+
         self.fixContinuation = continuation
+        self.fixSite = site
         let manager = CLLocationManager()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.allowsBackgroundLocationUpdates = true
+        manager.pausesLocationUpdatesAutomatically = false
         self.fixManager = manager
-        manager.requestLocation()
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.fixTimeout) { [weak self] in
-          self?.finishFix(nil)
-        }
+
+        // Cancelled in finishFix, so it can't end a later sampling early.
+        let timeout = DispatchWorkItem { [weak self] in self?.finishFix(nil) }
+        self.fixTimeoutWork = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.samplingTimeout, execute: timeout)
+
+        manager.startUpdatingLocation()
       }
     }
   }
 
-  /// Main thread only.
+  /// Why the fix can't confirm the arrival, or nil if it can.
+  private func rejection(for location: CLLocation, site: AutoCheckInSite) -> String? {
+    let accuracy = location.horizontalAccuracy
+    if accuracy < 0 || accuracy > Self.maxAccuracy { return "accuracy \(Int(accuracy)) m" }
+    let age = -location.timestamp.timeIntervalSinceNow
+    if age > Self.maxFixAge { return "fix \(Int(age)) s old" }
+    // Fake GPS: no automatic check-in. The worker can still check in by hand, which flags it.
+    if IOSBackgroundLocationManager.isMock(location) { return "simulated location" }
+    let distance = location.distance(from: CLLocation(latitude: site.latitude, longitude: site.longitude))
+    if distance > site.radius + min(accuracy, Self.accuracyAllowance) {
+      return "\(Int(distance)) m away, radius \(Int(site.radius)) m"
+    }
+    return nil
+  }
+
+  /// Main thread only. Ends the sampling and resumes the waiting check.
   private func finishFix(_ location: CLLocation?) {
-    guard let continuation = fixContinuation else { return }
-    fixContinuation = nil
+    fixTimeoutWork?.cancel()
+    fixTimeoutWork = nil
+    fixManager?.stopUpdatingLocation()
     fixManager?.delegate = nil
     fixManager = nil
+    fixSite = nil
+    guard let continuation = fixContinuation else { return }
+    fixContinuation = nil
     continuation.resume(returning: location)
   }
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    guard manager === fixManager else { return }
-    finishFix(locations.last)
+    guard manager === fixManager, let site = fixSite else { return }
+    for location in locations {
+      if let reason = rejection(for: location, site: site) {
+        fixLastRejection = reason
+      } else {
+        finishFix(location)
+        return
+      }
+    }
   }
 
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
     guard manager === fixManager else { return }
+    // kCLErrorLocationUnknown is temporary; keep sampling until the timeout.
+    if let clError = error as? CLError, clError.code == .locationUnknown { return }
+    fixLastRejection = error.localizedDescription
     finishFix(nil)
   }
 
   // ─── Upload ─────────────────────────────────────────────────────────────
 
-  /// Sends queued check-ins, oldest first. Returns how many the server accepted.
+  /// Sends queued check-ins (status 0), oldest first. Returns how many the server created.
+  /// Serialized: a second caller waits for the first one to finish.
   func flushPending(service: SupabaseService) async -> Int {
-    guard await uploadGate.enter() else { return 0 }
-    defer { Task { await self.uploadGate.leave() } }
+    await uploadLock.lock()
+    let sent = await uploadQueued(service: service)
+    await uploadLock.unlock()
+    return sent
+  }
 
+  /// Caller holds uploadLock.
+  private func uploadQueued(service: SupabaseService) async -> Int {
     var sent = 0
     for row in db.pending() {
       let response = await service.callSignedRpc(Self.rpcName, payload: row.payload)
       switch response.result {
       case .success:
-        // The function returns "created" or "already_checked_in" (JSON string).
-        if response.body?.contains("already_checked_in") == true {
-          // Checked in some other way in the meantime: drop our copy, keep tracking, say nothing.
-          db.markAlreadyCheckedIn(row.id)
-          log("Auto check-in \(row.id.prefix(8)) dropped: already checked in")
+        // The function returns a JSON string: "created", "already_checked_in" or "open_session_earlier".
+        let body = response.body ?? ""
+        if body.contains("duplicate") {
+          // The time is already covered by another session. No open session on the server for
+          // this one, so don't keep tracking it.
+          guard db.updateQueued(row.id, to: AutoCheckInDb.statusAlreadyCheckedIn) else { continue }
+          log("Auto check-in \(row.id.prefix(8)): time already covered by another session")
+          stopTrackingIfCurrent(row.id)
           AutoCheckInEvents.emit(row.id, "already_checked_in")
-        } else {
-          db.markSynced(row.id)
+        } else if body.contains("already_checked_in") {
+          // Checked in some other way (button, manager, another phone). Keep tracking, say nothing.
+          guard db.updateQueued(row.id, to: AutoCheckInDb.statusAlreadyCheckedIn) else { continue }
+          log("Auto check-in \(row.id.prefix(8)): already checked in")
+          AutoCheckInEvents.emit(row.id, "already_checked_in")
+        } else if body.contains("open_session_earlier") {
+          guard db.updateQueued(row.id, to: AutoCheckInDb.statusOpenSessionEarlier) else { continue }
+          onOpenSessionEarlier(row)
+          AutoCheckInEvents.emit(row.id, "open_session_earlier")
+        } else if body.contains("created") {
+          guard db.updateQueued(row.id, to: AutoCheckInDb.statusOnServer) else { continue }
           sent += 1
           AutoCheckInEvents.emit(row.id, "synced")
+        } else {
+          LocationFileLogger.shared.warning("AutoCheckIn", "Unexpected answer for \(row.id.prefix(8)): \(body.prefix(80)) - retry later")
+          IOSBackgroundLocationManager.shared.scheduleBackgroundRefresh()
+          return sent
         }
       case .rejected:
-        db.markRejected(row.id)
+        guard db.updateQueued(row.id, to: AutoCheckInDb.statusRefused) else { continue }
         onRejected(row)
         AutoCheckInEvents.emit(row.id, "rejected")
       case .retryable:
+        IOSBackgroundLocationManager.shared.scheduleBackgroundRefresh()
         return sent
       }
     }
     return sent
   }
 
+  /// The app cancels a queued auto check-in (the worker checked in by hand). Status 0 → 5 only.
+  func cancel(id: String) async -> Bool {
+    await uploadLock.lock()
+    let changed = db.updateQueued(id, to: AutoCheckInDb.statusCancelled)
+    await uploadLock.unlock()
+    if changed {
+      log("Auto check-in \(id.prefix(8)) cancelled by the app")
+      let tracker = IOSBackgroundLocationManager.shared
+      if tracker.currentSessionId == id {
+        tracker.stop()
+      }
+    }
+    return changed
+  }
+
   private func onRejected(_ row: PendingAutoCheckIn) {
     LocationFileLogger.shared.warning("AutoCheckIn", "Server refused auto check-in \(row.id.prefix(8))")
-    let tracker = IOSBackgroundLocationManager.shared
-    if tracker.currentSessionId == row.id {
-      tracker.stop()
-    }
-    let siteName: String? = store.config.flatMap { config -> String? in
-      let siteKey = config.assignments.first { $0.id == row.assignmentId }?.siteKey
-      return config.sites.first { $0.key == siteKey }?.name
-    }
+    stopTrackingIfCurrent(row.id)
+    // Already checked out: the app keeps the hours and uploads them; nothing to ask.
+    guard !row.ended else { return }
+    let siteName = store.config?.sites.first { $0.key == row.siteKey }?.name
     notify(id: Self.failedNotificationId,
            title: LocalizedStrings.get("autoCheckInFailedTitle"),
            body: LocalizedStrings.get("autoCheckInFailedBody", siteName: siteName))
   }
 
+  private func onOpenSessionEarlier(_ row: PendingAutoCheckIn) {
+    LocationFileLogger.shared.warning("AutoCheckIn", "Auto check-in \(row.id.prefix(8)) not created: a session from an earlier day is open")
+    stopTrackingIfCurrent(row.id)
+    notify(id: Self.openSessionNotificationId,
+           title: LocalizedStrings.get("autoCheckInOpenSessionTitle"),
+           body: LocalizedStrings.get("autoCheckInOpenSessionBody"))
+  }
+
+  private func stopTrackingIfCurrent(_ sessionId: String) {
+    let tracker = IOSBackgroundLocationManager.shared
+    if tracker.currentSessionId == sessionId {
+      tracker.stop()
+    }
+  }
+
   // ─── Helpers ────────────────────────────────────────────────────────────
-
-  private static func localDate() -> String {
-    let f = DateFormatter()
-    f.locale = Locale(identifier: "en_US_POSIX")
-    f.calendar = Calendar(identifier: .gregorian)
-    f.timeZone = .current
-    f.dateFormat = "yyyy-MM-dd"
-    return f.string(from: Date())
-  }
-
-  /// Local midnight today, as a UTC timestamp in the same format the sessions use.
-  private static func startOfTodayUtc() -> String {
-    AutoCheckInDb.isoUtc(Calendar.current.startOfDay(for: Date()))
-  }
 
   private func log(_ message: String) {
     NSLog("AutoCheckIn: \(message)")
@@ -355,15 +445,29 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   }
 }
 
-/// Lets only one caller through at a time; others are turned away instead of waiting.
-private actor Gate {
-  private var busy = false
-  func enter() -> Bool {
-    if busy { return false }
-    busy = true
-    return true
+/// Async mutex: callers wait in order instead of being turned away.
+private actor AsyncLock {
+  private var locked = false
+  private var waiters: [CheckedContinuation<Void, Never>] = []
+
+  func lock() async {
+    if !locked {
+      locked = true
+      return
+    }
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      waiters.append(continuation)
+    }
+    // unlock() handed the lock over; `locked` stays true.
   }
-  func leave() { busy = false }
+
+  func unlock() {
+    if waiters.isEmpty {
+      locked = false
+    } else {
+      waiters.removeFirst().resume()
+    }
+  }
 }
 
 /// Wraps UIApplication background task time so the expiration handler can end it safely.
@@ -376,11 +480,18 @@ private final class BackgroundTask {
     return task
   }
 
+  /// Ends right away on the main thread (the expiration handler must end it before returning).
   func end() {
-    DispatchQueue.main.async {
-      guard self.id != .invalid else { return }
-      UIApplication.shared.endBackgroundTask(self.id)
-      self.id = .invalid
+    if Thread.isMainThread {
+      finish()
+    } else {
+      DispatchQueue.main.async { self.finish() }
     }
+  }
+
+  private func finish() {
+    guard id != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(id)
+    id = .invalid
   }
 }

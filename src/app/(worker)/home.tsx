@@ -482,7 +482,8 @@ export default function Home() {
   useEffect(() => {
     if (Platform.OS === 'web' || !user?.id || !userCompanyId) return;
     const identity = { workerId: user.id, companyId: userCompanyId, deviceToken, deviceSecret };
-    refreshAutoCheckIn(identity);
+    // Forced on open and after a check-in or check-out; throttled on foreground.
+    refreshAutoCheckIn(identity, { force: true });
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refreshAutoCheckIn(identity);
     });

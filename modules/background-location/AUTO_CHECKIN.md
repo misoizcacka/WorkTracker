@@ -1,0 +1,193 @@
+# Automatic check-in (native)
+
+Automatic check-in runs in native code so it works with the app closed, minimized, swiped away or
+(iOS) force-quit. The app only feeds it the worker's upcoming sites and imports the result.
+
+## Who owns which SQLite file
+
+expo-sqlite ships its own SQLite library. Native code uses the system SQLite. Two SQLite libraries
+must never open the same file in one process (closing one connection drops the other library's
+POSIX locks, which can corrupt the database). So:
+
+| File | Opened by | Contents |
+|---|---|---|
+| App file (expo-sqlite default dir, `SQLite/workhourstracker.db`) | JS only | `local_assignments`, `local_work_sessions`, JS `local_location_events`, `pending_auto_checkins` (JS mirror, see below) |
+| Native file | native only | native `local_location_events` (tracking queue), `auto_checkins` |
+
+Native file location:
+- Android: `context.getDatabasePath("workhourstracker.db")` (= `databases/workhourstracker.db`), the file
+  `LocationDbHelper.kt` already uses. **Never** `filesDir/SQLite/...`.
+- iOS: `Library/Application Support/BackgroundLocation/native.db`. **Never** the App Group container or
+  `Documents/SQLite` (that is expo-sqlite's file). Rows left in the old shared file are uploaded by
+  the app's own sync, so there is nothing to migrate.
+
+Every native connection sets a busy timeout of 5000 ms and writes use `BEGIN IMMEDIATE`.
+
+## Native table `auto_checkins`
+
+```sql
+CREATE TABLE IF NOT EXISTS auto_checkins (
+  id TEXT PRIMARY KEY NOT NULL,          -- work session id (lowercase uuid), generated on the phone
+  payload TEXT NOT NULL,                 -- exact JSON text that is signed and sent
+  worker_id TEXT NOT NULL,
+  company_id TEXT NOT NULL,
+  assignment_id TEXT NOT NULL,
+  site_key TEXT NOT NULL,
+  local_date TEXT NOT NULL,              -- yyyy-MM-dd, phone's local day
+  start_time TEXT NOT NULL,              -- ISO-8601 UTC with millis, e.g. 2026-12-04T07:02:03.123Z
+  assigned_date TEXT NOT NULL,
+  sort_key TEXT NOT NULL,
+  ref_id TEXT NOT NULL,
+  ref_type TEXT NOT NULL,
+  status INTEGER NOT NULL DEFAULT 0,     -- see statuses
+  ended INTEGER NOT NULL DEFAULT 0,      -- 1 once native tracking for this session was stopped
+  app_seen_status INTEGER,               -- last status the app acknowledged (NULL = never)
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+```
+
+Statuses: `0` queued, `1` on the server (`created`), `2` refused by the server (permanent 4xx),
+`3` already checked in today (`already_checked_in`), `4` an open session from an earlier day exists
+(`open_session_earlier`), `5` cancelled by the app before upload.
+
+Native never touches the app's `local_work_sessions`. Native never deletes `auto_checkins` rows.
+
+## Arming (geofences / regions)
+
+Config from JS (`startGeofenceMonitoring(configJson)`), JSON:
+
+```json
+{
+  "workerId": "...", "companyId": "...",
+  "supabaseUrl": "...", "supabaseKey": "...",
+  "deviceToken": "...", "deviceSecret": "...",
+  "sites": [{ "key": "project:<uuid>", "latitude": 52.1, "longitude": 13.1, "radius": 150, "name": "Site A" }],
+  "assignments": [{ "id": "<uuid>", "siteKey": "project:<uuid>", "assignedDate": "2026-12-04",
+                    "sortKey": "a0", "refId": "<uuid>", "refType": "project" }],
+  "today": "2026-12-04",
+  "sitesWithSessionToday": ["project:<uuid>"]
+}
+```
+
+- `deviceToken` / `deviceSecret` are only transported: native stores them with `DeviceAuthenticator`
+  (Android EncryptedSharedPreferences, iOS Keychain) and saves the config **without** them
+  (empty strings). They must never be written to SharedPreferences / UserDefaults.
+- `sitesWithSessionToday` is only valid when `today` equals the phone's current local date.
+- One geofence / region per upcoming site (assignments with `assignedDate >= today`, sorted by date,
+  distinct sites, max 20). Request id / region identifier: `"auto:" + site.key`.
+- Android: transition DWELL only, loitering delay 60 000 ms, `INITIAL_TRIGGER_DWELL`.
+- iOS: `notifyOnEntry = true`, `notifyOnExit = false`, `requestState` in `didStartMonitoringFor`,
+  handled only in `didDetermineState` with `.inside`.
+- Not armed while a session is tracked. Session start removes them (existing code removes all
+  geofences/regions). Session stop re-arms. Android: boot, app update, location provider turned
+  back on re-arm. On app update / first arm, remove leftovers from the old passive-monitoring build
+  (non-`auto:` geofences/regions while no session is tracked, and its stale prefs/defaults).
+
+## Check-in flow (on arrival)
+
+Android: the geofence receiver immediately calls `startForegroundService` on the existing
+`PeriodicLocationTrackingService` with action `ACTION_AUTO_CHECKIN` and the triggering ids (geofence
+events are an allowed exception for starting a foreground service from the background). The service
+shows a foreground notification (`autoCheckInVerifying`, `{{name}}` = site name), runs the check
+below in a coroutine, and then either becomes the session tracker (same service instance, same code
+path as `geofence_data`, notification switches to "Working at …") or stops itself if no session is
+tracked. That action returns `START_NOT_STICKY`. A null-intent restart without a tracked session
+stops the service.
+
+iOS: in `didDetermineState(.inside)` start a background task and run the check below.
+
+The check (both platforms, serialized: one at a time):
+1. Auto check-in enabled and config present; otherwise stop.
+2. **Already checked in** → stop quietly. Checked in = a session is tracked natively, OR an
+   `auto_checkins` row with `local_date = today`, `status IN (0,1)` and `ended = 0` exists.
+3. Site skip: the site is in `sitesWithSessionToday` (when `today` matches), or any `auto_checkins`
+   row exists for this `site_key` and `local_date = today` (any status) → stop quietly. This also
+   stops a re-check-in after checking out on site, including into another assignment at the site.
+4. Assignment: today's assignments at this site, by `sortKey`; take the first. None → stop.
+5. Position: sample location updates at best accuracy for up to 60 s. Accept the first fix that is
+   ≤ 2 min old, accuracy ≤ 100 m, not mock/simulated, and within `radius + min(accuracy, 50)` m of
+   the site. No accepted fix within 60 s → stop (log it).
+6. Check step 2 again (the worker may have tapped Check In meanwhile).
+7. Insert the `auto_checkins` row (status 0) with `start_time` = now (confirmation time). Payload JSON:
+   `{id, worker_id, company_id, assignment_id, start_time, local_date, latitude, longitude, accuracy}`.
+8. Start session tracking for this session (all of today's assignments as geofences, chosen one
+   `"active"`, others `"pending"`, location name = site name).
+9. Notification `autoCheckedInTitle` / `autoCheckedInBody` (`{{name}}`, `{{time}}` = local short time).
+10. Emit event `onAutoCheckIn` `{ sessionId, status: "checked_in" }`.
+11. Try the upload now; on a retryable result schedule a background upload.
+
+When native session tracking stops (`stop()`), set `ended = 1` for the row whose id is the tracked
+session id.
+
+## Upload
+
+`POST {supabaseUrl}/rest/v1/rpc/start_work_session_from_device` with body
+`{"p_payload": <payload text>, "p_device_token": <token>, "p_hmac": <hex HMAC-SHA256(payload, secret)>}`
+(same signing as `insert_location_event`). The response body on HTTP 2xx is a JSON string:
+
+| Body | New status | Action |
+|---|---|---|
+| `"created"` | 1 | none |
+| `"already_checked_in"` | 3 | none (the worker is checked in another way; keep tracking) |
+| `"duplicate"` | 3 | the time is already covered by another session: stop tracking if it's this session |
+| `"open_session_earlier"` | 4 | if tracking this session: stop tracking; notify `autoCheckInOpenSessionTitle/Body` |
+| HTTP 400/409/422 | 2 | if tracking this session: stop tracking; notify `autoCheckInFailedTitle/Body` (`{{name}}`) unless already ended |
+| other / network | stays 0 | retry later |
+
+Emit `onAutoCheckIn` with the new status (`synced`, `already_checked_in`, `open_session_earlier`,
+`rejected`). Uploads are serialized; a second caller waits instead of returning early.
+
+Retries without the app:
+- Android: unique WorkManager `OneTimeWorkRequest` ("auto_checkin_upload", `ExistingWorkPolicy.KEEP`,
+  `NetworkType.CONNECTED`, exponential backoff 1 min) enqueued after every insert and every retryable
+  result. The worker calls `SupabaseService.flushPendingEvents()` (which uploads auto check-ins first).
+  Network calls made from the receiver/service use an OkHttp `callTimeout` of 20 s.
+- iOS: the existing BGAppRefreshTask also flushes when queued auto check-ins exist (not only during
+  a session). `IOSBackgroundLocationManager.start()` already flushes.
+- `SupabaseService.flushPendingEvents()` uploads auto check-ins first on both platforms.
+
+## Module API (both platforms)
+
+- `startGeofenceMonitoring(configJson: String)`, `stopGeofenceMonitoring()`,
+  `isGeofenceMonitoringActive(): Bool`, `setLocalizedStrings(stringsJson: String)` (existing).
+- `getAutoCheckIns(): [Record]` — rows where `app_seen_status IS NULL OR app_seen_status != status`.
+  Record: `{ id, status, workerId, companyId, assignmentId, siteKey, localDate, startTime,
+  assignedDate, sortKey, refId, refType, ended }` (status/ended as numbers).
+- `ackAutoCheckIns(json: String)` — JSON array `[{ "id": "...", "status": 1 }]`; sets
+  `app_seen_status = status` for each id where `status` still matches.
+- `cancelAutoCheckIn(id: String): Bool` — `status 0 → 5` only; returns whether it changed. Runs inside
+  the upload lock so it can't race an upload. Returns false if it was already uploaded.
+- Event `onAutoCheckIn` `{ sessionId: String, status: String }`.
+
+## Localized strings (keys sent by the app)
+
+`workingAt`, `sessionActive`, `trackingActive`, `autoCheckedInTitle`, `autoCheckedInBody`,
+`autoCheckInFailedTitle`, `autoCheckInFailedBody`, `autoCheckInChannel`, `autoCheckInVerifying`,
+`autoCheckInOpenSessionTitle`, `autoCheckInOpenSessionBody`. Templates use `{{name}}` and `{{time}}`.
+
+## App side (JS)
+
+The app imports `getAutoCheckIns()` at start, on `onAutoCheckIn`, on foreground and before its own
+sync, mirrors each record into its `local_work_sessions` and `pending_auto_checkins (id, status)`,
+then acks. Status 0 sessions are never uploaded by the app (the native upload runs the server
+checks). Open sessions refused (2/4) or duplicated (3) are removed locally; ended ones refused with
+2/4 are kept and uploaded by the app as normal sessions so worked hours aren't lost; 3 is removed.
+If the worker checked in by hand while offline and an auto check-in is still queued, the app cancels
+the auto one.
+
+Check-out of a queued auto check-in: the app cancels the native upload (`cancelAutoCheckIn`), marks
+its mirror `6` (app-only "taken over") and uploads the ended session itself as a normal session.
+This loses the `auto` label but means the end time can never get stuck behind a native upload that
+happens while the app is closed.
+
+Other details:
+- Diagnostics include `autoCheckInInProgress`; the app never stops native tracking while it's true.
+- The Android geofence receiver runs the cheap checks (enabled, already checked in, site used,
+  assignment today) before starting the service, so re-arming on a used site shows nothing.
+- `stopGeofenceMonitoring()` only clears the enabled flag; the config (without credentials) stays so
+  queued check-ins can still upload.
+- Server: changing `start_time` with a user token relabels the session `manual`.
+
+Known limitation: if a manager ends the session remotely while the app is closed, native tracking
+settings stay until the app is opened, and no automatic check-in happens until then.

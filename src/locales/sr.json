@@ -1109,6 +1109,9 @@
     "autoCheckedInBody": "{{name}} u {{time}}",
     "autoCheckInFailedTitle": "Automatska prijava nije potvrđena",
     "autoCheckInFailedBody": "Prijavite se ručno na lokaciji {{name}}.",
-    "autoCheckInChannel": "Automatska prijava"
+    "autoCheckInChannel": "Automatska prijava",
+    "autoCheckInVerifying": "Potvrđujemo dolazak na lokaciju {{name}}…",
+    "autoCheckInOpenSessionTitle": "I dalje ste prijavljeni",
+    "autoCheckInOpenSessionBody": "Vaša sesija od ranijeg dana je još otvorena. Prvo se odjavite u aplikaciji."
   }
 }

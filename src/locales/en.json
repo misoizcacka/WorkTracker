@@ -1117,6 +1117,9 @@
     "autoCheckedInBody": "{{name}} at {{time}}",
     "autoCheckInFailedTitle": "Automatic check-in not confirmed",
     "autoCheckInFailedBody": "Please check in manually at {{name}}.",
-    "autoCheckInChannel": "Automatic check-in"
+    "autoCheckInChannel": "Automatic check-in",
+    "autoCheckInVerifying": "Confirming your arrival at {{name}}…",
+    "autoCheckInOpenSessionTitle": "You're still checked in",
+    "autoCheckInOpenSessionBody": "Your session from an earlier day is still open. Check out in the app first."
   }
 }

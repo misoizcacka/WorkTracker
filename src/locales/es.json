@@ -932,6 +932,9 @@
     "autoCheckedInBody": "{{name}} a las {{time}}",
     "autoCheckInFailedTitle": "Registro automático no confirmado",
     "autoCheckInFailedBody": "Registre su entrada manualmente en {{name}}.",
-    "autoCheckInChannel": "Registro automático"
+    "autoCheckInChannel": "Registro automático",
+    "autoCheckInVerifying": "Confirmando su llegada a {{name}}…",
+    "autoCheckInOpenSessionTitle": "Sigue con la entrada registrada",
+    "autoCheckInOpenSessionBody": "Su sesión de un día anterior sigue abierta. Registre primero la salida en la app."
   }
 }

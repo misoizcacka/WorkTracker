@@ -91,8 +91,9 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     assignmentId: String,
     companyId: String,
     supabaseConfig: SupabaseConfig,
-    deviceToken: String,
-    deviceSecret: String,
+    // nil = keep the credentials already in the Keychain (automatic check-in passes nil).
+    deviceToken: String?,
+    deviceSecret: String?,
     geofenceAssignments: [GeofenceAssignment],
     sessionId: String = ""
   ) throws {
@@ -129,11 +130,22 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     stateStore.companyId   = companyId
     stateStore.supabaseConfig = supabaseConfig
     stateStore.geofenceAssignments = geofenceAssignments
-    authenticator.storeCredentials(token: deviceToken, secret: deviceSecret)
+    if let deviceToken = deviceToken, let deviceSecret = deviceSecret {
+      authenticator.storeCredentials(token: deviceToken, secret: deviceSecret)
+    }
+
+    // Remember that this site had a session today, so auto check-in doesn't check in there again
+    // after a check-out on site.
+    if let siteKey = AutoCheckInStore.shared.config?.assignments.first(where: { $0.id == assignmentId })?.siteKey {
+      AutoCheckInDb.shared.recordUsedSite(siteKey: siteKey, localDate: AutoCheckInDb.localDate())
+    }
 
     IOSBackgroundLocationManager.isRunning = true
 
-    registerGeofences(assignments: geofenceAssignments)
+    // On the main thread, queued in order with stop()'s and arm()'s region work.
+    runOnMain { [weak self] in
+      self?.registerGeofences(assignments: geofenceAssignments)
+    }
 
     switchToMode(initialMode())
 
@@ -211,12 +223,21 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     IOSBackgroundLocationManager.isRunning = false
     currentMode = nil  // next start() must configure location updates again
     currentModeIsActive = nil
+    // Tracking for an automatic check-in's session has ended.
+    if let sessionId = stateStore.sessionId, !sessionId.isEmpty {
+      AutoCheckInDb.shared.markEnded(sessionId)
+    }
     stateStore.clear()
     // Keep the device credentials while events are still queued. JS flushes right after
     // checkout; clearing here made that flush fail and the queue was lost.
     clearCredentialsIfQueueEmpty()
     removeNotification()
-    cancelBackgroundRefresh()
+    // Queued auto check-ins still need the background retry without a session.
+    if AutoCheckInDb.shared.hasPending() {
+      scheduleBackgroundRefresh()
+    } else {
+      cancelBackgroundRefresh()
+    }
     endBackgroundTask()
 
     // stop() is called from Expo's background queue. CoreLocation and the periodic Timer (scheduled on the
@@ -267,13 +288,21 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   var currentSessionId: String? { stateStore.sessionId }
   var lastLocationFix: CLLocation? { locationManager.location }
 
-  /// Replaces the auto check-in regions; session regions are left alone.
-  func replaceAutoCheckInRegions(_ regions: [CLCircularRegion]) {
+  /// Registers the auto check-in regions if no session is tracked (checked here on the main thread,
+  /// a session may have started since the caller looked). Without a session, every other region
+  /// is a leftover (e.g. of the old passive-monitoring build) and is removed too. An empty list
+  /// removes the auto check-in regions (a tracked session has none: start() replaces all regions).
+  func armAutoCheckInRegions(_ regions: [CLCircularRegion]) {
     runOnMain { [weak self] in
       guard let self = self else { return }
-      for region in self.locationManager.monitoredRegions where region.identifier.hasPrefix(AutoCheckInStore.regionIdPrefix) {
+      guard !self.isTrackingSession else {
+        NSLog("IOSBackgroundLocationManager: session started meanwhile, auto check-in regions stay off")
+        return
+      }
+      for region in self.locationManager.monitoredRegions {
         self.locationManager.stopMonitoring(for: region)
       }
+      self.stateStore.clearLegacyPassiveState()
       for region in regions {
         self.locationManager.startMonitoring(for: region)
       }
@@ -323,6 +352,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       "authorizationStatus":         authorizationStatus(),
       // Seconds since last live location tick — gap > 600s means process was killed/force-swiped
       "trackingGapSeconds":          stateStore.trackingGapSeconds,
+      // An arrival is being checked right now (before a session exists).
+      "autoCheckInInProgress":       AutoCheckInManager.shared.isChecking,
     ]
   }
 
@@ -971,7 +1002,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     }
   }
 
-  private func scheduleBackgroundRefresh() {
+  func scheduleBackgroundRefresh() {
     let request = BGAppRefreshTaskRequest(identifier: IOSBackgroundLocationManager.bgTaskIdentifier)
     // Earliest fire time: 14 minutes from now (system may delay further)
     request.earliestBeginDate = Date(timeIntervalSinceNow: 14 * 60)
@@ -991,8 +1022,10 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     // Reschedule immediately so the chain continues
     scheduleBackgroundRefresh()
 
-    // Guard: nothing to do if there's no active session
-    guard stateStore.workerId != nil else {
+    // Nothing to do without a session, unless automatic check-ins are still queued.
+    let hasSession = stateStore.workerId != nil
+    let hasQueuedCheckIns = AutoCheckInDb.shared.hasPending()
+    guard hasSession || hasQueuedCheckIns else {
       task.setTaskCompleted(success: true)
       return
     }
@@ -1002,12 +1035,30 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     }
 
     Task {
-      // Resume location tracking if it was stopped
-      resumeFromStoredState()
-      // Flush any queued events
-      await flushPendingEventsAsync()
+      if hasSession {
+        // Resume location tracking if it was stopped
+        resumeFromStoredState()
+      }
+      // Flush any queued events (auto check-ins first)
+      await flushPendingEventsWithFallbackConfig()
       task.setTaskCompleted(success: true)
     }
+  }
+
+  /// Like flushPendingEventsAsync(), but without a tracked session it takes the server address
+  /// from the auto check-in config, so queued auto check-ins upload without the app.
+  private func flushPendingEventsWithFallbackConfig() async {
+    let config: SupabaseConfig
+    if let stored = stateStore.supabaseConfig {
+      config = stored
+    } else if let autoConfig = AutoCheckInStore.shared.config {
+      config = SupabaseConfig(url: autoConfig.supabaseUrl, key: autoConfig.supabaseKey, locationName: nil, accessToken: nil)
+    } else {
+      NSLog("IOSBackgroundLocationManager: no server config, nothing flushed")
+      return
+    }
+    let service = SupabaseService(config: config, authenticator: authenticator)
+    await service.flushPendingEvents()
   }
 
   // ─── Foreground notification (mirrors Android showForegroundNotification) ─

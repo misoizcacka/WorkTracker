@@ -86,6 +86,11 @@ object TrackingStarter {
             apply()
         }
 
+        // Remember the site as used today, so auto check-in doesn't start a second session there.
+        AutoCheckInStore.config(context)?.assignments?.firstOrNull { it.id == assignmentId }?.siteKey?.let { siteKey ->
+            AutoCheckInDb(context).recordUsedSite(siteKey, AutoCheckInDb.localDate())
+        }
+
         val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
             putExtra("geofence_data", geofenceAssignments)
         }
@@ -104,6 +109,7 @@ object TrackingStarter {
     fun stop(context: Context, onDone: () -> Unit = {}) {
         context.stopService(Intent(context, PeriodicLocationTrackingService::class.java))
         BackgroundLocationManager.stopPeriodicUpdates(context)
+        currentSessionId(context)?.takeIf { it.isNotEmpty() }?.let { AutoCheckInDb(context).markEnded(it) }
         context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
 
         LocationServices.getGeofencingClient(context)

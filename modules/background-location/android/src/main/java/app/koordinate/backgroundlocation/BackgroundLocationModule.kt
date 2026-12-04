@@ -49,7 +49,7 @@ class BackgroundLocationModule : Module() {
         Name("BackgroundLocation")
 
         // Fired when native code checks in automatically and when the server answers the upload.
-        // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "rejected" }.
+        // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "open_session_earlier" | "rejected" }.
         Events("onAutoCheckIn")
 
         OnCreate {
@@ -162,6 +162,8 @@ class BackgroundLocationModule : Module() {
                         "workerId" to (workerId ?: ""),
                         "assignmentId" to (assignmentId ?: ""),
                         "unsyncedNativeEventCount" to unsyncedCount,
+                        // An arrival is being checked right now (the service runs without a session).
+                        "autoCheckInInProgress" to AutoCheckInManager.inProgress.get(),
                     )
                     promise.resolve(result)
                 } catch (e: Exception) {
@@ -369,6 +371,74 @@ class BackgroundLocationModule : Module() {
             }
             LocalizedStrings.save(context, stringsJson)
             promise.resolve(Unit)
+        }
+
+        // Auto check-ins whose current status the app hasn't acknowledged yet (see AUTO_CHECKIN.md).
+        AsyncFunction("getAutoCheckIns") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            moduleScope.launch {
+                try {
+                    val rows = AutoCheckInDb(context).unseen().map { r ->
+                        mapOf(
+                            "id" to r.id,
+                            "status" to r.status,
+                            "workerId" to r.workerId,
+                            "companyId" to r.companyId,
+                            "assignmentId" to r.assignmentId,
+                            "siteKey" to r.siteKey,
+                            "localDate" to r.localDate,
+                            "startTime" to r.startTime,
+                            "assignedDate" to r.assignedDate,
+                            "sortKey" to r.sortKey,
+                            "refId" to r.refId,
+                            "refType" to r.refType,
+                            "ended" to r.ended
+                        )
+                    }
+                    promise.resolve(rows)
+                } catch (e: Exception) {
+                    promise.reject("AUTO_CHECKIN_READ_ERROR", "Failed to read auto check-ins: ${e.message}", e)
+                }
+            }
+        }
+
+        // JSON array [{ id, status }]: the app has imported these rows with these statuses.
+        AsyncFunction("ackAutoCheckIns") { json: String, promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            moduleScope.launch {
+                try {
+                    val array = org.json.JSONArray(json)
+                    val items = (0 until array.length()).map { i ->
+                        val item = array.getJSONObject(i)
+                        item.getString("id") to item.getInt("status")
+                    }
+                    AutoCheckInDb(context).ack(items)
+                    promise.resolve(Unit)
+                } catch (e: Exception) {
+                    promise.reject("AUTO_CHECKIN_ACK_ERROR", "Failed to acknowledge auto check-ins: ${e.message}", e)
+                }
+            }
+        }
+
+        // Cancels a queued auto check-in (status 0 → 5). Resolves false if it was already uploaded.
+        AsyncFunction("cancelAutoCheckIn") { id: String, promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            moduleScope.launch {
+                try {
+                    promise.resolve(AutoCheckInManager.cancel(context, id))
+                } catch (e: Exception) {
+                    promise.reject("AUTO_CHECKIN_CANCEL_ERROR", "Failed to cancel auto check-in: ${e.message}", e)
+                }
+            }
         }
     }
 }

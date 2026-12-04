@@ -91,7 +91,7 @@ object Constants {
     const val SHARED_PREFS_KEY_ACTIVE_GEOFENCE_ID = "active_geofence_id" // ID of the geofence currently being monitored
     const val SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE = "is_inside_geofence" // Boolean: true if worker is currently inside an assignment geofence
     const val SHARED_PREFS_KEY_IS_EXIT_PENDING = "is_exit_pending" // Boolean: true if exit is being verified with high-accuracy GPS
-    const val KEY_IS_PASSIVE_MONITORING = "is_passive_monitoring" // Boolean: true if passive geofence monitoring (auto check-in) is active
+    const val KEY_IS_PASSIVE_MONITORING = "is_passive_monitoring" // Old passive-monitoring build only; AutoCheckInManager.arm() removes it
 
     // Notification channel details (for foreground service and geofence alerts)
     const val NOTIFICATION_CHANNEL_ID = "workhourstracker_location_channel"
@@ -100,6 +100,10 @@ object Constants {
     // Intent Actions for Service Control
     const val ACTION_START_ACTIVE_TRACKING = "app.koordinate.backgroundlocation.ACTION_START_ACTIVE_TRACKING"
     const val ACTION_STOP_ACTIVE_TRACKING = "app.koordinate.backgroundlocation.ACTION_STOP_ACTIVE_TRACKING"
+    // Auto check-in DWELL: the service confirms the arrival in the foreground (AutoCheckInManager.handleDwell).
+    const val ACTION_AUTO_CHECKIN = "app.koordinate.backgroundlocation.ACTION_AUTO_CHECKIN"
+    const val EXTRA_AUTO_CHECKIN_IDS = "auto_checkin_geofence_ids"           // String[] of "auto:<siteKey>"
+    const val EXTRA_AUTO_CHECKIN_LOCATION = "auto_checkin_triggering_location" // Location, may be absent
 
     // Location quality thresholds
     // Note: Accuracy already encodes satellite quality via HDOP calculation

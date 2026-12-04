@@ -43,11 +43,12 @@ class LocationDbHelper(private val context: Context) {
         }
 
         val db = SQLiteDatabase.openOrCreateDatabase(databaseFile.absolutePath, null)
-        // Enable WAL mode so the native Android connection is consistent with the
-        // expo-sqlite JS side which also sets journal_mode=WAL on the same file.
+        // Native-only file (expo-sqlite never opens it). AutoCheckInDb uses the same file, so wait
+        // for its locks instead of failing with SQLITE_BUSY.
         // PRAGMA must go through rawQuery — execSQL rejects it with "Queries can be
         // performed using query or rawQuery methods only" (SQLITE_OK code 0).
         db.rawQuery("PRAGMA journal_mode=WAL;", null).use { it.moveToFirst() }
+        db.rawQuery("PRAGMA busy_timeout=5000;", null).use { it.moveToFirst() }
         
         // Ensure table exists
         if (!tableExists(db, TABLE_NAME)) {

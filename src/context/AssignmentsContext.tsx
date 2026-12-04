@@ -39,7 +39,13 @@ import {
   getLocalActiveWorkSession,
   getUnsyncedWorkSessions,
   markWorkSessionsAsSynced,
+  getAutoCheckInMirrorStatus,
+  getUnsyncedLocalWorkSessions,
+  getLocalWorkSessionById,
+  setAutoCheckInMirror,
 } from '~/db/database';
+import { importAutoCheckIns, APP_TAKEN_OVER } from '~/utils/autoCheckIn';
+import { AutoCheckInStatus } from 'background-location';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import * as SQLite from 'expo-sqlite'; // Import SQLite for typing (though no longer SQLiteTransaction)
 import AsyncStorage from '@react-native-async-storage/async-storage'; // Import AsyncStorage
@@ -356,6 +362,11 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       console.warn('syncLocalChanges: native flush failed (non-fatal):', flushErr);
     }
 
+    // Copy native auto check-ins (and their upload results) into the local DB before syncing it.
+    if (user?.id) {
+      await importAutoCheckIns(user.id);
+    }
+
     // Sync Location Events — isolated so a failure doesn't block work session sync
     try {
       const unsyncedEvents = await getUnsyncedLocationEvents();
@@ -509,7 +520,7 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       isSyncing.current = false;
       setIsSyncingToCloud(false);
     }
-  }, [userCompanyId, reconcileSessionGeofenceEvents]);
+  }, [userCompanyId, user?.id, reconcileSessionGeofenceEvents]);
 
 
   /**
@@ -523,11 +534,33 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       setActiveWorkSession(null);
       return 'none-unconfirmed';
     }
+    // Only replace the state when the session really changed; a new object re-runs every effect
+    // that depends on it (data reloads on the home screen).
+    const applyActive = (next: WorkSession | null) => {
+      const current = activeWorkSessionRef.current;
+      const same = current && next
+        ? current.id === next.id && current.end_time === next.end_time &&
+          current.start_time === next.start_time && current.assignment_id === next.assignment_id
+        : current === next;
+      if (!same) setActiveWorkSession(next);
+    };
     setError(null);
+    // Check-ins the native code made while the app was closed go into the local DB first.
+    if (Platform.OS !== 'web') {
+      await importAutoCheckIns(user.id);
+    }
     try {
       const session = await fetchActiveWorkSession(user.id);
       if (session) {
-        setActiveWorkSession(session);
+        // Checked out on this phone while offline, end time not uploaded yet: the local copy is newer.
+        if (Platform.OS !== 'web') {
+          const localCopy = await getLocalWorkSessionById(session.id).catch(() => null);
+          if (localCopy?.end_time && !localCopy.synced) {
+            applyActive(null);
+            return 'none-unconfirmed';
+          }
+        }
+        applyActive(session);
         // Mirror to local SQLite so offline restarts can find it (mobile only)
         if (Platform.OS !== 'web') {
           try {
@@ -540,10 +573,10 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       // Synced open copies don't count: the server just said they're not active (ended remotely).
       if (Platform.OS !== 'web') {
         const localActive = await getLocalActiveWorkSession(user.id, { unsyncedOnly: true });
-        setActiveWorkSession(localActive);
+        applyActive(localActive);
         return localActive ? 'active' : 'none-confirmed';
       } else {
-        setActiveWorkSession(null);
+        applyActive(null);
         return 'none-confirmed';
       }
     } catch (err: any) {
@@ -551,15 +584,15 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       if (Platform.OS !== 'web') {
         try {
           const localActive = await getLocalActiveWorkSession(user.id);
-          setActiveWorkSession(localActive);
+          applyActive(localActive);
           return localActive ? 'active' : 'none-unconfirmed';
         } catch (localErr) {
           console.error('Error fetching active work session from local SQLite:', localErr);
-          setActiveWorkSession(null);
+          applyActive(null);
           return 'none-unconfirmed';
         }
       } else {
-        setActiveWorkSession(null);
+        applyActive(null);
         return 'none-unconfirmed';
       }
     }
@@ -574,6 +607,12 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
     try {
       const diagnostics = await BackgroundLocation.getDiagnostics();
       if (!diagnostics.serviceRunning && !diagnostics.hasActiveSession) return;
+      // The native code is confirming an arrival (automatic check-in): not stale.
+      if (diagnostics.autoCheckInInProgress) return;
+      // It may just have checked the worker in automatically: copy that over and look again.
+      if (user?.id && await importAutoCheckIns(user.id)) {
+        await loadActiveWorkSession();
+      }
       // A check-in may have started while we were checking; never stop a real session. The ref is
       // set synchronously with the state, and stop() is called right after this check with no
       // await in between, so a check-in can't slip in.
@@ -583,7 +622,7 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
     } catch (e) {
       console.warn('AssignmentsContext: stale tracking check failed (non-fatal):', e);
     }
-  }, []);
+  }, [user?.id, loadActiveWorkSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -596,21 +635,32 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
     return () => { cancelled = true; };
   }, [loadActiveWorkSession, stopStaleNativeTracking]);
 
-  // Automatic check-in runs in native code, outside React. Reload the active session when it
-  // reports a change, and when the app comes back to the foreground (it may have checked the
-  // worker in while the app was in the background).
+  // Automatic check-in runs in native code, outside React. When it reports a change, and when the
+  // app comes back to the foreground (it may have checked the worker in meanwhile): copy its
+  // check-ins over, reload the active session and, online, sync (e.g. an end time that can go up
+  // now that the native code uploaded the start).
   useEffect(() => {
     if (Platform.OS === 'web' || userRole !== 'worker') return;
-    const reload = () => { loadActiveWorkSession(); };
-    const autoCheckInSub = BackgroundLocation.addAutoCheckInListener(reload);
+    let running = false;
+    const refresh = async () => {
+      if (running) return;
+      running = true;
+      try {
+        await loadActiveWorkSession();
+        if (!isOffline) await syncLocalChanges();
+      } finally {
+        running = false;
+      }
+    };
+    const autoCheckInSub = BackgroundLocation.addAutoCheckInListener(() => { refresh(); });
     const appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') reload();
+      if (state === 'active') refresh();
     });
     return () => {
       autoCheckInSub.remove();
       appStateSub.remove();
     };
-  }, [userRole, loadActiveWorkSession]);
+  }, [userRole, isOffline, loadActiveWorkSession, syncLocalChanges]);
 
   // Realtime subscription — workers only.
   // If the manager remotely ends the active session via Corrections, detect it here
@@ -674,6 +724,14 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
         } else {
           console.log("Loading work sessions from Supabase for date:", date);
           sessions = await fetchWorkSessionsByDate(workerId, date);
+          // Sessions this phone hasn't uploaded yet (e.g. an auto check-in still queued) aren't on
+          // the server; keep them in the list so they can be shown and ended.
+          if (Platform.OS !== 'web') {
+            try {
+              const unsynced = await getUnsyncedLocalWorkSessions(workerId, date);
+              sessions = [...sessions, ...unsynced.filter(u => !sessions.some(s => s.id === u.id))];
+            } catch {}
+          }
         }
         
         setLoadedWorkSessions(prev => {
@@ -925,18 +983,41 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
   const endWorkSession = useCallback(async (sessionId: string, location: { latitude: number; longitude: number }, breakMinutes: number) => {
     if (!user?.id || !userCompanyId) return;
 
-    const sessionToEnd = loadedWorkSessions.find(s => s.id === sessionId);
+    const sessionToEnd = loadedWorkSessions.find(s => s.id === sessionId)
+      ?? (activeWorkSessionRef.current?.id === sessionId ? activeWorkSessionRef.current : undefined);
     if (!sessionToEnd) {
         console.error("Session to end not found in loaded sessions.");
         throw new Error("Session to end not found.");
     }
-    
+
+    // An auto check-in the native code hasn't uploaded yet doesn't exist on the server. Take it
+    // over: cancel the native upload and let the app upload the whole ended session itself, so the
+    // end time can't get stuck if the native code uploads the start while the app is closed.
+    let endLocally = isOffline;
+    let tookOverAutoCheckIn = false;
+    if (Platform.OS !== 'web' &&
+        (await getAutoCheckInMirrorStatus(sessionId).catch(() => null)) === AutoCheckInStatus.QUEUED) {
+      if (await BackgroundLocation.cancelAutoCheckIn(sessionId)) {
+        await setAutoCheckInMirror(
+          sessionId, sessionToEnd.assignment_id, moment(sessionToEnd.start_time).format('YYYY-MM-DD'), APP_TAKEN_OVER
+        );
+        tookOverAutoCheckIn = true;
+        endLocally = true;
+      } else {
+        // It reached the server meanwhile: end it there as usual.
+        await importAutoCheckIns(user.id);
+      }
+    }
+
     // Optimistically update UI first for immediate feedback
     setActiveWorkSession(null);
-    const updatedSessionOptimistic = { ...sessionToEnd, end_time: new Date().toISOString(), total_break_minutes: breakMinutes, synced: isOffline ? false : true };
-    setLoadedWorkSessions(prev => prev.map(s => (s.id === sessionId ? updatedSessionOptimistic : s)));
+    const updatedSessionOptimistic = { ...sessionToEnd, end_time: new Date().toISOString(), total_break_minutes: breakMinutes, synced: endLocally ? false : true };
+    setLoadedWorkSessions(prev => {
+      const known = prev.some(s => s.id === sessionId);
+      return known ? prev.map(s => (s.id === sessionId ? updatedSessionOptimistic : s)) : [...prev, updatedSessionOptimistic];
+    });
 
-    if (isOffline) {
+    if (endLocally) {
         try {
           await insertLocalLocationEvent({
             id: randomUUID(),
@@ -966,6 +1047,10 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
             setLastCheckoutDate(today);
             await AsyncStorage.setItem('lastCheckoutAssignmentId', assignmentId);
             await AsyncStorage.setItem('lastCheckoutDate', today);
+        }
+        // Online, a taken-over auto check-in can go up right away.
+        if (tookOverAutoCheckIn && !isOffline) {
+          syncLocalChanges();
         }
 
     } else { // Online path
@@ -1028,7 +1113,7 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
             throw err; 
         }
     }
-  }, [user, userCompanyId, isOffline, loadedWorkSessions, reconcileSessionGeofenceEvents]);
+  }, [user, userCompanyId, isOffline, loadedWorkSessions, reconcileSessionGeofenceEvents, syncLocalChanges]);
 
   // Determine which assignment the worker is currently inside based on geofence events
   useEffect(() => {

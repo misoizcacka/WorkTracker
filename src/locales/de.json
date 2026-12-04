@@ -1017,6 +1017,9 @@
     "autoCheckedInBody": "{{name}} um {{time}}",
     "autoCheckInFailedTitle": "Automatisches Einchecken nicht bestätigt",
     "autoCheckInFailedBody": "Bitte checken Sie bei {{name}} manuell ein.",
-    "autoCheckInChannel": "Automatisches Einchecken"
+    "autoCheckInChannel": "Automatisches Einchecken",
+    "autoCheckInVerifying": "Ankunft bei {{name}} wird bestätigt…",
+    "autoCheckInOpenSessionTitle": "Sie sind noch eingecheckt",
+    "autoCheckInOpenSessionBody": "Ihre Sitzung von einem früheren Tag ist noch offen. Checken Sie zuerst in der App aus."
   }
 }

@@ -9,40 +9,34 @@ final class LocationDbHelper {
   private let tableName = "local_location_events"
   private let transitionEventTypes = Set(["enter_geofence", "exit_geofence"])
 
-  // ─── App Group identifier ──────────────────────────────────────────────────
-  // Matches TrackingStateStore — must be added in Xcode → Signing & Capabilities.
-  private static let appGroupSuite = "group.app.koord.tracking"
+  /// Path of the native-only database file, see databaseURL().
+  private let databasePath: String
 
-  private init() {}
+  private init() {
+    databasePath = LocationDbHelper.databaseURL().path
+  }
 
   // ─── Database path ────────────────────────────────────────────────────────
-  // Android stores the DB in the application's databases directory, which maps
-  // to the App Group container on iOS.  Using the App Group path ensures:
-  //   1. The native background process (after a process kill) can still open the DB.
-  //   2. expo-sqlite (JS side) will open the same file when you pass the absolute
-  //      path — both sides stay in sync.
-  //
-  // Fallback: If the App Group container isn't available (unsigned build / simulator
-  // without entitlements) we fall back to the Documents/SQLite/ directory that the
-  // old implementation used, so existing installs keep working.
-  private func databaseURL() -> URL {
+  // Native code has its own file: Library/Application Support/BackgroundLocation/native.db.
+  // expo-sqlite bundles its own SQLite library, and two SQLite libraries must never open the same
+  // file in one process (one closing its connection drops the other's locks, which can corrupt
+  // the file). So never the App Group container and never Documents/SQLite (expo-sqlite's file).
+  // Rows left in the old shared file are uploaded by the app's own sync.
+  private static func databaseURL() -> URL {
     let fileManager = FileManager.default
-
-    // Primary: App Group shared container
-    if let containerURL = fileManager.containerURL(forSecurityApplicationGroupIdentifier: LocationDbHelper.appGroupSuite) {
-      let sqliteDir = containerURL.appendingPathComponent("SQLite", isDirectory: true)
-      try? fileManager.createDirectory(at: sqliteDir, withIntermediateDirectories: true, attributes: nil)
-      return sqliteDir.appendingPathComponent("workhourstracker.db")
+    let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+      ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+    var directory = base.appendingPathComponent("BackgroundLocation", isDirectory: true)
+    do {
+      try fileManager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
+    } catch {
+      NSLog("LocationDbHelper: could not create \(directory.path): \(error.localizedDescription)")
     }
-
-    // Fallback: Documents/SQLite (legacy path, kept for simulator / dev builds)
-    NSLog("LocationDbHelper: App Group not available — using Documents/SQLite fallback path.")
-    guard let documentsDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
-      fatalError("LocationDbHelper: Cannot determine Documents directory")
-    }
-    let sqliteDir = documentsDirectory.appendingPathComponent("SQLite", isDirectory: true)
-    try? fileManager.createDirectory(at: sqliteDir, withIntermediateDirectories: true, attributes: nil)
-    return sqliteDir.appendingPathComponent("workhourstracker.db")
+    // A queue of uploads and device-local state: keep it out of iCloud backups.
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? directory.setResourceValues(values)
+    return directory.appendingPathComponent("native.db")
   }
 
   // ─── Public API ────────────────────────────────────────────────────────────
@@ -54,6 +48,14 @@ final class LocationDbHelper {
 
     guard prepareDatabase(db) else { return false }
 
+    // The duplicate check and the insert run in one write transaction.
+    guard sqlite3_exec(db, "BEGIN IMMEDIATE;", nil, nil, nil) == SQLITE_OK else { return false }
+    let inserted = insert(event, into: db)
+    sqlite3_exec(db, inserted ? "COMMIT;" : "ROLLBACK;", nil, nil, nil)
+    return inserted
+  }
+
+  private func insert(_ event: LocationEventRecord, into db: OpaquePointer) -> Bool {
     if shouldSkipTransitionInsert(db: db, assignmentId: event.assignmentId, type: event.type) {
       NSLog("LocationDbHelper: skipping duplicate transition \(event.type) for assignment \(event.assignmentId)")
       return false
@@ -180,18 +182,20 @@ final class LocationDbHelper {
 
   // ─── Private helpers ───────────────────────────────────────────────────────
 
-  /// Opens the app's shared SQLite file. Also used by AutoCheckInDb for its tables.
+  /// Opens the native-only SQLite file. Also used by AutoCheckInDb for its tables.
+  /// The caller closes it with sqlite3_close.
   func openDatabase() -> OpaquePointer? {
-    let dbURL = databaseURL()
     var db: OpaquePointer?
-    guard sqlite3_open(dbURL.path, &db) == SQLITE_OK else {
+    guard sqlite3_open(databasePath, &db) == SQLITE_OK, let opened = db else {
       if db != nil { sqlite3_close(db) }
-      NSLog("LocationDbHelper: failed to open database at \(dbURL.path)")
+      NSLog("LocationDbHelper: failed to open database at \(databasePath)")
       return nil
     }
-    // WAL mode keeps the native write-ahead log in sync with the expo-sqlite JS connection.
-    sqlite3_exec(db, "PRAGMA journal_mode=WAL;", nil, nil, nil)
-    return db
+    // Several connections (location Tasks, auto check-in, module calls) can write at once:
+    // wait for a lock instead of failing with SQLITE_BUSY.
+    sqlite3_busy_timeout(opened, 5000)
+    sqlite3_exec(opened, "PRAGMA journal_mode=WAL;", nil, nil, nil)
+    return opened
   }
 
   private func prepareDatabase(_ db: OpaquePointer?) -> Bool {
@@ -223,7 +227,7 @@ final class LocationDbHelper {
 
     if !hasCompanyId {
       let rebuildSQL = """
-        BEGIN TRANSACTION;
+        BEGIN IMMEDIATE;
         ALTER TABLE \(tableName) RENAME TO \(tableName)_legacy;
         \(createTableSQL())
         DROP TABLE \(tableName)_legacy;
@@ -233,7 +237,7 @@ final class LocationDbHelper {
     }
 
     let rebuildSQL = """
-      BEGIN TRANSACTION;
+      BEGIN IMMEDIATE;
       ALTER TABLE \(tableName) RENAME TO \(tableName)_legacy;
       \(createTableSQL())
       INSERT INTO \(tableName) (id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced)

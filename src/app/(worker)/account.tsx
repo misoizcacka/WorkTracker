@@ -116,7 +116,7 @@ export default function WorkerAccountScreen() {
       // Native code does the check-in (works with the app closed). If the worker is already on site,
       // it checks in within about a minute of switching this on.
       if (enabled && user?.id && userCompanyId) {
-        refreshAutoCheckIn({ workerId: user.id, companyId: userCompanyId, deviceToken, deviceSecret });
+        refreshAutoCheckIn({ workerId: user.id, companyId: userCompanyId, deviceToken, deviceSecret }, { force: true });
       } else if (!enabled) {
         disableAutoCheckIn();
       }

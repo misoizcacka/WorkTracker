@@ -29,6 +29,13 @@ class LocationProviderChangedReceiver : BroadcastReceiver() {
             return
         }
 
+        // No session: Android dropped the auto check-in geofences too, so arm them again.
+        if (!TrackingStarter.isTrackingSession(context)) {
+            AutoCheckInStore.setRegisteredGeofenceIds(context, emptyList())
+            AutoCheckInManager.arm(context)
+            return
+        }
+
         // Only re-register if a session is open and the tracking service is alive. If the process was
         // killed, this broadcast can't start a foreground service; the watchdog or the next app open will.
         val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)

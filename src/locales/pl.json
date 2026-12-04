@@ -930,6 +930,9 @@
     "autoCheckedInBody": "{{name}}, {{time}}",
     "autoCheckInFailedTitle": "Automatyczne zameldowanie niepotwierdzone",
     "autoCheckInFailedBody": "Zamelduj się ręcznie: {{name}}.",
-    "autoCheckInChannel": "Automatyczne zameldowanie"
+    "autoCheckInChannel": "Automatyczne zameldowanie",
+    "autoCheckInVerifying": "Potwierdzanie przybycia: {{name}}…",
+    "autoCheckInOpenSessionTitle": "Nadal jesteś zameldowany",
+    "autoCheckInOpenSessionBody": "Twoja sesja z wcześniejszego dnia jest nadal otwarta. Najpierw wymelduj się w aplikacji."
   }
 }

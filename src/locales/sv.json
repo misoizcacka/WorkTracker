@@ -930,6 +930,9 @@
     "autoCheckedInBody": "{{name}} kl. {{time}}",
     "autoCheckInFailedTitle": "Automatisk incheckning inte bekräftad",
     "autoCheckInFailedBody": "Checka in manuellt på {{name}}.",
-    "autoCheckInChannel": "Automatisk incheckning"
+    "autoCheckInChannel": "Automatisk incheckning",
+    "autoCheckInVerifying": "Bekräftar din ankomst till {{name}}…",
+    "autoCheckInOpenSessionTitle": "Du är fortfarande incheckad",
+    "autoCheckInOpenSessionBody": "Ditt arbetspass från en tidigare dag är fortfarande öppet. Checka ut i appen först."
   }
 }

@@ -1,0 +1,65 @@
+package app.koordinate.backgroundlocation
+
+import android.content.Context
+import android.util.Log
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
+
+/**
+ * Uploads queued auto check-ins when the app isn't running (no signal at check-in time, server
+ * down). Enqueued after every insert and every retryable upload result.
+ */
+class AutoCheckInUploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    companion object {
+        private const val TAG = "AutoCheckInUpload"
+        private const val WORK_NAME = "auto_checkin_upload"
+
+        fun enqueue(context: Context) {
+            try {
+                val request = OneTimeWorkRequestBuilder<AutoCheckInUploadWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+                    .build()
+                WorkManager.getInstance(context.applicationContext)
+                    .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not schedule auto check-in upload: ${e.message}")
+            }
+        }
+    }
+
+    override suspend fun doWork(): Result {
+        val context = applicationContext
+        val db = AutoCheckInDb(context)
+        if (!db.hasQueued()) return Result.success()
+
+        val config = AutoCheckInStore.config(context)
+        val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+        val url = config?.supabaseUrl?.takeIf { it.isNotBlank() } ?: prefs.getString(Constants.KEY_SUPABASE_URL, null)
+        val key = config?.supabaseKey?.takeIf { it.isNotBlank() } ?: prefs.getString(Constants.KEY_SUPABASE_PUBLISHABLE_KEY, null)
+        if (url.isNullOrBlank() || key.isNullOrBlank()) {
+            // Auto check-in was switched off and no session is tracked. The app uploads the rest.
+            LocationFileLogger.w(context, "AutoCheckIn", "Upload worker: no Supabase config, giving up for now")
+            return Result.failure()
+        }
+
+        return try {
+            // Uploads auto check-ins first, then the location event queue.
+            SupabaseService(context, url, key, DeviceAuthenticator(context)).flushPendingEvents()
+            if (db.hasQueued()) Result.retry() else Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Upload failed: ${e.message}")
+            Result.retry()
+        }
+    }
+}
