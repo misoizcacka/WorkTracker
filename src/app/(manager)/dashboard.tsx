@@ -41,7 +41,7 @@ const FORGOTTEN_CHECKOUT_HOURS = 14;
 /** In the first days of a month, "Run payroll" opens the month before. */
 const PAYROLL_PREVIOUS_MONTH_UNTIL_DAY = 5;
 
-type QuickPick = 'checkouts' | 'rates' | 'timeOff' | null;
+type QuickPick = 'checkouts' | 'rates' | null;
 
 interface ActivityEvent {
   id: string;
@@ -410,7 +410,7 @@ export default function NewManagerDashboard() {
           avatarUrl: worker?.avatar_url,
         };
       })
-    : (quickPick === 'rates' ? missingRateWorkers : workers).map(w => ({
+    : missingRateWorkers.map(w => ({
         id: w.id,
         title: w.full_name,
         subtitle: w.employee_number ? `#${w.employee_number}` : undefined,
@@ -425,13 +425,8 @@ export default function NewManagerDashboard() {
     }
     const worker = workers.find(w => w.id === id);
     if (!worker) return;
-    if (quickPick === 'rates') {
-      setQuickPick(null);
-      setRateWorker({ id: worker.id, name: worker.full_name });
-    } else {
-      setQuickPick(null);
-      router.push({ pathname: '/(manager)/time-off', params: { workerId: worker.id, new: '1' } });
-    }
+    setQuickPick(null);
+    setRateWorker({ id: worker.id, name: worker.full_name });
   };
 
   const attentionItems = [
@@ -466,7 +461,7 @@ export default function NewManagerDashboard() {
       icon: 'medkit-outline',
       title: t('manager.dashboard.qaTimeOff'),
       subtitle: t('manager.dashboard.qaTimeOffSub'),
-      onPress: () => setQuickPick('timeOff'),
+      onPress: () => router.push('/(manager)/time-off'),
     },
     {
       key: 'payroll',
@@ -810,7 +805,6 @@ export default function NewManagerDashboard() {
         subtitle={
           quickPick === 'checkouts' ? t('manager.dashboard.qaOpenSessionsSub', { hours: FORGOTTEN_CHECKOUT_HOURS })
           : quickPick === 'rates' ? t('manager.dashboard.qaMissingRatesSub')
-          : quickPick === 'timeOff' ? t('manager.dashboard.qaTimeOff')
           : undefined
         }
         items={pickItems}
