@@ -45,6 +45,8 @@ import {
   setAutoCheckInMirror,
 } from '~/db/database';
 import { importAutoCheckIns, APP_TAKEN_OVER } from '~/utils/autoCheckIn';
+import Toast from 'react-native-toast-message';
+import i18n from '~/i18n';
 import { AutoCheckInStatus } from 'background-location';
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
 import * as SQLite from 'expo-sqlite'; // Import SQLite for typing (though no longer SQLiteTransaction)
@@ -117,6 +119,9 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
 
   const [assignments, setAssignments] = useState<AssignmentRecord[]>([]);
   const [commonLocations, setCommonLocations] = useState<CommonLocation[]>([]);
+  // Latest values for callbacks registered once (the auto check-in listener looks up site names).
+  const siteLookupRef = useRef({ assignments, allProjects, commonLocations });
+  siteLookupRef.current = { assignments, allProjects, commonLocations };
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -652,7 +657,32 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
         running = false;
       }
     };
-    const autoCheckInSub = BackgroundLocation.addAutoCheckInListener(() => { refresh(); });
+    const autoCheckInSub = BackgroundLocation.addAutoCheckInListener((event) => {
+      // The screen showed this auto check-in as checked in: say why it's gone.
+      const active = activeWorkSessionRef.current;
+      const wasShownAsCheckedIn = active?.id === event.sessionId && !active.end_time;
+      if (event.status === 'rejected' && wasShownAsCheckedIn) {
+        const { assignments: list, allProjects: projects, commonLocations: locations } = siteLookupRef.current;
+        const assignment = list.find(a => a.id === active!.assignment_id);
+        const siteName = assignment?.ref_type === 'project'
+          ? projects.find(p => p.id === assignment.ref_id)?.name
+          : locations.find(l => l.id === assignment?.ref_id)?.name;
+        Toast.show({
+          type: 'error',
+          text1: i18n.t('nativeNotifications.autoCheckInFailedTitle'),
+          text2: i18n.t('nativeNotifications.autoCheckInFailedBody', { name: siteName ?? '' }),
+          visibilityTime: 6000,
+        });
+      } else if (event.status === 'open_session_earlier') {
+        Toast.show({
+          type: 'info',
+          text1: i18n.t('nativeNotifications.autoCheckInOpenSessionTitle'),
+          text2: i18n.t('nativeNotifications.autoCheckInOpenSessionBody'),
+          visibilityTime: 6000,
+        });
+      }
+      refresh();
+    });
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
     });
