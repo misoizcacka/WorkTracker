@@ -442,22 +442,37 @@ export default function Home() {
   useEffect(() => {
     let intervalId: any;
     let isMounted = true;
+    let inFlight = false;
+
+    const currentPosition = async (accuracy: Location.Accuracy, timeoutMs: number) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          Location.getCurrentPositionAsync({ accuracy }),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('Location timeout')), timeoutMs);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
 
     const fetchAndSetLocation = async () => {
-      if (!isMounted) return;
+      // Two slow requests take longer than the 10 s interval; don't start a second one meanwhile.
+      if (!isMounted || inFlight) return;
+      inFlight = true;
       try {
-        // Use Balanced accuracy for faster location updates (UI display)
-        // High accuracy is only needed for check-in verification
-        const locationPromise = Location.getCurrentPositionAsync({ 
-          accuracy: Location.Accuracy.Balanced,
-        });
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Location timeout')), Platform.OS === 'android' ? 10000 : 5000)
-        );
-        
-        const location = await Promise.race([locationPromise, timeoutPromise]) as any;
+        let location: Location.LocationObject;
+        try {
+          // Balanced (Wi-Fi / cell) is enough for the map and saves battery on real phones.
+          location = await currentPosition(Location.Accuracy.Balanced, 5000);
+        } catch {
+          // No network position: the Android emulator only simulates GPS, and some phones have no
+          // Wi-Fi / cell fix (outdoors, no networks around). Ask GPS once.
+          location = await currentPosition(Location.Accuracy.High, 10000);
+        }
         const { latitude, longitude } = location.coords;
-        console.log('[Home] Worker location updated:', latitude, longitude);
         if (isMounted) {
           setWorkerMapLocation({ latitude, longitude });
           if (!locationReady) setLocationReady(true);
@@ -468,7 +483,6 @@ export default function Home() {
         try {
           const lastLocation = await Location.getLastKnownPositionAsync({ maxAge: 60000, requiredAccuracy: 100 });
           if (lastLocation && isMounted) {
-            console.log('[Home] Using last known location:', lastLocation.coords.latitude, lastLocation.coords.longitude);
             setWorkerMapLocation({ latitude: lastLocation.coords.latitude, longitude: lastLocation.coords.longitude });
             if (!locationReady) setLocationReady(true);
           }
@@ -477,6 +491,8 @@ export default function Home() {
             setLocationReady(false);
           }
         }
+      } finally {
+        inFlight = false;
       }
     };
 
