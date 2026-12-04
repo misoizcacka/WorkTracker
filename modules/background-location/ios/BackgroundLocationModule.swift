@@ -4,6 +4,20 @@ public class BackgroundLocationModule: Module {
   public func definition() -> ModuleDefinition {
     Name("BackgroundLocation")
 
+    // Fired when native code checks in automatically and when the server answers the upload.
+    // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "rejected" }.
+    Events("onAutoCheckIn")
+
+    OnCreate {
+      AutoCheckInEvents.listener = { [weak self] sessionId, status in
+        self?.sendEvent("onAutoCheckIn", ["sessionId": sessionId, "status": status])
+      }
+    }
+
+    OnDestroy {
+      AutoCheckInEvents.listener = nil
+    }
+
     // ─── start ──────────────────────────────────────────────────────────────
     AsyncFunction("start") { (
       workerId: String,

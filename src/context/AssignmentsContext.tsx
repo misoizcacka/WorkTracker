@@ -1,5 +1,5 @@
 import React, { useState, useContext, useCallback, useMemo, useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { supabase } from '../utils/supabase';
 import {
   Project,
@@ -595,6 +595,22 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
     })();
     return () => { cancelled = true; };
   }, [loadActiveWorkSession, stopStaleNativeTracking]);
+
+  // Automatic check-in runs in native code, outside React. Reload the active session when it
+  // reports a change, and when the app comes back to the foreground (it may have checked the
+  // worker in while the app was in the background).
+  useEffect(() => {
+    if (Platform.OS === 'web' || userRole !== 'worker') return;
+    const reload = () => { loadActiveWorkSession(); };
+    const autoCheckInSub = BackgroundLocation.addAutoCheckInListener(reload);
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') reload();
+    });
+    return () => {
+      autoCheckInSub.remove();
+      appStateSub.remove();
+    };
+  }, [userRole, loadActiveWorkSession]);
 
   // Realtime subscription — workers only.
   // If the manager remotely ends the active session via Corrections, detect it here

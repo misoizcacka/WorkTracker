@@ -37,6 +37,7 @@ class AutoCheckInDb(private val context: Context) {
         const val STATUS_PENDING = 0
         const val STATUS_SYNCED = 1
         const val STATUS_REJECTED = 2
+        const val STATUS_ALREADY_CHECKED_IN = 3
 
         private const val CREATE_PENDING_SQL = """
             CREATE TABLE IF NOT EXISTS pending_auto_checkins (
@@ -162,11 +163,21 @@ class AutoCheckInDb(private val context: Context) {
             used
         }
 
-    /** True if the app has a check-in that hasn't reached the server yet (e.g. made offline). */
-    fun hasUnsyncedOpenSession(workerId: String): Boolean = withDb(false) { db ->
+    /**
+     * True if the worker is already checked in as far as this phone knows: an open session that
+     * hasn't reached the server yet (any day), or any open session started today (manual check-ins
+     * are mirrored here by the app). Older synced open rows are ignored, they can be left over
+     * from a shift a manager ended while the app was closed.
+     */
+    fun hasOpenSession(workerId: String, startOfTodayUtc: String): Boolean = withDb(false) { db ->
         db.rawQuery(
-            "SELECT 1 FROM local_work_sessions WHERE worker_id = ? AND (end_time IS NULL OR end_time = '') AND synced = 0 LIMIT 1",
-            arrayOf(workerId)
+            """
+            SELECT 1 FROM local_work_sessions
+            WHERE worker_id = ? AND (end_time IS NULL OR end_time = '')
+              AND (synced = 0 OR substr(start_time, 1, 19) >= substr(?, 1, 19))
+            LIMIT 1
+            """.trimIndent(),
+            arrayOf(workerId, startOfTodayUtc)
         ).use { it.moveToFirst() }
     }
 
@@ -206,6 +217,13 @@ class AutoCheckInDb(private val context: Context) {
     /** The server refused the check-in. Remove the local session so the app doesn't upload it either. */
     fun markRejected(sessionId: String) = withDb(Unit) { db ->
         db.update("pending_auto_checkins", ContentValues().apply { put("status", STATUS_REJECTED) }, "id = ?", arrayOf(sessionId))
+        db.delete("local_work_sessions", "id = ?", arrayOf(sessionId))
+        Unit
+    }
+
+    /** The worker was already checked in (button, manager, another phone). Drop our copy. */
+    fun markAlreadyCheckedIn(sessionId: String) = withDb(Unit) { db ->
+        db.update("pending_auto_checkins", ContentValues().apply { put("status", STATUS_ALREADY_CHECKED_IN) }, "id = ?", arrayOf(sessionId))
         db.delete("local_work_sessions", "id = ?", arrayOf(sessionId))
         Unit
     }

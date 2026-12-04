@@ -82,6 +82,22 @@ object AutoCheckInStore {
 }
 
 /**
+ * Tells the app (if it is running) that the auto check-in state changed, so an open screen shows
+ * "checked in" right away. BackgroundLocationModule connects this to its "onAutoCheckIn" event.
+ */
+object AutoCheckInEvents {
+    @Volatile var listener: ((sessionId: String, status: String) -> Unit)? = null
+
+    fun emit(sessionId: String, status: String) {
+        try {
+            listener?.invoke(sessionId, status)
+        } catch (e: Exception) {
+            // The JS side may be shutting down; the app reloads the session on its next start anyway.
+        }
+    }
+}
+
+/**
  * Notification texts in the app's language. JS sends them with setLocalizedStrings() because
  * native code can't use i18next. {{name}} and {{time}} are filled in here.
  */

@@ -30,6 +30,13 @@ interface BackgroundLocationModule {
   isGeofenceMonitoringActive?: () => Promise<boolean>;
   // Notification texts in the app's language
   setLocalizedStrings?: (stringsJson: string) => Promise<void>;
+  // Expo native modules are event emitters ("onAutoCheckIn")
+  addListener?: (eventName: 'onAutoCheckIn', listener: (event: AutoCheckInEvent) => void) => { remove: () => void };
+}
+
+export interface AutoCheckInEvent {
+  sessionId: string;
+  status: 'checked_in' | 'synced' | 'already_checked_in' | 'rejected';
 }
 
 export interface LocationDiagnostics {

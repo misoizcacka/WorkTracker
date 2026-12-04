@@ -100,7 +100,7 @@ class SupabaseService(
             if (notes != null) put("notes", notes)
         }.toString()
 
-        val result = postSigned("insert_location_event", payloadJson, deviceToken, "Event $id ($type)")
+        val result = postSigned("insert_location_event", payloadJson, deviceToken, "Event $id ($type)").result
         when (result) {
             PushResult.SUCCESS -> locationDbHelper.updateLocationEventSyncedStatus(id, SYNC_STATUS_SYNCED)
             PushResult.REJECTED -> locationDbHelper.updateLocationEventSyncedStatus(id, SYNC_STATUS_REJECTED)
@@ -109,27 +109,30 @@ class SupabaseService(
         return@withContext result
     }
 
+    /** Outcome of a signed RPC plus the response body (the function's return value on success). */
+    data class SignedResponse(val result: PushResult, val body: String? = null)
+
     /**
      * Calls a device-signed RPC (insert_location_event, start_work_session_from_device).
      * No user token is needed: the payload is signed with the device secret and the server checks it.
      */
-    suspend fun callSignedRpc(function: String, payloadJson: String): PushResult = withContext(Dispatchers.IO) {
+    suspend fun callSignedRpc(function: String, payloadJson: String): SignedResponse = withContext(Dispatchers.IO) {
         val deviceToken = deviceAuthenticator.deviceToken
         if (deviceToken == null) {
             Log.e("SupabaseService", "$function: no device token. Stays queued for retry.")
-            return@withContext PushResult.RETRYABLE
+            return@withContext SignedResponse(PushResult.RETRYABLE)
         }
-        if (!isOnline()) return@withContext PushResult.RETRYABLE
+        if (!isOnline()) return@withContext SignedResponse(PushResult.RETRYABLE)
         postSigned(function, payloadJson, deviceToken, function)
     }
 
     /** Signs [payloadJson] with the device secret and posts it to /rpc/[function]. */
-    private fun postSigned(function: String, payloadJson: String, deviceToken: String, label: String): PushResult {
+    private fun postSigned(function: String, payloadJson: String, deviceToken: String, label: String): SignedResponse {
         val hmac = deviceAuthenticator.computeHmac(payloadJson)
         if (hmac.isBlank()) {
             // Secret unavailable (e.g. keystore not ready). Keep it for a later retry.
             Log.e("SupabaseService", "HMAC computation failed for $label. Stays queued for retry.")
-            return PushResult.RETRYABLE
+            return SignedResponse(PushResult.RETRYABLE)
         }
 
         val body = JSONObject().apply {
@@ -145,29 +148,28 @@ class SupabaseService(
             .post(body)
             .build()
 
-        val result = try {
+        return try {
             client.newCall(request).execute().use { response ->
                 when {
                     response.isSuccessful -> {
                         Log.d("SupabaseService", "$label sent. Code: ${response.code}")
-                        PushResult.SUCCESS
+                        SignedResponse(PushResult.SUCCESS, response.body?.string())
                     }
                     response.code in PERMANENT_HTTP_CODES -> {
                         Log.e("SupabaseService", "$label rejected permanently. Code: ${response.code}, Body: ${response.body?.string()}")
-                        PushResult.REJECTED
+                        SignedResponse(PushResult.REJECTED)
                     }
                     else -> {
                         Log.w("SupabaseService", "$label failed temporarily. Code: ${response.code}. Stays queued for retry.")
-                        PushResult.RETRYABLE
+                        SignedResponse(PushResult.RETRYABLE)
                     }
                 }
             }
         } catch (e: Exception) {
             // Network-level failure (no connectivity, timeout, DNS). Keep it queued.
             Log.e("SupabaseService", "Network error sending $label: ${e.message}. Stays queued for retry.")
-            PushResult.RETRYABLE
+            SignedResponse(PushResult.RETRYABLE)
         }
-        return result
     }
 
     suspend fun sendLocationEvent(

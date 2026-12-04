@@ -125,6 +125,7 @@ final class AutoCheckInDb {
   static let statusPending: Int32 = 0
   static let statusSynced: Int32 = 1
   static let statusRejected: Int32 = 2
+  static let statusAlreadyCheckedIn: Int32 = 3
 
   private let createSQL = """
     CREATE TABLE IF NOT EXISTS pending_auto_checkins (
@@ -235,12 +236,18 @@ final class AutoCheckInDb {
     }
   }
 
-  /// True if the app has a check-in that hasn't reached the server yet (e.g. made offline).
-  func hasUnsyncedOpenSession(workerId: String) -> Bool {
+  /// True if the worker is already checked in as far as this phone knows: an open session that
+  /// hasn't reached the server yet (any day), or any open session started today (manual check-ins
+  /// are mirrored here by the app). Older synced open rows are ignored, they can be left over from a
+  /// shift a manager ended while the app was closed.
+  func hasOpenSession(workerId: String, startOfTodayUtc: String) -> Bool {
     withDb(false) { db in
-      !strings(db,
-        "SELECT id FROM local_work_sessions WHERE worker_id = ? AND (end_time IS NULL OR end_time = '') AND synced = 0 LIMIT 1;",
-        [workerId]).isEmpty
+      !strings(db, """
+        SELECT id FROM local_work_sessions
+        WHERE worker_id = ? AND (end_time IS NULL OR end_time = '')
+          AND (synced = 0 OR substr(start_time, 1, 19) >= substr(?, 1, 19))
+        LIMIT 1;
+        """, [workerId, startOfTodayUtc]).isEmpty
     }
   }
 
@@ -277,5 +284,23 @@ final class AutoCheckInDb {
       run(db, "UPDATE pending_auto_checkins SET status = 2 WHERE id = ?;", [id]) &&
         run(db, "DELETE FROM local_work_sessions WHERE id = ?;", [id])
     }
+  }
+
+  /// The worker was already checked in (button, manager, another phone). Drop our copy.
+  func markAlreadyCheckedIn(_ id: String) {
+    _ = withDb(false) { db in
+      run(db, "UPDATE pending_auto_checkins SET status = 3 WHERE id = ?;", [id]) &&
+        run(db, "DELETE FROM local_work_sessions WHERE id = ?;", [id])
+    }
+  }
+}
+
+/// Tells the app (if it is running) that the auto check-in state changed, so an open screen shows
+/// "checked in" right away. BackgroundLocationModule connects this to its "onAutoCheckIn" event.
+enum AutoCheckInEvents {
+  static var listener: ((_ sessionId: String, _ status: String) -> Void)?
+
+  static func emit(_ sessionId: String, _ status: String) {
+    DispatchQueue.main.async { listener?(sessionId, status) }
   }
 }

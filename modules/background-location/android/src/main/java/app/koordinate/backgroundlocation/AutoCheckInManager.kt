@@ -167,8 +167,8 @@ object AutoCheckInManager {
             return@withLock
         }
         val db = AutoCheckInDb(context)
-        if (db.hasUnsyncedOpenSession(config.workerId)) {
-            log(context, "Ignored: the app has an open check-in that isn't uploaded yet")
+        if (isAlreadyCheckedIn(context, db, config.workerId)) {
+            log(context, "Ignored: already checked in")
             return@withLock
         }
 
@@ -209,6 +209,13 @@ object AutoCheckInManager {
             return@withLock
         }
 
+        // Check again right before writing: the worker may have tapped Check In while we waited for
+        // the position. Already checked in means there's nothing to do, and that is fine.
+        if (isAlreadyCheckedIn(context, db, config.workerId)) {
+            log(context, "Not checked in automatically: already checked in")
+            return@withLock
+        }
+
         // Record the check-in locally first, so it survives no signal and a killed process.
         val sessionId = UUID.randomUUID().toString()
         val startMs = System.currentTimeMillis()
@@ -228,6 +235,7 @@ object AutoCheckInManager {
             return@withLock
         }
         log(context, "Checked in at ${site.name} (session ${sessionId.take(8)})")
+        AutoCheckInEvents.emit(sessionId, "checked_in")
 
         // Start session tracking with all of today's sites, like the app does at check-in.
         val todaysFences = config.assignments.filter { it.assignedDate == today }.mapNotNull { a ->
@@ -287,14 +295,26 @@ object AutoCheckInManager {
         val db = AutoCheckInDb(context)
         var sent = 0
         for (row in db.pending()) {
-            when (service.callSignedRpc(RPC_NAME, row.payload)) {
+            val response = service.callSignedRpc(RPC_NAME, row.payload)
+            when (response.result) {
                 SupabaseService.PushResult.SUCCESS -> {
-                    db.markSynced(row.id)
-                    sent++
+                    // The function returns "created" or "already_checked_in" (JSON string).
+                    if (response.body?.contains("already_checked_in") == true) {
+                        // Checked in some other way in the meantime: drop our copy, keep tracking,
+                        // say nothing. Not an error.
+                        db.markAlreadyCheckedIn(row.id)
+                        log(context, "Auto check-in ${row.id.take(8)} dropped: already checked in")
+                        AutoCheckInEvents.emit(row.id, "already_checked_in")
+                    } else {
+                        db.markSynced(row.id)
+                        sent++
+                        AutoCheckInEvents.emit(row.id, "synced")
+                    }
                 }
                 SupabaseService.PushResult.REJECTED -> {
                     db.markRejected(row.id)
                     onRejected(context, row)
+                    AutoCheckInEvents.emit(row.id, "rejected")
                 }
                 SupabaseService.PushResult.RETRYABLE -> break
             }
@@ -321,6 +341,21 @@ object AutoCheckInManager {
     // ─── Helpers ────────────────────────────────────────────────────────────
 
     private fun localDate(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    /** Local midnight today, as a UTC timestamp in the same format the sessions use. */
+    private fun startOfTodayUtc(): String {
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        return AutoCheckInDb.isoUtc(cal.timeInMillis)
+    }
+
+    /** A session is tracked or open on this phone: never create a second one. */
+    private fun isAlreadyCheckedIn(context: Context, db: AutoCheckInDb, workerId: String): Boolean =
+        TrackingStarter.isTrackingSession(context) || db.hasOpenSession(workerId, startOfTodayUtc())
 
     private fun log(context: Context, message: String) {
         Log.d(TAG, message)

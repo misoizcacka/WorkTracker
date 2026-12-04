@@ -108,7 +108,7 @@ final class SupabaseService {
       }
     }
 
-    switch await post(function: "insert_location_event", body: body, label: "event \(event.id)") {
+    switch await post(function: "insert_location_event", body: body, label: "event \(event.id)").result {
     case .success:
       dbHelper.markSynced(id: event.id)
       return .success
@@ -120,23 +120,31 @@ final class SupabaseService {
     }
   }
 
+  /// Outcome of a signed RPC plus the response body (the function's return value on success).
+  struct SignedResponse {
+    let result: PushResult
+    var body: String? = nil
+  }
+
   /// Calls a device-signed RPC (insert_location_event, start_work_session_from_device). No user
   /// token is needed: the payload is signed with the device secret and the server checks it.
-  func callSignedRpc(_ function: String, payload: String) async -> PushResult {
+  func callSignedRpc(_ function: String, payload: String) async -> SignedResponse {
     // The Keychain can be unreadable (e.g. before first unlock after a reboot). That is temporary.
-    guard let deviceToken = authenticator.deviceToken else { return .retryable }
+    guard let deviceToken = authenticator.deviceToken else { return SignedResponse(result: .retryable) }
     let hmac = authenticator.computeHmac(payload)
-    guard !hmac.isEmpty else { return .retryable }
+    guard !hmac.isEmpty else { return SignedResponse(result: .retryable) }
     let body: [String: String] = ["p_payload": payload, "p_device_token": deviceToken, "p_hmac": hmac]
-    guard let data = try? JSONSerialization.data(withJSONObject: body, options: []) else { return .rejected }
+    guard let data = try? JSONSerialization.data(withJSONObject: body, options: []) else {
+      return SignedResponse(result: .rejected)
+    }
     return await post(function: function, body: data, label: function)
   }
 
   /// Posts a signed body to /rest/v1/rpc/[function] and classifies the response.
-  private func post(function: String, body: Data, label: String) async -> PushResult {
+  private func post(function: String, body: Data, label: String) async -> SignedResponse {
     guard let requestURL = URL(string: config.url + "/rest/v1/rpc/" + function) else {
       NSLog("SupabaseService: invalid Supabase URL — \(label) stays queued for retry")
-      return .retryable
+      return SignedResponse(result: .retryable)
     }
 
     var request = URLRequest(url: requestURL)
@@ -147,30 +155,32 @@ final class SupabaseService {
     request.timeoutInterval = 15
 
     let response: URLResponse
+    let data: Data
     do {
-      let (_, urlResponse) = try await session.data(for: request)
-      response = urlResponse
+      let result = try await session.data(for: request)
+      data = result.0
+      response = result.1
     } catch {
       // No connectivity, timeout, DNS failure, etc.
       NSLog("SupabaseService: network error for \(label): \(error.localizedDescription) — stays queued for retry")
-      return .retryable
+      return SignedResponse(result: .retryable)
     }
 
     guard let httpResponse = response as? HTTPURLResponse else {
-      return .retryable
+      return SignedResponse(result: .retryable)
     }
 
     let status = httpResponse.statusCode
     if (200..<300).contains(status) {
-      return .success
+      return SignedResponse(result: .success, body: String(data: data, encoding: .utf8))
     }
     if SupabaseService.permanentHttpCodes.contains(status) {
       NSLog("SupabaseService: server permanently rejected \(label) (HTTP \(status))")
-      return .rejected
+      return SignedResponse(result: .rejected)
     }
 
     NSLog("SupabaseService: server returned HTTP \(status) for \(label) — stays queued for retry")
-    return .retryable
+    return SignedResponse(result: .retryable)
   }
 
   private enum BuildError: Error {

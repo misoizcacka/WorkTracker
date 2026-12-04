@@ -1,6 +1,6 @@
 import BackgroundLocationModule from './src/BackgroundLocationModule';
-import type { LocationDiagnostics } from './src/BackgroundLocationModule';
-export type { LocationDiagnostics };
+import type { LocationDiagnostics, AutoCheckInEvent } from './src/BackgroundLocationModule';
+export type { LocationDiagnostics, AutoCheckInEvent };
 
 export interface GeofenceAssignment {
   id: string;
@@ -205,4 +205,12 @@ export interface NativeStrings {
 
 export function setLocalizedStrings(strings: NativeStrings): Promise<void> {
     return BackgroundLocationModule.setLocalizedStrings?.(JSON.stringify(strings)) ?? Promise.resolve();
+}
+
+/**
+ * Called when native code checks in automatically ("checked_in") and when the server answers the
+ * upload ("synced", "already_checked_in", "rejected"). Only fires while the app is running.
+ */
+export function addAutoCheckInListener(listener: (event: AutoCheckInEvent) => void): { remove: () => void } {
+    return BackgroundLocationModule.addListener?.('onAutoCheckIn', listener) ?? { remove: () => {} };
 }

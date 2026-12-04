@@ -119,8 +119,8 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
       log("Ignored: a session is already being tracked")
       return
     }
-    if db.hasUnsyncedOpenSession(workerId: config.workerId) {
-      log("Ignored: the app has an open check-in that isn't uploaded yet")
+    if db.hasOpenSession(workerId: config.workerId, startOfTodayUtc: Self.startOfTodayUtc()) {
+      log("Ignored: already checked in")
       return
     }
 
@@ -162,6 +162,14 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
       return
     }
 
+    // Check again right before writing: the worker may have tapped Check In while we waited for the
+    // position. Already checked in means there's nothing to do, and that is fine.
+    if tracker.isTrackingSession ||
+        db.hasOpenSession(workerId: config.workerId, startOfTodayUtc: Self.startOfTodayUtc()) {
+      log("Not checked in automatically: already checked in")
+      return
+    }
+
     // Record the check-in locally first, so it survives no signal and a killed process.
     let sessionId = UUID().uuidString.lowercased()
     let startTime = Date()
@@ -184,6 +192,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
       return
     }
     log("Checked in at \(site.name ?? siteKey) (session \(sessionId.prefix(8)))")
+    AutoCheckInEvents.emit(sessionId, "checked_in")
 
     // Start session tracking with all of today's sites, like the app does at check-in.
     let todaysFences: [GeofenceAssignment] = config.assignments
@@ -273,13 +282,24 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
 
     var sent = 0
     for row in db.pending() {
-      switch await service.callSignedRpc(Self.rpcName, payload: row.payload) {
+      let response = await service.callSignedRpc(Self.rpcName, payload: row.payload)
+      switch response.result {
       case .success:
-        db.markSynced(row.id)
-        sent += 1
+        // The function returns "created" or "already_checked_in" (JSON string).
+        if response.body?.contains("already_checked_in") == true {
+          // Checked in some other way in the meantime: drop our copy, keep tracking, say nothing.
+          db.markAlreadyCheckedIn(row.id)
+          log("Auto check-in \(row.id.prefix(8)) dropped: already checked in")
+          AutoCheckInEvents.emit(row.id, "already_checked_in")
+        } else {
+          db.markSynced(row.id)
+          sent += 1
+          AutoCheckInEvents.emit(row.id, "synced")
+        }
       case .rejected:
         db.markRejected(row.id)
         onRejected(row)
+        AutoCheckInEvents.emit(row.id, "rejected")
       case .retryable:
         return sent
       }
@@ -311,6 +331,11 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     f.timeZone = .current
     f.dateFormat = "yyyy-MM-dd"
     return f.string(from: Date())
+  }
+
+  /// Local midnight today, as a UTC timestamp in the same format the sessions use.
+  private static func startOfTodayUtc() -> String {
+    AutoCheckInDb.isoUtc(Calendar.current.startOfDay(for: Date()))
   }
 
   private func log(_ message: String) {

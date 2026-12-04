@@ -48,6 +48,23 @@ class BackgroundLocationModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("BackgroundLocation")
 
+        // Fired when native code checks in automatically and when the server answers the upload.
+        // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "rejected" }.
+        Events("onAutoCheckIn")
+
+        OnCreate {
+            AutoCheckInEvents.listener = { sessionId, status ->
+                sendEvent("onAutoCheckIn", android.os.Bundle().apply {
+                    putString("sessionId", sessionId)
+                    putString("status", status)
+                })
+            }
+        }
+
+        OnDestroy {
+            AutoCheckInEvents.listener = null
+        }
+
         AsyncFunction("start") { workerId: String, assignmentId: String, companyId: String, supabaseConfig: String, deviceToken: String, deviceSecret: String, geofenceAssignments: String, promise: Promise ->
             val reactContext = appContext.reactContext ?: run {
                 promise.reject("APP_CONTEXT_ERROR", "React Application Context is null.", null)
