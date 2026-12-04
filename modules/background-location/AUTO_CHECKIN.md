@@ -164,7 +164,8 @@ Retries without the app:
 
 `workingAt`, `sessionActive`, `trackingActive`, `autoCheckedInTitle`, `autoCheckedInBody`,
 `autoCheckInFailedTitle`, `autoCheckInFailedBody`, `autoCheckInChannel`, `autoCheckInVerifying`,
-`autoCheckInOpenSessionTitle`, `autoCheckInOpenSessionBody`. Templates use `{{name}}` and `{{time}}`.
+`autoCheckInOpenSessionTitle`, `autoCheckInOpenSessionBody`, `autoCheckInDisabledTitle`,
+`autoCheckInDisabledBody`. Templates use `{{name}}` and `{{time}}`.
 
 ## App side (JS)
 
@@ -189,5 +190,54 @@ Other details:
   queued check-ins can still upload.
 - Server: changing `start_time` with a user token relabels the session `manual`.
 
-Known limitation: if a manager ends the session remotely while the app is closed, native tracking
-settings stay until the app is opened, and no automatic check-in happens until then.
+Known limitation: none for remote check-outs any more, see "Session state check" below.
+
+## Permissions
+
+Automatic check-in needs location all the time (Android: `ACCESS_FINE_LOCATION` and, API 29+,
+`ACCESS_BACKGROUND_LOCATION`; iOS: `authorizedAlways`) **and** notifications (Android:
+`NotificationManagerCompat.areNotificationsEnabled()` and, API 33+, `POST_NOTIFICATIONS`; iOS:
+notification settings `authorized`, `provisional` or `ephemeral`). The consent text promises a
+notification for every automatic check-in, so missing notifications count as missing permissions.
+
+The app checks when the worker switches it on (asks for them, or opens settings) and every time it
+refreshes the config (app start, foreground). Native code checks in `arm()`, before starting the
+Android service, at the start of every check, and (iOS) in `locationManagerDidChangeAuthorization`.
+
+When native finds a permission missing while auto check-in is enabled: `disableForPermissions(reason)`
+with reason `"location"` or `"notifications"`:
+- enabled = false; store `disabledReason` (its own key, kept until the app clears it);
+- remove the auto geofences / regions;
+- post notification `autoCheckInDisabledTitle` / `autoCheckInDisabledBody` if notifications still work;
+- emit `onAutoCheckIn` `{ sessionId: "", status: "disabled_permissions" }`.
+
+While `disabledReason` is set, `startGeofenceMonitoring(config)` saves the config but does **not**
+enable auto check-in. Only the app clears the reason (`clearAutoCheckInDisabledReason()`), when the
+worker switches auto check-in on again (with consent and the permission check).
+
+Module: `getAutoCheckInDisabledReason(): String?` (null when none), `clearAutoCheckInDisabledReason()`.
+
+The app, when it sees a reason or finds permissions missing itself: sets
+`employees.auto_checkin_enabled = false` (retried later if offline), switches native off, shows a toast.
+
+## Session state check (remote check-out)
+
+While a session is tracked natively, ask the server every 15 minutes whether it is still open:
+`get_work_session_state_from_device` (signed like the others), payload
+`{ "session_id": ..., "worker_id": ..., "requested_at": <now, ISO UTC> }`, response a JSON string:
+
+| Body | Action |
+|---|---|
+| `"open"`, `"missing"` | nothing (`missing` = not uploaded yet, e.g. an offline check-in) |
+| `"ended"` | if the tracked session id is still the same: stop tracking exactly like `stop()` (which re-arms auto check-in), log it, emit `{ sessionId, status: "session_ended" }` |
+| errors, no network | nothing; try again next time |
+
+So offline nothing changes: tracking goes on until the phone gets an answer. A night shift is never
+stopped, because the server says `open`.
+
+- Android: unique `PeriodicWorkRequest` "session_state_check", every 15 min, `NetworkType.CONNECTED`,
+  enqueued (KEEP) by `TrackingStarter.start`, cancelled by `TrackingStarter.stop`. URL/key from the
+  tracking prefs, credentials from `DeviceAuthenticator`.
+- iOS: throttled to once per 15 min (timestamp in the state store) from location-update processing
+  while a session is tracked, and from the BGAppRefreshTask handler. URL/key from
+  `stateStore.supabaseConfig`.

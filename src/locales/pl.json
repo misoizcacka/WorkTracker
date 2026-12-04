@@ -326,6 +326,10 @@
       "autoCheckinConsentMessage": "Gdy przybędziesz na miejsce pracy z harmonogramu, zostaniesz automatycznie zameldowany, nawet jeśli aplikacja jest zamknięta.\n\nOtrzymasz wtedy powiadomienie. Nadal wymeldowujesz się samodzielnie i możesz wyłączyć tę funkcję w dowolnym momencie.",
       "autoCheckinConsentAgree": "Włącz",
       "autoCheckinConsentCancel": "Nie teraz",
+      "autoCheckinPermissionTitle": "Potrzebne uprawnienia",
+      "autoCheckinPermissionMessage": "Automatyczne zameldowanie wymaga stałego dostępu do lokalizacji i powiadomień. Zezwól na oba w ustawieniach, a następnie włącz je ponownie.",
+      "autoCheckinOpenSettings": "Otwórz ustawienia",
+      "autoCheckinPermissionCancel": "Nie teraz",
                                    "cannotSignOut":  "Nie moÅ¼na siÄ™ wylogowaÄ‡",
                                    "checkOutFirst":  "Przed wylogowaniem zakoÅ„cz bieÅ¼Ä…cÄ… sesjÄ™ pracy.",
                                    "dataRights":  "Prawa do danych (privacy@koordinate.app)",
@@ -933,6 +937,8 @@
     "autoCheckInChannel": "Automatyczne zameldowanie",
     "autoCheckInVerifying": "Potwierdzanie przybycia: {{name}}…",
     "autoCheckInOpenSessionTitle": "Nadal jesteś zameldowany",
-    "autoCheckInOpenSessionBody": "Twoja sesja z wcześniejszego dnia jest nadal otwarta. Najpierw wymelduj się w aplikacji."
+    "autoCheckInOpenSessionBody": "Twoja sesja z wcześniejszego dnia jest nadal otwarta. Najpierw wymelduj się w aplikacji.",
+    "autoCheckInDisabledTitle": "Automatyczne zameldowanie wyłączone",
+    "autoCheckInDisabledBody": "Koordinate nie ma już potrzebnych uprawnień (lokalizacja zawsze i powiadomienia). Włącz je ponownie na swoim koncie."
   }
 }

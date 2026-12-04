@@ -347,7 +347,11 @@
       "autoCheckinConsentTitle": "Enable Automatic Check-In?",
       "autoCheckinConsentMessage": "When you arrive at a work site from your schedule, you'll be checked in automatically, even if the app is closed.\n\nYou'll get a notification when it happens. You still check out yourself, and you can turn this off anytime.",
       "autoCheckinConsentAgree": "Enable",
-      "autoCheckinConsentCancel": "Not Now"
+      "autoCheckinConsentCancel": "Not Now",
+      "autoCheckinPermissionTitle": "Permissions needed",
+      "autoCheckinPermissionMessage": "Automatic check-in needs location access all the time and notifications. Please allow both in the settings, then switch it on again.",
+      "autoCheckinOpenSettings": "Open settings",
+      "autoCheckinPermissionCancel": "Not now"
     },
     "dashboard": {
       "title": "Personal Dashboard",
@@ -1120,6 +1124,8 @@
     "autoCheckInChannel": "Automatic check-in",
     "autoCheckInVerifying": "Confirming your arrival at {{name}}…",
     "autoCheckInOpenSessionTitle": "You're still checked in",
-    "autoCheckInOpenSessionBody": "Your session from an earlier day is still open. Check out in the app first."
+    "autoCheckInOpenSessionBody": "Your session from an earlier day is still open. Check out in the app first.",
+    "autoCheckInDisabledTitle": "Automatic check-in turned off",
+    "autoCheckInDisabledBody": "Koordinate no longer has the permissions it needs (location all the time and notifications). Turn it back on in your account."
   }
 }

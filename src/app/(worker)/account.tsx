@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useCallback } from "react";
 import { StyleSheet, View, ScrollView, TouchableOpacity, Linking, Alert, Platform } from 'react-native';
 import { Image } from '../../components/SecureImage';
 import { Text } from "../../components/Themed";
@@ -10,7 +10,7 @@ import AnimatedScreen from "../../components/AnimatedScreen";
 import { useSession } from "../../context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
 import { useEmployeeProfile } from "../../hooks/useEmployeeProfile";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { LanguagePicker } from "../../components/LanguagePicker";
 import { useAssignments } from "../../context/AssignmentsContext";
@@ -19,7 +19,7 @@ import AnimatedToggleSwitch from "../../components/AnimatedToggleSwitch";
 import { supabase } from "../../utils/supabase";
 import Toast from 'react-native-toast-message';
 import ConfirmationModal from "../../components/ConfirmationModal";
-import { refreshAutoCheckIn, disableAutoCheckIn } from "../../utils/autoCheckIn";
+import { refreshAutoCheckIn, disableAutoCheckIn, getAutoCheckInPermissions, prepareAutoCheckInEnable } from "../../utils/autoCheckIn";
 
 export default function WorkerAccountScreen() {
   const { bottom: tabBarHeight } = useSafeAreaInsets();
@@ -31,11 +31,18 @@ export default function WorkerAccountScreen() {
   const [autoCheckinEnabled, setAutoCheckinEnabled] = useState(false);
   const [isLoadingAutoCheckin, setIsLoadingAutoCheckin] = useState(true);
   const [showConsentModal, setShowConsentModal] = useState(false);
+  const [showPermissionModal, setShowPermissionModal] = useState(false);
 
-  // Load auto check-in preference on mount
+  // Load auto check-in preference on mount, and again whenever the screen is shown: the app may
+  // have switched it off meanwhile (e.g. a permission was taken away).
   useEffect(() => {
     loadAutoCheckinPreference();
   }, [profile]);
+  useFocusEffect(
+    useCallback(() => {
+      loadAutoCheckinPreference();
+    }, [profile?.id])
+  );
 
   const loadAutoCheckinPreference = async () => {
     if (!profile?.id) {
@@ -69,6 +76,13 @@ export default function WorkerAccountScreen() {
     if (!profile?.id) return;
 
     if (newValue) {
+      // Location all the time and notifications are required. Ask for them first; if they're
+      // still missing, explain and offer the settings instead of switching it on.
+      const permissions = await getAutoCheckInPermissions(true);
+      if (!permissions.location || !permissions.notifications) {
+        setShowPermissionModal(true);
+        return;
+      }
       // Show custom consent modal when enabling
       setShowConsentModal(true);
     } else {
@@ -116,6 +130,8 @@ export default function WorkerAccountScreen() {
       // Native code does the check-in (works with the app closed). If the worker is already on site,
       // it checks in within about a minute of switching this on.
       if (enabled && user?.id && userCompanyId) {
+        // The worker agreed again: an earlier switch-off for missing permissions no longer applies.
+        await prepareAutoCheckInEnable();
         refreshAutoCheckIn({ workerId: user.id, companyId: userCompanyId, deviceToken, deviceSecret }, { force: true });
       } else if (!enabled) {
         disableAutoCheckIn();
@@ -356,6 +372,21 @@ export default function WorkerAccountScreen() {
           confirmText={t('worker.account.autoCheckinConsentAgree')}
           cancelText={t('worker.account.autoCheckinConsentCancel')}
           type="info"
+        />
+
+        {/* Auto check-in needs location all the time and notifications */}
+        <ConfirmationModal
+          visible={showPermissionModal}
+          onClose={() => setShowPermissionModal(false)}
+          onConfirm={() => {
+            setShowPermissionModal(false);
+            Linking.openSettings();
+          }}
+          title={t('worker.account.autoCheckinPermissionTitle')}
+          message={t('worker.account.autoCheckinPermissionMessage')}
+          confirmText={t('worker.account.autoCheckinOpenSettings')}
+          cancelText={t('worker.account.autoCheckinPermissionCancel')}
+          type="warning"
         />
       </View>
     </AnimatedScreen>

@@ -80,11 +80,23 @@ final class AutoCheckInStore {
   private enum Keys {
     static let enabled = "autoCheckIn.enabled"
     static let config = "autoCheckIn.config"
+    static let disabledReason = "autoCheckIn.disabledReason"
   }
 
   private let defaults = UserDefaults(suiteName: "group.app.koord.tracking") ?? .standard
 
   var isEnabled: Bool { defaults.bool(forKey: Keys.enabled) }
+
+  /// Why native code switched auto check-in off ("location" or "notifications"), nil if it didn't.
+  /// Kept until the app clears it; disable() leaves it alone.
+  var disabledReason: String? {
+    get { defaults.string(forKey: Keys.disabledReason) }
+    set { defaults.set(newValue, forKey: Keys.disabledReason) }
+  }
+
+  func clearDisabledReason() {
+    defaults.removeObject(forKey: Keys.disabledReason)
+  }
 
   var config: AutoCheckInConfig? {
     guard let data = defaults.data(forKey: Keys.config),
@@ -104,8 +116,11 @@ final class AutoCheckInStore {
   }
 
   /// Saves the config without the credentials (store those with DeviceAuthenticator first).
-  func save(_ config: AutoCheckInConfig) {
-    defaults.set(true, forKey: Keys.enabled)
+  /// `enable: false` only saves the config and leaves the enabled flag as it is.
+  func save(_ config: AutoCheckInConfig, enable: Bool = true) {
+    if enable {
+      defaults.set(true, forKey: Keys.enabled)
+    }
     defaults.set(try? JSONEncoder().encode(config.withoutCredentials()), forKey: Keys.config)
   }
 
@@ -136,6 +151,8 @@ enum LocalizedStrings {
     "autoCheckInVerifying": "Confirming your arrival at {{name}}…",
     "autoCheckInOpenSessionTitle": "You're still checked in",
     "autoCheckInOpenSessionBody": "Your session from an earlier day is still open. Check out in the app first.",
+    "autoCheckInDisabledTitle": "Automatic check-in turned off",
+    "autoCheckInDisabledBody": "Koordinate no longer has the permissions it needs (location all the time and notifications). Turn it back on in your account.",
   ]
 
   static func save(_ json: String) {

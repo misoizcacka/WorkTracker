@@ -27,6 +27,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   private static let checkedInNotificationId = "koord.auto.checkin"
   private static let failedNotificationId = "koord.auto.checkin.failed"
   private static let openSessionNotificationId = "koord.auto.checkin.open"
+  private static let disabledNotificationId = "koord.auto.checkin.disabled"
 
   private let store = AutoCheckInStore.shared
   private let db = AutoCheckInDb.shared
@@ -53,6 +54,13 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     if !config.deviceToken.isEmpty, !config.deviceSecret.isEmpty {
       DeviceAuthenticator().storeCredentials(token: config.deviceToken, secret: config.deviceSecret)
     }
+    // Switched off for missing permissions: keep the config, but only the app may turn it back on
+    // (clearAutoCheckInDisabledReason()).
+    if let reason = store.disabledReason {
+      store.save(config, enable: false)
+      log("Config saved, not enabled: turned off for missing permission (\(reason))")
+      return
+    }
     store.save(config)
     arm()
   }
@@ -60,6 +68,51 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   func disable() {
     store.disable()
     IOSBackgroundLocationManager.shared.armAutoCheckInRegions([])
+  }
+
+  // ─── Permissions ────────────────────────────────────────────────────────
+
+  /// "location" without location "Always", "notifications" without notification permission,
+  /// nil when both are there.
+  func missingPermission() async -> String? {
+    if IOSBackgroundLocationManager.shared.authorizationStatus() != "authorized_always" {
+      return "location"
+    }
+    let notificationsOk = await Self.notificationsAllowed()
+    return notificationsOk ? nil : "notifications"
+  }
+
+  private static func notificationsAllowed() async -> Bool {
+    let settings = await UNUserNotificationCenter.current().notificationSettings()
+    switch settings.authorizationStatus {
+    case .authorized, .provisional, .ephemeral:
+      return true
+    default:
+      return false
+    }
+  }
+
+  /// A permission auto check-in needs is gone: switch it off, remember why (the app reads it and
+  /// turns the setting off), remove the regions and tell the worker. Runs on the main thread, so
+  /// two callers can't both do it.
+  func disableForPermissions(reason: String) {
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { self.disableForPermissions(reason: reason) }
+      return
+    }
+    guard store.isEnabled else { return }
+    store.disable()
+    store.disabledReason = reason
+    IOSBackgroundLocationManager.shared.armAutoCheckInRegions([])
+    LocationFileLogger.shared.warning("AutoCheckIn", "Turned off: permission missing (\(reason))")
+    NSLog("AutoCheckIn: turned off, permission missing (\(reason))")
+    Task {
+      guard await Self.notificationsAllowed() else { return }
+      self.notify(id: Self.disabledNotificationId,
+                  title: LocalizedStrings.get("autoCheckInDisabledTitle"),
+                  body: LocalizedStrings.get("autoCheckInDisabledBody"))
+    }
+    AutoCheckInEvents.emit("", "disabled_permissions")
   }
 
   // ─── Regions ────────────────────────────────────────────────────────────
@@ -72,12 +125,12 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
       manager.armAutoCheckInRegions([])
       return
     }
-    guard !manager.isTrackingSession else {
-      NSLog("AutoCheckIn: a session is being tracked, regions stay off")
+    guard manager.authorizationStatus() == "authorized_always" else {
+      disableForPermissions(reason: "location")
       return
     }
-    guard manager.authorizationStatus() == "authorized_always" else {
-      LocationFileLogger.shared.warning("AutoCheckIn", "Not armed: location permission is not 'Always'")
+    guard !manager.isTrackingSession else {
+      NSLog("AutoCheckIn: a session is being tracked, regions stay off")
       return
     }
 
@@ -104,6 +157,13 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     // Checks again on the main thread that no session is tracked before registering.
     manager.armAutoCheckInRegions(regions)
     LocationFileLogger.shared.info("AutoCheckIn", "Armed: \(regions.count) sites")
+
+    // Notification permission can only be read asynchronously; switch off if it's gone.
+    Task {
+      if let missing = await self.missingPermission() {
+        self.disableForPermissions(reason: missing)
+      }
+    }
   }
 
   // ─── Check-in ───────────────────────────────────────────────────────────
@@ -135,6 +195,12 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   private func checkIn(siteKey: String) async {
     // 1. Enabled and configured.
     guard store.isEnabled, let config = store.config else { return }
+    // Location "Always" and notifications are still allowed; otherwise switch off.
+    if let missing = await missingPermission() {
+      log("Not checked in: permission missing (\(missing))")
+      disableForPermissions(reason: missing)
+      return
+    }
     let tracker = IOSBackgroundLocationManager.shared
     let today = AutoCheckInDb.localDate()
 
@@ -471,7 +537,8 @@ private actor AsyncLock {
 }
 
 /// Wraps UIApplication background task time so the expiration handler can end it safely.
-private final class BackgroundTask {
+/// Also used by SessionStateChecker.
+final class BackgroundTask {
   private var id: UIBackgroundTaskIdentifier = .invalid
 
   static func begin(_ name: String) -> BackgroundTask {

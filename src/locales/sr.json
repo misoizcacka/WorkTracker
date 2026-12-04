@@ -347,7 +347,11 @@
       "autoCheckinConsentTitle": "Omogućiti automatsku prijavu?",
       "autoCheckinConsentMessage": "Kada stignete na lokaciju rada iz rasporeda, bićete automatski prijavljeni, čak i ako je aplikacija zatvorena.\n\nDobićete obaveštenje kada se to desi. I dalje se sami odjavljujete, a ovo možete isključiti u bilo kom trenutku.",
       "autoCheckinConsentAgree": "Omogući",
-      "autoCheckinConsentCancel": "Ne sada"
+      "autoCheckinConsentCancel": "Ne sada",
+      "autoCheckinPermissionTitle": "Potrebne su dozvole",
+      "autoCheckinPermissionMessage": "Automatska prijava zahteva pristup lokaciji sve vreme i obaveštenja. Dozvolite oba u podešavanjima, a zatim je ponovo uključite.",
+      "autoCheckinOpenSettings": "Otvori podešavanja",
+      "autoCheckinPermissionCancel": "Ne sada"
     },
     "dashboard": {
       "title": "Lična kontrolna tabla",
@@ -1112,6 +1116,8 @@
     "autoCheckInChannel": "Automatska prijava",
     "autoCheckInVerifying": "Potvrđujemo dolazak na lokaciju {{name}}…",
     "autoCheckInOpenSessionTitle": "I dalje ste prijavljeni",
-    "autoCheckInOpenSessionBody": "Vaša sesija od ranijeg dana je još otvorena. Prvo se odjavite u aplikaciji."
+    "autoCheckInOpenSessionBody": "Vaša sesija od ranijeg dana je još otvorena. Prvo se odjavite u aplikaciji.",
+    "autoCheckInDisabledTitle": "Automatska prijava je isključena",
+    "autoCheckInDisabledBody": "Koordinate više nema potrebne dozvole (lokacija sve vreme i obaveštenja). Ponovo je uključite na svom nalogu."
   }
 }

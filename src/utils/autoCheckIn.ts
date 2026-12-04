@@ -2,10 +2,14 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import moment from 'moment';
 import type { TFunction } from 'i18next';
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
+import Toast from 'react-native-toast-message';
 import * as BackgroundLocation from 'background-location';
 import { AutoCheckInStatus } from 'background-location';
 import type { AutoCheckInAssignment, AutoCheckInSite, NativeAutoCheckIn } from 'background-location';
 import { supabase } from './supabase';
+import i18n from '../i18n';
 import {
   deleteLocalWorkSession,
   getAutoCheckInMirrorStatus,
@@ -26,6 +30,8 @@ import {
 
 export const AUTO_CHECKIN_STORAGE_KEY = 'auto_checkin_enabled';
 const SITES_CACHE_KEY = 'auto_checkin_sites_cache';
+// Set when auto check-in had to be switched off but the server couldn't be told yet (offline).
+const PENDING_OFF_KEY = 'auto_checkin_pending_off';
 /**
  * App-only mirror status: the worker checked out of an auto check-in before it was uploaded, so the
  * app cancelled the native upload and uploads the ended session itself (as a normal session).
@@ -59,6 +65,15 @@ const startOfTodayIso = () => moment().startOf('day').toISOString();
  */
 async function isEnabled(workerId: string): Promise<boolean> {
   try {
+    // A switch-off that couldn't reach the server earlier goes up first.
+    const pendingOff = await AsyncStorage.getItem(PENDING_OFF_KEY);
+    if (pendingOff === workerId) {
+      const { error: offError } = await supabase.from('employees').update({ auto_checkin_enabled: false }).eq('id', workerId);
+      if (offError) throw offError;
+      await AsyncStorage.removeItem(PENDING_OFF_KEY);
+      await AsyncStorage.setItem(AUTO_CHECKIN_STORAGE_KEY, JSON.stringify(false));
+      return false;
+    }
     const { data, error } = await supabase
       .from('employees')
       .select('auto_checkin_enabled')
@@ -72,6 +87,100 @@ async function isEnabled(workerId: string): Promise<boolean> {
     // Offline: use the last known value.
     return (await AsyncStorage.getItem(AUTO_CHECKIN_STORAGE_KEY)) === 'true';
   }
+}
+
+export interface AutoCheckInPermissions {
+  location: boolean;      // location all the time ("Always" / "Allow all the time")
+  notifications: boolean;
+}
+
+/**
+ * Checks the permissions automatic check-in needs. With request, asks for the missing ones
+ * (Android 11+ sends the worker to the settings page for "Allow all the time").
+ */
+export async function getAutoCheckInPermissions(request = false): Promise<AutoCheckInPermissions> {
+  if (Platform.OS === 'web') return { location: false, notifications: false };
+  let location = false;
+  let notifications = false;
+  try {
+    let fg = await Location.getForegroundPermissionsAsync();
+    if (!fg.granted && request) fg = await Location.requestForegroundPermissionsAsync();
+    if (fg.granted) {
+      let bg = await Location.getBackgroundPermissionsAsync();
+      if (!bg.granted && request) bg = await Location.requestBackgroundPermissionsAsync();
+      location = bg.granted;
+    }
+  } catch (err) {
+    console.warn('autoCheckIn: location permission check failed:', err);
+  }
+  try {
+    let n = await Notifications.getPermissionsAsync();
+    if (!n.granted && request && n.canAskAgain) n = await Notifications.requestPermissionsAsync();
+    const iosStatus = n.ios?.status;
+    notifications = n.granted ||
+      iosStatus === Notifications.IosAuthorizationStatus.PROVISIONAL ||
+      iosStatus === Notifications.IosAuthorizationStatus.EPHEMERAL;
+  } catch (err) {
+    console.warn('autoCheckIn: notification permission check failed:', err);
+  }
+  return { location, notifications };
+}
+
+/**
+ * Switches automatic check-in off for this worker because a permission is missing: on the server
+ * (later, if offline), in local storage and in native code, with a message for the worker. They
+ * switch it on again in the account screen, which asks for consent and the permissions again.
+ */
+async function turnOffForMissingPermissions(workerId: string) {
+  generation++;
+  lastRefresh = null;
+  await AsyncStorage.setItem(AUTO_CHECKIN_STORAGE_KEY, JSON.stringify(false));
+  try {
+    const { error } = await supabase.from('employees').update({ auto_checkin_enabled: false }).eq('id', workerId);
+    if (error) throw error;
+    await AsyncStorage.removeItem(PENDING_OFF_KEY);
+  } catch {
+    await AsyncStorage.setItem(PENDING_OFF_KEY, workerId);
+  }
+  try {
+    await BackgroundLocation.stopGeofenceMonitoring();
+  } catch {}
+  Toast.show({
+    type: 'info',
+    text1: i18n.t('nativeNotifications.autoCheckInDisabledTitle'),
+    text2: i18n.t('nativeNotifications.autoCheckInDisabledBody'),
+    visibilityTime: 7000,
+  });
+}
+
+/**
+ * If native code switched auto check-in off because a permission was missing, make it stick:
+ * switch it off on the server too and tell the worker. Returns true if that happened.
+ */
+export async function applyNativeAutoCheckInDisable(workerId: string): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  let reason: string | null = null;
+  try {
+    reason = await BackgroundLocation.getAutoCheckInDisabledReason();
+  } catch {}
+  if (!reason) return false;
+  await turnOffForMissingPermissions(workerId);
+  try {
+    await BackgroundLocation.clearAutoCheckInDisabledReason();
+  } catch {}
+  return true;
+}
+
+/**
+ * Before switching auto check-in on: the worker agreed again, so a reason left by native code
+ * from an earlier switch-off no longer applies.
+ */
+export async function prepareAutoCheckInEnable(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await AsyncStorage.removeItem(PENDING_OFF_KEY);
+  try {
+    await BackgroundLocation.clearAutoCheckInDisabledReason();
+  } catch {}
 }
 
 interface SitesSnapshot {
@@ -190,9 +299,19 @@ export async function refreshAutoCheckIn(
 
   const startedGeneration = generation;
   try {
+    // Native code switched it off for a missing permission: make that stick (server, message).
+    if (await applyNativeAutoCheckInDisable(workerId)) return;
+
     if (!(await isEnabled(workerId))) {
       await BackgroundLocation.stopGeofenceMonitoring();
       lastRefresh = { workerId, at: Date.now() };
+      return;
+    }
+
+    // Permissions can be taken away in the settings at any time. Without them it can't work.
+    const permissions = await getAutoCheckInPermissions(false);
+    if (!permissions.location || !permissions.notifications) {
+      await turnOffForMissingPermissions(workerId);
       return;
     }
 
@@ -395,6 +514,8 @@ export async function syncNativeStrings(t: TFunction): Promise<void> {
       autoCheckInVerifying: t('nativeNotifications.autoCheckInVerifying', keep),
       autoCheckInOpenSessionTitle: t('nativeNotifications.autoCheckInOpenSessionTitle'),
       autoCheckInOpenSessionBody: t('nativeNotifications.autoCheckInOpenSessionBody', keep),
+      autoCheckInDisabledTitle: t('nativeNotifications.autoCheckInDisabledTitle'),
+      autoCheckInDisabledBody: t('nativeNotifications.autoCheckInDisabledBody'),
     });
   } catch (err) {
     console.warn('autoCheckIn: could not send notification texts:', err);

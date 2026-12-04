@@ -34,13 +34,16 @@ interface BackgroundLocationModule {
   getAutoCheckIns?: () => Promise<NativeAutoCheckIn[]>;
   ackAutoCheckIns?: (json: string) => Promise<void>;
   cancelAutoCheckIn?: (id: string) => Promise<boolean>;
+  getAutoCheckInDisabledReason?: () => Promise<string | null>;
+  clearAutoCheckInDisabledReason?: () => Promise<void>;
   // Expo native modules are event emitters ("onAutoCheckIn")
   addListener?: (eventName: 'onAutoCheckIn', listener: (event: AutoCheckInEvent) => void) => { remove: () => void };
 }
 
 export interface AutoCheckInEvent {
   sessionId: string;
-  status: 'checked_in' | 'synced' | 'already_checked_in' | 'open_session_earlier' | 'rejected';
+  status: 'checked_in' | 'synced' | 'already_checked_in' | 'open_session_earlier' | 'rejected'
+    | 'disabled_permissions' | 'session_ended';
 }
 
 /** Native auto check-in status. See AUTO_CHECKIN.md. */

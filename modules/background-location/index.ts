@@ -211,6 +211,8 @@ export interface NativeStrings {
   autoCheckInVerifying: string;
   autoCheckInOpenSessionTitle: string;
   autoCheckInOpenSessionBody: string;
+  autoCheckInDisabledTitle: string;
+  autoCheckInDisabledBody: string;
 }
 
 export function setLocalizedStrings(strings: NativeStrings): Promise<void> {
@@ -239,4 +241,17 @@ export function ackAutoCheckIns(items: { id: string; status: number }[]): Promis
 /** Cancels a queued auto check-in. False if it already reached the server (or doesn't exist). */
 export function cancelAutoCheckIn(id: string): Promise<boolean> {
     return BackgroundLocationModule.cancelAutoCheckIn?.(id) ?? Promise.resolve(false);
+}
+
+/**
+ * Why native code switched auto check-in off by itself ("location" | "notifications"), or null.
+ * While set, startGeofenceMonitoring() doesn't switch it back on.
+ */
+export function getAutoCheckInDisabledReason(): Promise<string | null> {
+    return BackgroundLocationModule.getAutoCheckInDisabledReason?.() ?? Promise.resolve(null);
+}
+
+/** Clears that reason; call only when the worker switches auto check-in on again. */
+export function clearAutoCheckInDisabledReason(): Promise<void> {
+    return BackgroundLocationModule.clearAutoCheckInDisabledReason?.() ?? Promise.resolve();
 }

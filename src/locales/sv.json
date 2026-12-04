@@ -326,6 +326,10 @@
       "autoCheckinConsentMessage": "När du kommer till en arbetsplats i ditt schema checkas du in automatiskt, även om appen är stängd.\n\nDu får en avisering när det sker. Du checkar fortfarande ut själv och kan stänga av detta när som helst.",
       "autoCheckinConsentAgree": "Aktivera",
       "autoCheckinConsentCancel": "Inte nu",
+      "autoCheckinPermissionTitle": "Behörigheter behövs",
+      "autoCheckinPermissionMessage": "Automatisk incheckning behöver platsåtkomst hela tiden och aviseringar. Tillåt båda i inställningarna och slå sedan på den igen.",
+      "autoCheckinOpenSettings": "Öppna inställningar",
+      "autoCheckinPermissionCancel": "Inte nu",
                                    "cannotSignOut":  "Kan inte logga ut",
                                    "checkOutFirst":  "VÃ¤nligen checka ut frÃ¥n din nuvarande arbetssession innan du loggar ut.",
                                    "dataRights":  "DatarÃ¤ttigheter (privacy@koordinate.app)",
@@ -933,6 +937,8 @@
     "autoCheckInChannel": "Automatisk incheckning",
     "autoCheckInVerifying": "Bekräftar din ankomst till {{name}}…",
     "autoCheckInOpenSessionTitle": "Du är fortfarande incheckad",
-    "autoCheckInOpenSessionBody": "Ditt arbetspass från en tidigare dag är fortfarande öppet. Checka ut i appen först."
+    "autoCheckInOpenSessionBody": "Ditt arbetspass från en tidigare dag är fortfarande öppet. Checka ut i appen först.",
+    "autoCheckInDisabledTitle": "Automatisk incheckning avstängd",
+    "autoCheckInDisabledBody": "Koordinate har inte längre de behörigheter som behövs (plats alltid och aviseringar). Slå på den igen i ditt konto."
   }
 }

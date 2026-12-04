@@ -91,6 +91,9 @@ object TrackingStarter {
             AutoCheckInDb(context).recordUsedSite(siteKey, AutoCheckInDb.localDate())
         }
 
+        // Notices a check-out made elsewhere (web, another device). Before the service start, which can throw.
+        SessionStateWorker.enqueue(context)
+
         val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
             putExtra("geofence_data", geofenceAssignments)
         }
@@ -109,6 +112,7 @@ object TrackingStarter {
     fun stop(context: Context, onDone: () -> Unit = {}) {
         context.stopService(Intent(context, PeriodicLocationTrackingService::class.java))
         BackgroundLocationManager.stopPeriodicUpdates(context)
+        SessionStateWorker.cancel(context)
         currentSessionId(context)?.takeIf { it.isNotEmpty() }?.let { AutoCheckInDb(context).markEnded(it) }
         context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
 

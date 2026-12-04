@@ -52,5 +52,7 @@ class BootReceiver : BroadcastReceiver() {
             Log.e("BootReceiver", "Could not restart tracking service: ${e.message}")
             LocationFileLogger.e(context, "Boot", "Could not restart tracking after ${intent.action}: ${e.message}")
         }
+        // The session is still open, so keep asking the server whether it was ended elsewhere.
+        SessionStateWorker.enqueue(context)
     }
 }

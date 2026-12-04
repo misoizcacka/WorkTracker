@@ -49,6 +49,7 @@ object AutoCheckInStore {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_CONFIG = "config_json"
     private const val KEY_REGISTERED_IDS = "registered_geofence_ids"
+    private const val KEY_DISABLED_REASON = "disabled_reason"
 
     /** Geofence request IDs of auto check-in sites start with this, so the receiver can tell them apart. */
     const val GEOFENCE_ID_PREFIX = "auto:"
@@ -76,22 +77,36 @@ object AutoCheckInStore {
         return config
     }
 
-    /** Saves the config without the device credentials (store those with DeviceAuthenticator). */
-    fun save(context: Context, config: AutoCheckInConfig) {
+    /**
+     * Saves the config without the device credentials (store those with DeviceAuthenticator).
+     * [enable] = false leaves the enabled flag as it is (used while disabledReason is set).
+     */
+    fun save(context: Context, config: AutoCheckInConfig, enable: Boolean = true) {
         prefs(context).edit()
-            .putBoolean(KEY_ENABLED, true)
+            .apply { if (enable) putBoolean(KEY_ENABLED, true) }
             .putString(KEY_CONFIG, gson.toJson(config.copy(deviceToken = "", deviceSecret = "")))
             .apply()
     }
 
     /**
      * Switch off. The config (already without credentials) stays, so check-ins still queued can
-     * upload; everything that acts on it checks isEnabled first.
+     * upload; everything that acts on it checks isEnabled first. disabledReason is not touched.
      */
     fun disable(context: Context) {
         prefs(context).edit()
             .putBoolean(KEY_ENABLED, false)
             .apply()
+    }
+
+    /** Why native switched auto check-in off ("location" / "notifications"). Kept until the app clears it. */
+    fun disabledReason(context: Context): String? = prefs(context).getString(KEY_DISABLED_REASON, null)
+
+    fun setDisabledReason(context: Context, reason: String) {
+        prefs(context).edit().putString(KEY_DISABLED_REASON, reason).apply()
+    }
+
+    fun clearDisabledReason(context: Context) {
+        prefs(context).edit().remove(KEY_DISABLED_REASON).apply()
     }
 
     fun registeredGeofenceIds(context: Context): List<String> =
@@ -137,7 +152,9 @@ object LocalizedStrings {
         "autoCheckInChannel" to "Automatic check-in",
         "autoCheckInVerifying" to "Confirming your arrival at {{name}}…",
         "autoCheckInOpenSessionTitle" to "You're still checked in",
-        "autoCheckInOpenSessionBody" to "Your session from an earlier day is still open. Check out in the app first."
+        "autoCheckInOpenSessionBody" to "Your session from an earlier day is still open. Check out in the app first.",
+        "autoCheckInDisabledTitle" to "Automatic check-in turned off",
+        "autoCheckInDisabledBody" to "Koordinate no longer has the permissions it needs (location all the time and notifications). Turn it back on in your account."
     )
 
     fun save(context: Context, json: String) {

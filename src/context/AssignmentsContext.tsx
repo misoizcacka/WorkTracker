@@ -44,7 +44,7 @@ import {
   getLocalWorkSessionById,
   setAutoCheckInMirror,
 } from '~/db/database';
-import { importAutoCheckIns, APP_TAKEN_OVER } from '~/utils/autoCheckIn';
+import { importAutoCheckIns, APP_TAKEN_OVER, applyNativeAutoCheckInDisable } from '~/utils/autoCheckIn';
 import Toast from 'react-native-toast-message';
 import i18n from '~/i18n';
 import { AutoCheckInStatus } from 'background-location';
@@ -680,6 +680,10 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
           text2: i18n.t('nativeNotifications.autoCheckInOpenSessionBody'),
           visibilityTime: 6000,
         });
+      } else if (event.status === 'disabled_permissions' && user?.id) {
+        // Native code switched auto check-in off (a permission was taken away): make it stick and
+        // tell the worker.
+        applyNativeAutoCheckInDisable(user.id);
       }
       refresh();
     });
@@ -690,7 +694,7 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       autoCheckInSub.remove();
       appStateSub.remove();
     };
-  }, [userRole, isOffline, loadActiveWorkSession, syncLocalChanges]);
+  }, [userRole, user?.id, isOffline, loadActiveWorkSession, syncLocalChanges]);
 
   // Realtime subscription — workers only.
   // If the manager remotely ends the active session via Corrections, detect it here

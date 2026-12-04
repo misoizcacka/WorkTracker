@@ -612,6 +612,9 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
           let config = stateStore.supabaseConfig,
           let currentAssignmentId = stateStore.assignmentId else { return }
 
+    // Ask the server whether the session was ended elsewhere (throttled to once per 15 min).
+    SessionStateChecker.shared.checkIfDue()
+
     // ============ IMPROVED GEOFENCE POLICY WITH EXIT_PENDING STATE ============
     // Mirrors Android's 3-state system: PASSIVE → EXIT_PENDING → ACTIVE
     
@@ -1041,6 +1044,10 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       }
       // Flush any queued events (auto check-ins first)
       await flushPendingEventsWithFallbackConfig()
+      // After the flush, so an auto check-in is on the server before its state is asked for.
+      if hasSession {
+        await SessionStateChecker.shared.checkIfDueAndWait()
+      }
       task.setTaskCompleted(success: true)
     }
   }
@@ -1129,6 +1136,9 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
     if manager.authorizationStatus == .authorizedAlways {
       resumeFromStoredState()
+    } else if AutoCheckInStore.shared.isEnabled {
+      // Auto check-in needs "Always".
+      AutoCheckInManager.shared.disableForPermissions(reason: "location")
     }
   }
 

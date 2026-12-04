@@ -49,7 +49,8 @@ class BackgroundLocationModule : Module() {
         Name("BackgroundLocation")
 
         // Fired when native code checks in automatically and when the server answers the upload.
-        // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "open_session_earlier" | "rejected" }.
+        // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "open_session_earlier" | "rejected"
+        //   | "disabled_permissions" (sessionId "") | "session_ended" }.
         Events("onAutoCheckIn")
 
         OnCreate {
@@ -361,6 +362,25 @@ class BackgroundLocationModule : Module() {
                 return@AsyncFunction
             }
             promise.resolve(AutoCheckInStore.isEnabled(context))
+        }
+
+        // Set when native switched auto check-in off for a missing permission ("location" / "notifications").
+        AsyncFunction("getAutoCheckInDisabledReason") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.resolve(null)
+                return@AsyncFunction
+            }
+            promise.resolve(AutoCheckInStore.disabledReason(context))
+        }
+
+        // Only clears the reason; startGeofenceMonitoring() enables auto check-in again.
+        AsyncFunction("clearAutoCheckInDisabledReason") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            AutoCheckInStore.clearDisabledReason(context)
+            promise.resolve(Unit)
         }
 
         // Notification texts in the app's language (native code can't use i18next).

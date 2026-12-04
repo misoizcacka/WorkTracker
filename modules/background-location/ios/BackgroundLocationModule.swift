@@ -5,7 +5,8 @@ public class BackgroundLocationModule: Module {
     Name("BackgroundLocation")
 
     // Fired when native code checks in automatically and when the server answers the upload.
-    // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "open_session_earlier" | "rejected" }.
+    // Body: { sessionId, status: "checked_in" | "synced" | "already_checked_in" | "open_session_earlier" | "rejected"
+    //         | "disabled_permissions" (sessionId "") | "session_ended" }.
     Events("onAutoCheckIn")
 
     OnCreate {
@@ -139,6 +140,17 @@ public class BackgroundLocationModule: Module {
     // Cancels a queued (not yet uploaded) auto check-in. Returns false if it already reached the server.
     AsyncFunction("cancelAutoCheckIn") { (id: String) -> Bool in
       return await AutoCheckInManager.shared.cancel(id: id)
+    }
+
+    // "location" / "notifications" when native code switched auto check-in off for a missing
+    // permission, null otherwise.
+    AsyncFunction("getAutoCheckInDisabledReason") { () -> String? in
+      return AutoCheckInStore.shared.disabledReason
+    }
+
+    // The worker switched auto check-in on again; startGeofenceMonitoring() may enable it now.
+    AsyncFunction("clearAutoCheckInDisabledReason") {
+      AutoCheckInStore.shared.clearDisabledReason()
     }
   }
 }

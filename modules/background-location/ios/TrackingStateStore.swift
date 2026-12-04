@@ -39,6 +39,8 @@ final class TrackingStateStore {
     static let isExitPending = "bg.isExitPending"
     /// Flag indicating if passive monitoring (auto check-in) is active
     static let isPassiveMonitoring = "bg.isPassiveMonitoring"
+    /// Last time SessionStateChecker asked the server about the tracked session
+    static let lastSessionStateCheckAt = "bg.lastSessionStateCheckAt"
   }
 
   private init() {
@@ -187,6 +189,11 @@ final class TrackingStateStore {
     set { defaults.set(newValue, forKey: Keys.isPassiveMonitoring) }
   }
 
+  var lastSessionStateCheckAt: Date? {
+    get { defaults.object(forKey: Keys.lastSessionStateCheckAt) as? Date }
+    set { defaults.set(newValue, forKey: Keys.lastSessionStateCheckAt) }
+  }
+
   // ─── Session check ─────────────────────────────────────────────────────────
 
   var isSessionActive: Bool {
@@ -251,6 +258,7 @@ final class TrackingStateStore {
       Keys.trackingMode,
       Keys.isExitPending,
       Keys.isPassiveMonitoring,
+      Keys.lastSessionStateCheckAt,
     ].forEach(defaults.removeObject(forKey:))
   }
 }

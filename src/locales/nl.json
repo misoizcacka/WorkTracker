@@ -326,6 +326,10 @@
       "autoCheckinConsentMessage": "Wanneer u aankomt op een werklocatie uit uw planning, wordt u automatisch ingecheckt, ook als de app gesloten is.\n\nU ontvangt dan een melding. Uitchecken doet u nog steeds zelf, en u kunt dit op elk moment uitzetten.",
       "autoCheckinConsentAgree": "Inschakelen",
       "autoCheckinConsentCancel": "Niet nu",
+      "autoCheckinPermissionTitle": "Machtigingen nodig",
+      "autoCheckinPermissionMessage": "Automatisch inchecken heeft altijd toegang tot uw locatie en meldingen nodig. Sta beide toe in de instellingen en zet het daarna weer aan.",
+      "autoCheckinOpenSettings": "Instellingen openen",
+      "autoCheckinPermissionCancel": "Niet nu",
                                    "cannotSignOut":  "Kan niet uitloggen",
                                    "checkOutFirst":  "Sluit eerst uw huidige werksessie af voordat u uitlogt.",
                                    "dataRights":  "Gegevensrechten (privacy@koordinate.app)",
@@ -935,6 +939,8 @@
     "autoCheckInChannel": "Automatisch inchecken",
     "autoCheckInVerifying": "Uw aankomst bij {{name}} wordt bevestigd…",
     "autoCheckInOpenSessionTitle": "U bent nog ingecheckt",
-    "autoCheckInOpenSessionBody": "Uw sessie van een eerdere dag staat nog open. Check eerst uit in de app."
+    "autoCheckInOpenSessionBody": "Uw sessie van een eerdere dag staat nog open. Check eerst uit in de app.",
+    "autoCheckInDisabledTitle": "Automatisch inchecken uitgeschakeld",
+    "autoCheckInDisabledBody": "Koordinate heeft niet meer de nodige machtigingen (locatie altijd en meldingen). Zet het weer aan in uw account."
   }
 }

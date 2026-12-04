@@ -326,6 +326,10 @@
       "autoCheckinConsentMessage": "Wenn Sie an einer Baustelle aus Ihrem Plan ankommen, werden Sie automatisch eingecheckt, auch wenn die App geschlossen ist.\n\nSie erhalten dann eine Benachrichtigung. Auschecken müssen Sie weiterhin selbst, und Sie können die Funktion jederzeit ausschalten.",
       "autoCheckinConsentAgree": "Aktivieren",
       "autoCheckinConsentCancel": "Nicht jetzt",
+      "autoCheckinPermissionTitle": "Berechtigungen erforderlich",
+      "autoCheckinPermissionMessage": "Automatisches Einchecken braucht immer Zugriff auf Ihren Standort und Benachrichtigungen. Bitte erlauben Sie beides in den Einstellungen und schalten Sie es dann wieder ein.",
+      "autoCheckinOpenSettings": "Einstellungen öffnen",
+      "autoCheckinPermissionCancel": "Nicht jetzt",
       "cannotSignOut": "Abmeldung nicht möglich",
       "checkOutFirst": "Bitte beenden Sie zuerst Ihre aktuelle Arbeitssitzung.",
       "dataRights": "Datenschutzrechte (privacy@koordinate.app)",
@@ -1020,6 +1024,8 @@
     "autoCheckInChannel": "Automatisches Einchecken",
     "autoCheckInVerifying": "Ankunft bei {{name}} wird bestätigt…",
     "autoCheckInOpenSessionTitle": "Sie sind noch eingecheckt",
-    "autoCheckInOpenSessionBody": "Ihre Sitzung von einem früheren Tag ist noch offen. Checken Sie zuerst in der App aus."
+    "autoCheckInOpenSessionBody": "Ihre Sitzung von einem früheren Tag ist noch offen. Checken Sie zuerst in der App aus.",
+    "autoCheckInDisabledTitle": "Automatisches Einchecken ausgeschaltet",
+    "autoCheckInDisabledBody": "Koordinate hat nicht mehr die nötigen Berechtigungen (Standort immer und Benachrichtigungen). Schalten Sie es in Ihrem Konto wieder ein."
   }
 }

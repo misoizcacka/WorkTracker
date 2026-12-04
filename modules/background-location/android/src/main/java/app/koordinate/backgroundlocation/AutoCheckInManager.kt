@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
@@ -60,6 +61,7 @@ object AutoCheckInManager {
     private const val NOTIFICATION_ID_CHECKED_IN = 22001
     private const val NOTIFICATION_ID_FAILED = 22002
     private const val NOTIFICATION_ID_OPEN_SESSION = 22003
+    private const val NOTIFICATION_ID_DISABLED = 22004
 
     private const val RPC_NAME = "start_work_session_from_device"
 
@@ -73,6 +75,13 @@ object AutoCheckInManager {
         if (config.deviceToken.isNotEmpty() && config.deviceSecret.isNotEmpty()) {
             DeviceAuthenticator(context).storeCredentials(config.deviceToken, config.deviceSecret)
         }
+        // Switched off for missing permissions: keep the config, stay off until the app clears the reason.
+        val disabledReason = AutoCheckInStore.disabledReason(context)
+        if (disabledReason != null) {
+            AutoCheckInStore.save(context, config, enable = false)
+            log(context, "Config saved, not enabled: disabled for missing $disabledReason permission")
+            return
+        }
         AutoCheckInStore.save(context, config)
         arm(context)
     }
@@ -80,6 +89,44 @@ object AutoCheckInManager {
     fun disable(context: Context) {
         AutoCheckInStore.disable(context)
         removeRegisteredGeofences(context) {}
+    }
+
+    /**
+     * A permission auto check-in needs is missing ([reason] = "location" or "notifications"):
+     * switch off, remove the geofences, tell the worker and the app.
+     */
+    fun disableForPermissions(context: Context, reason: String) {
+        AutoCheckInStore.disable(context)
+        AutoCheckInStore.setDisabledReason(context, reason)
+        removeRegisteredGeofences(context) {}
+        LocationFileLogger.w(context, "AutoCheckIn", "Turned off: $reason permission missing")
+        if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            notify(
+                context, NOTIFICATION_ID_DISABLED,
+                LocalizedStrings.get(context, "autoCheckInDisabledTitle"),
+                LocalizedStrings.get(context, "autoCheckInDisabledBody")
+            )
+        }
+        AutoCheckInEvents.emit("", "disabled_permissions")
+    }
+
+    /** Null when auto check-in has the permissions it needs, else "location" or "notifications". */
+    fun hasAutoCheckInPermissions(context: Context): String? {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val background = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine || !background) return "location"
+        val postGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled() || !postGranted) return "notifications"
+        return null
+    }
+
+    /** Runs the permission check; switches off and returns false if something is missing. */
+    private fun checkPermissionsOrDisable(context: Context): Boolean {
+        val missing = hasAutoCheckInPermissions(context) ?: return true
+        disableForPermissions(context, missing)
+        return false
     }
 
     // ─── Geofences ──────────────────────────────────────────────────────────
@@ -99,10 +146,7 @@ object AutoCheckInManager {
             return
         }
         clearPassiveLeftovers(context)
-        if (!hasLocationPermission(context)) {
-            LocationFileLogger.w(context, "AutoCheckIn", "Not armed: background location permission missing")
-            return
-        }
+        if (!checkPermissionsOrDisable(context)) return
 
         val today = AutoCheckInDb.localDate()
         val siteKeys = config.assignments
@@ -180,13 +224,6 @@ object AutoCheckInManager {
         }
     }
 
-    private fun hasLocationPermission(context: Context): Boolean {
-        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val background = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
-        return fine && background
-    }
-
     /** Site name for a geofence request ID ("auto:<siteKey>"), for the "verifying" notification. */
     fun siteNameForGeofenceId(context: Context, geofenceId: String): String? {
         val key = geofenceId.removePrefix(AutoCheckInStore.GEOFENCE_ID_PREFIX)
@@ -215,6 +252,7 @@ object AutoCheckInManager {
         // 1. Enabled and configured.
         val config = AutoCheckInStore.config(context)
         if (!AutoCheckInStore.isEnabled(context) || config == null) return@withLock
+        if (!checkPermissionsOrDisable(context)) return@withLock
         val db = AutoCheckInDb(context)
         val today = AutoCheckInDb.localDate()
 
@@ -331,6 +369,7 @@ object AutoCheckInManager {
     fun isWorthChecking(context: Context, geofenceIds: List<String>): Boolean {
         val config = AutoCheckInStore.config(context)
         if (!AutoCheckInStore.isEnabled(context) || config == null) return false
+        if (!checkPermissionsOrDisable(context)) return false
         val db = AutoCheckInDb(context)
         val today = AutoCheckInDb.localDate()
         if (isAlreadyCheckedIn(context, db, today)) return false
