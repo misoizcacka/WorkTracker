@@ -16,7 +16,7 @@ final class LocationDbHelper {
     databasePath = LocationDbHelper.databaseURL().path
   }
 
-  // ─── Database path ────────────────────────────────────────────────────────
+  //  Database path 
   // Native code has its own file: Library/Application Support/BackgroundLocation/native.db.
   // expo-sqlite bundles its own SQLite library, and two SQLite libraries must never open the same
   // file in one process (one closing its connection drops the other's locks, which can corrupt
@@ -39,7 +39,7 @@ final class LocationDbHelper {
     return directory.appendingPathComponent("native.db")
   }
 
-  // ─── Public API ────────────────────────────────────────────────────────────
+  //  Public API 
 
   @discardableResult
   func insertLocationEvent(_ event: LocationEventRecord) -> Bool {
@@ -180,7 +180,7 @@ final class LocationDbHelper {
     return Int(sqlite3_column_int(statement, 0))
   }
 
-  // ─── Private helpers ───────────────────────────────────────────────────────
+  //  Private helpers 
 
   /// Opens the native-only SQLite file. Also used by AutoCheckInDb for its tables.
   /// The caller closes it with sqlite3_close.

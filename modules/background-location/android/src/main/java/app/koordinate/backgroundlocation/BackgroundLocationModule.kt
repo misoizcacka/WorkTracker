@@ -208,7 +208,7 @@ class BackgroundLocationModule : Module() {
             }
             
             // Stops the service, clears prefs and removes the geofences. Resolves only after the
-            // geofences are gone so a rapid stop() → start() doesn't race with old ones, and after
+            // geofences are gone so a rapid stop()  start() doesn't race with old ones, and after
             // auto check-in is armed again (if it's on), so the next arrival at a site is caught.
             TrackingStarter.stop(context) { promise.resolve(Unit) }
         }
@@ -331,7 +331,7 @@ class BackgroundLocationModule : Module() {
             }
         }
 
-        // ─── Automatic check-in ─────────────────────────────────────────────────
+        //  Automatic check-in 
         // The app sends the worker's upcoming sites and assignments plus everything native code
         // needs to check in on its own (company, Supabase config, device credentials).
         // See AutoCheckInManager for the flow.
@@ -449,7 +449,7 @@ class BackgroundLocationModule : Module() {
             }
         }
 
-        // Cancels a queued auto check-in (status 0 → 5). Resolves false if it was already uploaded.
+        // Cancels a queued auto check-in (status 0  5). Resolves false if it was already uploaded.
         AsyncFunction("cancelAutoCheckIn") { id: String, promise: Promise ->
             val context = appContext.reactContext?.applicationContext ?: run {
                 promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
@@ -464,7 +464,7 @@ class BackgroundLocationModule : Module() {
             }
         }
 
-        // ─── Automatic check-out ────────────────────────────────────────────────
+        //  Automatic check-out 
         // Native session tracking checks the worker out after they left the day's last site for
         // 5 minutes. See AutoCheckOutManager and AUTO_CHECKIN.md, "Automatic check-out".
 

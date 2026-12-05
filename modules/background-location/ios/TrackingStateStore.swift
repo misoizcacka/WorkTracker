@@ -4,8 +4,8 @@ import CoreLocation
 final class TrackingStateStore {
   static let shared = TrackingStateStore()
 
-  // ─── App Group identifier ──────────────────────────────────────────────────
-  // This MUST match the App Group you add in Xcode → Signing & Capabilities:
+  //  App Group identifier 
+  // This MUST match the App Group you add in Xcode  Signing & Capabilities:
   //   "group.app.koord.tracking"
   // Using an App Group UserDefaults suite means the state is accessible from
   // both the main app process AND the CLLocationManager delegate running in a
@@ -53,7 +53,7 @@ final class TrackingStateStore {
     }
   }
 
-  // ─── Session identity ──────────────────────────────────────────────────────
+  //  Session identity 
 
   var workerId: String? {
     get { defaults.string(forKey: Keys.workerId) }
@@ -76,7 +76,7 @@ final class TrackingStateStore {
     set { defaults.set(newValue, forKey: Keys.companyId) }
   }
 
-  // ─── Supabase config ───────────────────────────────────────────────────────
+  //  Supabase config 
 
   var supabaseConfig: SupabaseConfig? {
     get {
@@ -92,7 +92,7 @@ final class TrackingStateStore {
     }
   }
 
-  // ─── Geofence assignments ─────────────────────────────────────────────────
+  //  Geofence assignments 
 
   var geofenceAssignments: [GeofenceAssignment] {
     get {
@@ -111,7 +111,7 @@ final class TrackingStateStore {
     }
   }
 
-  // ─── Inside-state tracking ────────────────────────────────────────────────
+  //  Inside-state tracking 
 
   var lastInsideStates: [String: Bool] {
     get { defaults.dictionary(forKey: Keys.lastInsideStates) as? [String: Bool] ?? [:] }
@@ -128,7 +128,7 @@ final class TrackingStateStore {
     lastInsideStates[assignmentId]
   }
 
-  // ─── Last known location ──────────────────────────────────────────────────
+  //  Last known location 
 
   var lastKnownLocation: CLLocationCoordinate2D? {
     get {
@@ -152,14 +152,14 @@ final class TrackingStateStore {
     }
   }
 
-  // ─── Last event time ──────────────────────────────────────────────────────
+  //  Last event time 
 
   var lastLocationEventAt: Date? {
     get { defaults.object(forKey: Keys.lastLocationEventAt) as? Date }
     set { defaults.set(newValue, forKey: Keys.lastLocationEventAt) }
   }
 
-  // ─── Tracking mode ────────────────────────────────────────────────────────
+  //  Tracking mode 
 
   var trackingMode: TrackingMode {
     get {
@@ -194,13 +194,13 @@ final class TrackingStateStore {
     set { defaults.set(newValue, forKey: Keys.lastSessionStateCheckAt) }
   }
 
-  // ─── Session check ─────────────────────────────────────────────────────────
+  //  Session check 
 
   var isSessionActive: Bool {
     workerId != nil && assignmentId != nil && companyId != nil
   }
 
-  // ─── Process heartbeat ────────────────────────────────────────────────────
+  //  Process heartbeat 
   // Written on every location update tick while the process is alive.
   // On relaunch after a force-swipe, if this timestamp is old we can surface
   // a "tracking was paused" warning to the worker.
@@ -217,7 +217,7 @@ final class TrackingStateStore {
     return Int(-last.timeIntervalSinceNow)
   }
 
-  // ─── Lifecycle ────────────────────────────────────────────────────────────
+  //  Lifecycle 
 
   /// Forget the tracking mode, EXIT_PENDING flag and inside/outside states, but keep the
   /// session details. Used when start() begins a session that differs from the stored one.

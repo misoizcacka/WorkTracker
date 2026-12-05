@@ -1,7 +1,7 @@
 import Foundation
 import CoreLocation
 
-// ─── Config sent by JS in setAutoCheckOutConfig() ────────────────────────────
+//  Config sent by JS in setAutoCheckOutConfig() 
 // See AUTO_CHECKIN.md, "Automatic check-out".
 
 /// The last site of one day's assignment list.
@@ -183,7 +183,7 @@ final class AutoCheckOutManager {
 
   private init() {}
 
-  // ─── Configuration (called from JS) ─────────────────────────────────────
+  //  Configuration (called from JS) 
 
   func configure(_ config: AutoCheckOutConfig) {
     guard config.enabled else {
@@ -223,7 +223,7 @@ final class AutoCheckOutManager {
     }
   }
 
-  // ─── Session lifecycle (IOSBackgroundLocationManager) ───────────────────
+  //  Session lifecycle (IOSBackgroundLocationManager) 
 
   /// start(): a different session id gets a fresh state with today's date. Resuming the same
   /// session id keeps it.
@@ -259,7 +259,7 @@ final class AutoCheckOutManager {
     return state.sessionId == sessionId && state.hasCandidate
   }
 
-  // ─── Exit detection ─────────────────────────────────────────────────────
+  //  Exit detection 
 
   /// Main thread. Called for every fix the session tracker receives, before any upload throttling.
   func evaluate(_ location: CLLocation) {
@@ -294,7 +294,7 @@ final class AutoCheckOutManager {
       return result
     }
     let sessionLocalDate = state.sessionLocalDate
-    // No entry for the session's day → no automatic check-out for this session.
+    // No entry for the session's day  no automatic check-out for this session.
     guard let target = config.lastSites.first(where: { $0.assignedDate == sessionLocalDate }) else {
       return result
     }
@@ -362,7 +362,7 @@ final class AutoCheckOutManager {
     return result
   }
 
-  // ─── Confirmation ───────────────────────────────────────────────────────
+  //  Confirmation 
 
   private func startConfirmation(sessionId: String) {
     log("Outside the last site for 5 min, checking out session \(sessionId.prefix(8))")
@@ -487,7 +487,7 @@ final class AutoCheckOutManager {
     return .saved(SavedCheckOut(target: target, leftAt: leftAt, endTime: endTime))
   }
 
-  // ─── Upload ─────────────────────────────────────────────────────────────
+  //  Upload 
 
   /// Service for the check-out uploads: server address from the saved check-out config,
   /// credentials from the Keychain. nil without a config.
@@ -560,7 +560,7 @@ final class AutoCheckOutManager {
                                      body: LocalizedStrings.get("autoCheckOutFailedBody", siteName: siteName))
   }
 
-  // ─── Helpers ────────────────────────────────────────────────────────────
+  //  Helpers 
 
   private func log(_ message: String) {
     NSLog("AutoCheckOut: \(message)")

@@ -29,7 +29,7 @@ final class SupabaseService {
     self.formatter.timeZone = TimeZone(secondsFromGMT: 0)
   }
 
-  // ─── Public API ────────────────────────────────────────────────────────────
+  //  Public API 
 
   /// Insert the event into the local DB and attempt to push it immediately.
   /// Returns true if the event was accepted by the server.
@@ -83,7 +83,7 @@ final class SupabaseService {
     return totalFlushed
   }
 
-  // ─── Private helpers ───────────────────────────────────────────────────────
+  //  Private helpers 
 
   /// Attempt to push a single persisted event and record the outcome in the local DB.
   private func push(_ event: LocationEventRecord) async -> PushResult {

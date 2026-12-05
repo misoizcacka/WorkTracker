@@ -74,7 +74,7 @@ object AutoCheckInManager {
     internal val uploadMutex = Mutex()
     private val gson = Gson()
 
-    // ─── Configuration (called from JS) ─────────────────────────────────────
+    //  Configuration (called from JS) 
 
     fun configure(context: Context, config: AutoCheckInConfig) {
         if (config.deviceToken.isNotEmpty() && config.deviceSecret.isNotEmpty()) {
@@ -134,7 +134,7 @@ object AutoCheckInManager {
         return false
     }
 
-    // ─── Geofences ──────────────────────────────────────────────────────────
+    //  Geofences 
 
     /**
      * Registers the auto check-in geofences. Does nothing while a session is tracked: the tracking
@@ -235,7 +235,7 @@ object AutoCheckInManager {
         return AutoCheckInStore.config(context)?.sites?.firstOrNull { it.key == key }?.name
     }
 
-    // ─── Check-in ───────────────────────────────────────────────────────────
+    //  Check-in 
 
     /**
      * The check from AUTO_CHECKIN.md, steps 1-11. Runs in PeriodicLocationTrackingService after a
@@ -387,7 +387,7 @@ object AutoCheckInManager {
     private fun isSiteSkipped(config: AutoCheckInConfig, db: AutoCheckInDb, siteKey: String, today: String): Boolean =
         (config.today == today && siteKey in config.sitesWithSessionToday) || db.isSiteUsed(siteKey, today)
 
-    // ─── Sites used today ───────────────────────────────────────────────────
+    //  Sites used today 
 
     /**
      * The worker was at this assignment's site while checked in: the session started there, or
@@ -511,7 +511,7 @@ object AutoCheckInManager {
         }
     }
 
-    // ─── Upload ─────────────────────────────────────────────────────────────
+    //  Upload 
 
     /**
      * Sends queued check-ins, oldest first. Returns how many the server created. Serialized: a
@@ -589,7 +589,7 @@ object AutoCheckInManager {
         created
     }
 
-    /** App side: cancel a queued auto check-in (status 0 → 5). Returns whether it changed. */
+    /** App side: cancel a queued auto check-in (status 0  5). Returns whether it changed. */
     suspend fun cancel(context: Context, sessionId: String): Boolean {
         val changed = uploadMutex.withLock {
             AutoCheckInDb(context).setStatusFromQueued(sessionId, AutoCheckInDb.STATUS_CANCELLED)
@@ -607,7 +607,7 @@ object AutoCheckInManager {
         }
     }
 
-    // ─── Helpers ────────────────────────────────────────────────────────────
+    //  Helpers 
 
     private fun log(context: Context, message: String) {
         Log.d(TAG, message)

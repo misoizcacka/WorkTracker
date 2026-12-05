@@ -3,7 +3,7 @@ import SQLite3
 
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-// ─── Config sent by JS in startGeofenceMonitoring() ──────────────────────────
+//  Config sent by JS in startGeofenceMonitoring() 
 // Same shape as Android's AutoCheckInConfig. See AUTO_CHECKIN.md.
 
 struct AutoCheckInSite: Codable {
@@ -148,7 +148,7 @@ enum LocalizedStrings {
     "autoCheckInFailedBody": "Please check in manually at {{name}}.",
     "autoCheckInChannel": "Automatic check-in",
     // Android only (foreground notification while confirming); kept so both platforms share keys.
-    "autoCheckInVerifying": "Confirming your arrival at {{name}}…",
+    "autoCheckInVerifying": "Confirming your arrival at {{name}}",
     "autoCheckInOpenSessionTitle": "You're still checked in",
     "autoCheckInOpenSessionBody": "Your session from an earlier day is still open. Check out in the app first.",
     "autoCheckInDisabledTitle": "Automatic check-in turned off",
@@ -296,7 +296,7 @@ final class AutoCheckInDb {
     return f.string(from: date)
   }
 
-  // ─── SQLite helpers ─────────────────────────────────────────────────────
+  //  SQLite helpers 
 
   private func withDb<T>(_ fallback: T, _ body: (OpaquePointer) -> T) -> T {
     guard let db = LocationDbHelper.shared.openDatabase() else { return fallback }
@@ -354,7 +354,7 @@ final class AutoCheckInDb {
     sqlite3_column_text(statement, column).map { String(cString: $0) } ?? ""
   }
 
-  // ─── Queries ────────────────────────────────────────────────────────────
+  //  Queries 
 
   func insert(_ row: NewAutoCheckIn) -> Bool {
     withDb(false) { db in
@@ -504,7 +504,7 @@ final class AutoCheckInDb {
     }
   }
 
-  // ─── Automatic check-outs ───────────────────────────────────────────────
+  //  Automatic check-outs 
 
   /// Inserts a queued check-out. Returns false if the session already has one (a second
   /// confirmation for the same session is ignored) or on error.

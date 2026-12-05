@@ -20,7 +20,7 @@ public class BackgroundLocationModule: Module {
       AutoCheckInEvents.listener = nil
     }
 
-    // ─── start ──────────────────────────────────────────────────────────────
+    //  start 
     AsyncFunction("start") { (
       workerId: String,
       assignmentId: String,
@@ -51,19 +51,19 @@ public class BackgroundLocationModule: Module {
       )
     }
 
-    // ─── stop ────────────────────────────────────────────────────────────────
+    //  stop 
     AsyncFunction("stop") {
       IOSBackgroundLocationManager.shared.stop()
     }
 
-    // ─── getDiagnostics ──────────────────────────────────────────────────────
+    //  getDiagnostics 
     // Returns a map matching Android's getDiagnostics() shape exactly, so the
     // JS diagnostics screen works on both platforms without platform branching.
     AsyncFunction("getDiagnostics") { () -> [String: Any] in
       return IOSBackgroundLocationManager.shared.getDiagnostics()
     }
 
-    // ─── flushPendingEvents ──────────────────────────────────────────────────
+    //  flushPendingEvents 
     // Manually flush the native SQLite event queue to Supabase.
     // Called from JS when the app comes to the foreground (same as Android).
     // supabaseUrl / supabaseKey are optional — stored config is preferred.
@@ -74,7 +74,7 @@ public class BackgroundLocationModule: Module {
       )
     }
 
-    // ─── Authorization helpers ───────────────────────────────────────────────
+    //  Authorization helpers 
     AsyncFunction("requestWhenInUseAuthorization") {
       IOSBackgroundLocationManager.shared.requestWhenInUseAuthorization()
     }
@@ -87,7 +87,7 @@ public class BackgroundLocationModule: Module {
       IOSBackgroundLocationManager.shared.authorizationStatus()
     }
 
-    // ─── Logging / Diagnostics (matching Android API) ───────────────────────
+    //  Logging / Diagnostics (matching Android API) 
     AsyncFunction("getRecentLogs") { (maxLines: Int) -> String in
       return LocationFileLogger.shared.getRecentLogs(maxLines: maxLines)
     }
@@ -104,7 +104,7 @@ public class BackgroundLocationModule: Module {
       LocationFileLogger.shared.clearLogs()
     }
 
-    // ─── Automatic check-in ─────────────────────────────────────────────────
+    //  Automatic check-in 
     // The app sends the worker's upcoming sites and assignments plus everything native code needs
     // to check in on its own. See AutoCheckInManager for the flow.
     AsyncFunction("startGeofenceMonitoring") { (configJson: String) in
@@ -154,7 +154,7 @@ public class BackgroundLocationModule: Module {
       AutoCheckInStore.shared.clearDisabledReason()
     }
 
-    // ─── Automatic check-out ────────────────────────────────────────────────
+    //  Automatic check-out 
     // The last site of each day plus what native code needs to check out on its own, or
     // { "enabled": false }. See AutoCheckOutManager.
     AsyncFunction("setAutoCheckOutConfig") { (configJson: String) in

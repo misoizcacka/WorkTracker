@@ -47,7 +47,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     super.init()
   }
 
-  // ─── Configuration (called from JS) ─────────────────────────────────────
+  //  Configuration (called from JS) 
 
   func configure(_ config: AutoCheckInConfig) {
     // Credentials go to the Keychain only; the stored config has them blanked.
@@ -70,7 +70,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     IOSBackgroundLocationManager.shared.armAutoCheckInRegions([])
   }
 
-  // ─── Permissions ────────────────────────────────────────────────────────
+  //  Permissions 
 
   /// "location" without location "Always", "notifications" without notification permission,
   /// nil when both are there.
@@ -115,7 +115,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     AutoCheckInEvents.emit("", "disabled_permissions")
   }
 
-  // ─── Regions ────────────────────────────────────────────────────────────
+  //  Regions 
 
   /// Registers the auto check-in regions. Does nothing while a session is tracked: session tracking
   /// owns the regions then, and IOSBackgroundLocationManager.stop() calls arm() again at check-out.
@@ -166,7 +166,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     }
   }
 
-  // ─── Check-in ───────────────────────────────────────────────────────────
+  //  Check-in 
 
   /// Called on the main thread by IOSBackgroundLocationManager when an auto check-in region is "inside".
   func handleRegionInside(_ region: CLRegion) {
@@ -309,7 +309,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     _ = await flushPending(service: service)
   }
 
-  // ─── Position sampling ──────────────────────────────────────────────────
+  //  Position sampling 
 
   /// First fix that is recent, accurate, not simulated and inside the site, or nil after 60 s.
   private func sampleFix(site: AutoCheckInSite) async -> CLLocation? {
@@ -394,7 +394,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     finishFix(nil)
   }
 
-  // ─── Upload ─────────────────────────────────────────────────────────────
+  //  Upload 
 
   /// Sends queued check-ins (status 0), oldest first. Returns how many the server created.
   /// Serialized: a second caller waits for the first one to finish.
@@ -467,7 +467,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     return sent
   }
 
-  /// The app cancels a queued auto check-in (the worker checked in by hand). Status 0 → 5 only.
+  /// The app cancels a queued auto check-in (the worker checked in by hand). Status 0  5 only.
   func cancel(id: String) async -> Bool {
     await uploadLock.lock()
     let changed = db.updateQueued(id, to: AutoCheckInDb.statusCancelled)
@@ -508,7 +508,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     }
   }
 
-  // ─── Helpers ────────────────────────────────────────────────────────────
+  //  Helpers 
 
   // Sites used today --------------------------------------------------------------------------
 

@@ -57,7 +57,7 @@ class PeriodicLocationTrackingService : Service() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var geofencingClient: GeofencingClient
     private lateinit var locationCallback: LocationCallback
-    // Single SupabaseService instance â€” created once in onCreate so we reuse the
+    // Single SupabaseService instance â” created once in onCreate so we reuse the
     // OkHttpClient connection pool and avoid spawning new threads on every callback.
     private var supabaseService: SupabaseService? = null
     // null = no location request is active yet. Starting at PASSIVE made the first
@@ -125,7 +125,7 @@ class PeriodicLocationTrackingService : Service() {
 
         // Build the single shared SupabaseService now that prefs are available.
         // If credentials are not stored yet (first cold start before JS calls start()),
-        // supabaseService stays null and handleLocationResult will skip sending â€” safe.
+        // supabaseService stays null and handleLocationResult will skip sending â” safe.
         val sharedPrefs = getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
         val supabaseUrl = sharedPrefs.getString(Constants.KEY_SUPABASE_URL, null)
         val supabaseKey = sharedPrefs.getString(Constants.KEY_SUPABASE_PUBLISHABLE_KEY, null)
@@ -167,7 +167,7 @@ class PeriodicLocationTrackingService : Service() {
         if (supabaseService == null && supabaseUrl != null && supabaseKey != null) {
             supabaseService = SupabaseService(applicationContext, supabaseUrl, supabaseKey, DeviceAuthenticator(applicationContext))
         }
-        val svc = supabaseService ?: return  // no credentials yet â€” nothing to send
+        val svc = supabaseService ?: return  // no credentials yet â” nothing to send
 
         // 1. PRIORITIZE GEOFENCE CHECK (with hybrid GPS+WiFi quality detection + EXIT_PENDING state)
         // Get location quality for hybrid geofence detection
@@ -229,7 +229,7 @@ class PeriodicLocationTrackingService : Service() {
                     
                     if (canEnter) {
                         // CONFIRMED ENTER - switch to PASSIVE immediately
-                        Log.d("PeriodicLocationTrackingService", "âœ… CONFIRMED ENTER for ${it.id.take(8)} (source: ${quality?.source?.label})")
+                        Log.d("PeriodicLocationTrackingService", "âœ CONFIRMED ENTER for ${it.id.take(8)} (source: ${quality?.source?.label})")
                         sharedPrefs.edit()
                             .putBoolean(manualKey, true)
                             .putBoolean(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE, true)
@@ -269,7 +269,7 @@ class PeriodicLocationTrackingService : Service() {
                         LocationFileLogger.w(
                             this@PeriodicLocationTrackingService,
                             "Geofence",
-                            "âš ï¸ Geofence entry blocked: $reason"
+                            "âš ï¸ Geofence entry blocked: $reason"
                         )
                         Log.w("PeriodicLocationTrackingService", "Skipping geofence entry: $reason")
                     }
@@ -284,7 +284,7 @@ class PeriodicLocationTrackingService : Service() {
                     
                     if (hasGPSQuality) {
                         // CONFIRMED EXIT WITH GPS - switch to ACTIVE immediately
-                        Log.d("PeriodicLocationTrackingService", "âœ… CONFIRMED EXIT for ${it.id.take(8)} with GPS (source: ${quality.source.label})")
+                        Log.d("PeriodicLocationTrackingService", "âœ CONFIRMED EXIT for ${it.id.take(8)} with GPS (source: ${quality.source.label})")
                         sharedPrefs.edit()
                             .putBoolean(manualKey, false)
                             .putBoolean(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE, false)
@@ -316,11 +316,11 @@ class PeriodicLocationTrackingService : Service() {
                     } else if (!isExitPending) {
                         // POSSIBLE EXIT DETECTED - switch to EXIT_PENDING to verify with GPS
                         // This happens when WiFi/network says we might be outside
-                        Log.d("PeriodicLocationTrackingService", "ðŸ” POSSIBLE EXIT detected for ${it.id.take(8)} - switching to EXIT_PENDING mode to verify with GPS")
+                        Log.d("PeriodicLocationTrackingService", "ðŸ” POSSIBLE EXIT detected for ${it.id.take(8)} - switching to EXIT_PENDING mode to verify with GPS")
                         LocationFileLogger.w(
                             this@PeriodicLocationTrackingService,
                             "Geofence",
-                            "ðŸ” Possible exit detected (got: ${quality?.source?.label ?: "no signal"}, trust: ${quality?.trustScore ?: 0}%, dist: ${dist.toInt()}m) - activating high-accuracy GPS to verify"
+                            "ðŸ” Possible exit detected (got: ${quality?.source?.label ?: "no signal"}, trust: ${quality?.trustScore ?: 0}%, dist: ${dist.toInt()}m) - activating high-accuracy GPS to verify"
                         )
                         sharedPrefs.edit()
                             .putBoolean(Constants.SHARED_PREFS_KEY_IS_EXIT_PENDING, true)
@@ -329,11 +329,11 @@ class PeriodicLocationTrackingService : Service() {
                         newMode = TrackingMode.EXIT_PENDING
                     } else {
                         // Already in EXIT_PENDING mode, still no GPS confirmation
-                        Log.d("PeriodicLocationTrackingService", "â³ EXIT_PENDING: Still waiting for GPS confirmation (got: ${quality?.source?.label ?: "no signal"})")
+                        Log.d("PeriodicLocationTrackingService", "â³ EXIT_PENDING: Still waiting for GPS confirmation (got: ${quality?.source?.label ?: "no signal"})")
                         LocationFileLogger.w(
                             this@PeriodicLocationTrackingService,
                             "Geofence",
-                            "â³ EXIT_PENDING: Waiting for GPS (got: ${quality?.source?.label ?: "no signal"}, trust: ${quality?.trustScore ?: 0}%, dist: ${dist.toInt()}m)"
+                            "â³ EXIT_PENDING: Waiting for GPS (got: ${quality?.source?.label ?: "no signal"}, trust: ${quality?.trustScore ?: 0}%, dist: ${dist.toInt()}m)"
                         )
                     }
                 }
@@ -346,11 +346,11 @@ class PeriodicLocationTrackingService : Service() {
                 
                 if (hasHighQualityGPS) {
                     // FALSE ALARM - HIGH-QUALITY GPS confirms we're still inside
-                    Log.d("PeriodicLocationTrackingService", "❌ FALSE ALARM: GPS confirms still inside ${it.id.take(8)} - switching back to PASSIVE")
+                    Log.d("PeriodicLocationTrackingService", " FALSE ALARM: GPS confirms still inside ${it.id.take(8)} - switching back to PASSIVE")
                     LocationFileLogger.i(
                         this@PeriodicLocationTrackingService,
                         "Geofence",
-                        "❌ Exit false alarm - GPS confirms still inside (dist: ${dist.toInt()}m, source: ${quality.source.label}, trust: ${quality.trustScore}%)"
+                        " Exit false alarm - GPS confirms still inside (dist: ${dist.toInt()}m, source: ${quality.source.label}, trust: ${quality.trustScore}%)"
                     )
                     sharedPrefs.edit()
                         .putBoolean(Constants.SHARED_PREFS_KEY_IS_EXIT_PENDING, false)
@@ -362,11 +362,11 @@ class PeriodicLocationTrackingService : Service() {
                     newMode = TrackingMode.PASSIVE
                 } else {
                     // Low quality signal says "inside" but not trustworthy - keep waiting for GPS
-                    Log.d("PeriodicLocationTrackingService", "⏳ EXIT_PENDING: Low quality signal suggests inside, but waiting for GPS confirmation")
+                    Log.d("PeriodicLocationTrackingService", " EXIT_PENDING: Low quality signal suggests inside, but waiting for GPS confirmation")
                     LocationFileLogger.w(
                         this@PeriodicLocationTrackingService,
                         "Geofence",
-                        "⏳ EXIT_PENDING: Ignoring low-quality signal (source: ${quality?.source?.label}, trust: ${quality?.trustScore}%) - waiting for GPS"
+                        " EXIT_PENDING: Ignoring low-quality signal (source: ${quality?.source?.label}, trust: ${quality?.trustScore}%) - waiting for GPS"
                     )
                 }
             }
@@ -386,7 +386,7 @@ class PeriodicLocationTrackingService : Service() {
 
         // Apply mode change if needed
         if (modeChangeNeeded && newMode != null) {
-            Log.d("PeriodicLocationTrackingService", "ðŸ”„ Mode change requested: $currentMode â†’ $newMode")
+            Log.d("PeriodicLocationTrackingService", "ðŸ”„ Mode change requested: $currentMode â’ $newMode")
             switchToMode(newMode)
         }
 
@@ -433,7 +433,7 @@ class PeriodicLocationTrackingService : Service() {
             LocationFileLogger.w(
                 this,
                 "LocationUpdate",
-                "âš ï¸ Location quality too poor (accuracy: ${location.accuracy.toInt()}m), rejecting."
+                "âš ï¸ Location quality too poor (accuracy: ${location.accuracy.toInt()}m), rejecting."
             )
             Log.w("PeriodicLocationTrackingService", "Rejecting location with insufficient quality")
             return
@@ -444,7 +444,7 @@ class PeriodicLocationTrackingService : Service() {
             LocationFileLogger.w(
                 this,
                 "LocationUpdate",
-                "âš ï¸ Location trust score too low (${quality.trustScore}%, source: ${quality.source.label}), rejecting."
+                "âš ï¸ Location trust score too low (${quality.trustScore}%, source: ${quality.source.label}), rejecting."
             )
             Log.w("PeriodicLocationTrackingService", "Rejecting location with trust score ${quality.trustScore}")
             return
@@ -469,7 +469,7 @@ class PeriodicLocationTrackingService : Service() {
                     append(" | Source: ${quality.source.label}")
                     append(" | Trust: ${quality.trustScore}%")
                     append(" | Confidence: ${quality.confidence}")
-                    if (quality.payrollVerified) append(" | âœ… Payroll verified")
+                    if (quality.payrollVerified) append(" | âœ Payroll verified")
                 }
                 
                 svc.sendLocationEvent(
@@ -578,7 +578,7 @@ class PeriodicLocationTrackingService : Service() {
         } else if (action == "EXIT_PENDING") {
             // Triggered by GeofenceBroadcastReceiver when low-quality exit signal detected
             // Switch to EXIT_PENDING mode (HIGH_ACCURACY, 30-sec intervals) to verify with GPS
-            Log.d("PeriodicLocationTrackingService", "ðŸ” EXIT_PENDING action received - switching to verification mode")
+            Log.d("PeriodicLocationTrackingService", "ðŸ” EXIT_PENDING action received - switching to verification mode")
             switchToMode(TrackingMode.EXIT_PENDING)
             return START_STICKY
         } else if (action == "FORCE_CHECK_EXIT_DETECTED") {
@@ -592,7 +592,7 @@ class PeriodicLocationTrackingService : Service() {
         val geofenceJson = intent?.getStringExtra("geofence_data")
         if (geofenceJson != null) {
             // Credentials were just written to SharedPreferences by BackgroundLocationModule.start()
-            // â€” rebuild the SupabaseService so it picks up any updated url/key.
+            // â” rebuild the SupabaseService so it picks up any updated url/key.
             val sp = getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
             val url = sp.getString(Constants.KEY_SUPABASE_URL, null)
             val key = sp.getString(Constants.KEY_SUPABASE_PUBLISHABLE_KEY, null)
@@ -687,7 +687,7 @@ class PeriodicLocationTrackingService : Service() {
         // Debounce: ignore if we registered less than 3 seconds ago to prevent double-registration races
         val now = System.currentTimeMillis()
         if (now - lastGeofenceRegistrationTime < 3000L) {
-            Log.d("PeriodicLocationTrackingService", "registerGeofences debounced â€” called too soon after last registration.")
+            Log.d("PeriodicLocationTrackingService", "registerGeofences debounced â” called too soon after last registration.")
             return
         }
         lastGeofenceRegistrationTime = now
@@ -697,10 +697,10 @@ class PeriodicLocationTrackingService : Service() {
         // Clear in-memory dedup cache so a fresh check-in always fires new events
         BackgroundLocationManager.clearCache()
 
-        // Start WorkManager fallback pings â€” ensures events are sent even when FusedLocation throttles delivery
+        // Start WorkManager fallback pings â” ensures events are sent even when FusedLocation throttles delivery
         BackgroundLocationManager.startPeriodicUpdates(this)
         
-        // Start AlarmManager fallback â€” guaranteed location updates every 6 min even in Doze mode
+        // Start AlarmManager fallback â” guaranteed location updates every 6 min even in Doze mode
         LocationAlarmScheduler.scheduleNextAlarm(this)
         Log.d("PeriodicLocationTrackingService", "AlarmManager fallback started (6-min intervals)")
         
@@ -855,20 +855,20 @@ class PeriodicLocationTrackingService : Service() {
             mainHandler.postDelayed(exitPendingTimeout, Constants.EXIT_PENDING_TIMEOUT_MS)
         }
         
-        LocationFileLogger.i(this, "Service", "Mode switched: $oldMode â†’ $newMode")
-        Log.d("PeriodicLocationTrackingService", "ðŸ”„ Mode switch: $oldMode â†’ $newMode")
+        LocationFileLogger.i(this, "Service", "Mode switched: $oldMode â’ $newMode")
+        Log.d("PeriodicLocationTrackingService", "ðŸ”„ Mode switch: $oldMode â’ $newMode")
         
         // Manage force-check alarms based on mode
         when (newMode) {
             TrackingMode.PASSIVE -> {
                 // Schedule independent AlarmManager force-checks to wake device from Doze
                 ForceCheckAlarmScheduler.scheduleNextAlarm(applicationContext)
-                Log.d("PeriodicLocationTrackingService", "â° Scheduled force-check alarms for PASSIVE mode")
+                Log.d("PeriodicLocationTrackingService", "â° Scheduled force-check alarms for PASSIVE mode")
             }
             TrackingMode.EXIT_PENDING, TrackingMode.ACTIVE -> {
                 // Cancel force-check alarms - not needed when actively tracking
                 ForceCheckAlarmScheduler.cancelAlarm(applicationContext)
-                Log.d("PeriodicLocationTrackingService", "ðŸ›‘ Cancelled force-check alarms - entering $newMode mode")
+                Log.d("PeriodicLocationTrackingService", "ðŸ‘ Cancelled force-check alarms - entering $newMode mode")
             }
         }
         
@@ -925,7 +925,7 @@ class PeriodicLocationTrackingService : Service() {
 
         try {
             fusedLocationClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
-            Log.d("PeriodicLocationTrackingService", "âœ… Location updates started in $newMode mode (interval: ${interval/1000}s, priority: ${if (priority == Priority.PRIORITY_HIGH_ACCURACY) "HIGH_ACCURACY" else "BALANCED"})")
+            Log.d("PeriodicLocationTrackingService", "âœ Location updates started in $newMode mode (interval: ${interval/1000}s, priority: ${if (priority == Priority.PRIORITY_HIGH_ACCURACY) "HIGH_ACCURACY" else "BALANCED"})")
         } catch (e: SecurityException) { 
             Log.e("PeriodicLocationTrackingService", "Permission error starting location updates: $e") 
         }
@@ -948,7 +948,7 @@ class PeriodicLocationTrackingService : Service() {
         textOverride: String? = null
     ): Boolean {
         // Class.forName can throw ClassNotFoundException on some Expo/EAS builds where
-        // MainActivity lives at a different path â€” fall back to a generic launch intent.
+        // MainActivity lives at a different path â” fall back to a generic launch intent.
         val notificationIntent = try {
             Intent(applicationContext, Class.forName("$appPackageName.MainActivity")
                 .asSubclass(android.app.Activity::class.java))
@@ -1003,7 +1003,7 @@ class PeriodicLocationTrackingService : Service() {
         val sharedPrefs = getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
         val workerId = sharedPrefs.getString(Constants.KEY_WORKER_ID, null)
         if (workerId != null) {
-            Log.d("PeriodicLocationTrackingService", "App task removed with active session â€” scheduling restart.")
+            Log.d("PeriodicLocationTrackingService", "App task removed with active session â” scheduling restart.")
             val restartIntent = Intent(applicationContext, PeriodicLocationTrackingService::class.java)
             val pendingIntent = android.app.PendingIntent.getService(
                 applicationContext, 1, restartIntent,

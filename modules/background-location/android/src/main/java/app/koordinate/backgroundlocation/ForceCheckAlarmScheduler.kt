@@ -49,10 +49,10 @@ object ForceCheckAlarmScheduler {
                         nextAlarmTime,
                         pendingIntent
                     )
-                    Log.d(TAG, "✅ Next force-check alarm scheduled for: ${Date(nextAlarmTime)} (${Constants.PERIODIC_FORCE_CHECK_INTERVAL_MS / 1000}s from now)")
+                    Log.d(TAG, " Next force-check alarm scheduled for: ${Date(nextAlarmTime)} (${Constants.PERIODIC_FORCE_CHECK_INTERVAL_MS / 1000}s from now)")
                     LocationFileLogger.d(context, "ForceCheckScheduler", "Next alarm: ${Date(nextAlarmTime)}")
                 } else {
-                    Log.w(TAG, "⚠️ Cannot schedule exact alarms - force-check may be delayed")
+                    Log.w(TAG, " Cannot schedule exact alarms - force-check may be delayed")
                     // Fall back to inexact alarm (less reliable during Doze but better than nothing)
                     alarmManager.setAndAllowWhileIdle(
                         AlarmManager.RTC_WAKEUP,
@@ -66,7 +66,7 @@ object ForceCheckAlarmScheduler {
                     nextAlarmTime,
                     pendingIntent
                 )
-                Log.d(TAG, "✅ Next force-check alarm scheduled for: ${Date(nextAlarmTime)} (${Constants.PERIODIC_FORCE_CHECK_INTERVAL_MS / 1000}s from now)")
+                Log.d(TAG, " Next force-check alarm scheduled for: ${Date(nextAlarmTime)} (${Constants.PERIODIC_FORCE_CHECK_INTERVAL_MS / 1000}s from now)")
                 LocationFileLogger.d(context, "ForceCheckScheduler", "Next alarm: ${Date(nextAlarmTime)}")
             }
         } catch (e: SecurityException) {
@@ -95,7 +95,7 @@ object ForceCheckAlarmScheduler {
         
         alarmManager.cancel(pendingIntent)
         pendingIntent.cancel()
-        Log.d(TAG, "🛑 Force-check alarms cancelled")
+        Log.d(TAG, " Force-check alarms cancelled")
         LocationFileLogger.d(context, "ForceCheckScheduler", "Alarms cancelled")
     }
 }

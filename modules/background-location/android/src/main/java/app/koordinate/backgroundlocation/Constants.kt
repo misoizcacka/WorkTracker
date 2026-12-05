@@ -131,7 +131,7 @@ object Constants {
         val accuracy = location.accuracy
 
         return when {
-            // TIER 1: High-quality GPS (Payroll-grade) - Strong satellite fix ✅✅✅
+            // TIER 1: High-quality GPS (Payroll-grade) - Strong satellite fix 
             accuracy <= GPS_HIGH_QUALITY_MAX_ACCURACY ->
                 LocationQuality(
                     location = location,
@@ -141,7 +141,7 @@ object Constants {
                     payrollVerified = true
                 )
 
-            // TIER 2: Medium GPS (Good for tracking) - Moderate satellite fix ✅✅
+            // TIER 2: Medium GPS (Good for tracking) - Moderate satellite fix 
             accuracy <= GPS_MEDIUM_QUALITY_MAX_ACCURACY ->
                 LocationQuality(
                     location = location,
@@ -151,7 +151,7 @@ object Constants {
                     payrollVerified = false
                 )
 
-            // TIER 3: WiFi high confidence (good indoor tracking or weak GPS) ✅
+            // TIER 3: WiFi high confidence (good indoor tracking or weak GPS) 
             accuracy <= WIFI_HIGH_MAX_ACCURACY ->
                 LocationQuality(
                     location = location,
@@ -161,7 +161,7 @@ object Constants {
                     payrollVerified = false
                 )
 
-            // TIER 4: WiFi medium confidence (approximate indoor tracking) ⚠️
+            // TIER 4: WiFi medium confidence (approximate indoor tracking) 
             accuracy <= WIFI_MEDIUM_MAX_ACCURACY ->
                 LocationQuality(
                     location = location,
@@ -171,7 +171,7 @@ object Constants {
                     payrollVerified = false
                 )
 
-            // TIER 5: WiFi/Cell low confidence (rough location only) ⚠️⚠️
+            // TIER 5: WiFi/Cell low confidence (rough location only) 
             accuracy <= WIFI_LOW_MAX_ACCURACY ->
                 LocationQuality(
                     location = location,
@@ -181,7 +181,7 @@ object Constants {
                     payrollVerified = false
                 )
 
-            // TIER 6: Cell tower (very rough) - reject as too inaccurate ❌
+            // TIER 6: Cell tower (very rough) - reject as too inaccurate 
             else -> null
         }
     }

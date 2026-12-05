@@ -40,8 +40,8 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
             // Hold wake lock for max 10 seconds (GPS timeout)
             wakeLock.acquire(10_000L)
             
-            Log.d(TAG, "⏰ Force-check alarm fired - waking device to verify geofence state")
-            LocationFileLogger.i(context, "ForceCheck", "⏰ Periodic force-check alarm fired")
+            Log.d(TAG, " Force-check alarm fired - waking device to verify geofence state")
+            LocationFileLogger.i(context, "ForceCheck", " Periodic force-check alarm fired")
             
             val sharedPrefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
             
@@ -98,7 +98,7 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
         }
         
         if (location == null) {
-            Log.w(TAG, "⚠️ GPS timeout after 10s - no fresh location available")
+            Log.w(TAG, " GPS timeout after 10s - no fresh location available")
             LocationFileLogger.w(context, "ForceCheck", "GPS timeout - no location")
             return
         }
@@ -106,12 +106,12 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
         // Validate location quality
         val quality = Constants.getLocationQuality(location)
         if (quality == null || quality.trustScore < 60) {
-            Log.w(TAG, "⚠️ Location quality too low (trust: ${quality?.trustScore}%) - rejecting")
+            Log.w(TAG, " Location quality too low (trust: ${quality?.trustScore}%) - rejecting")
             LocationFileLogger.w(context, "ForceCheck", "Low quality: trust ${quality?.trustScore}%")
             return
         }
         
-        Log.d(TAG, "✅ Got HIGH_ACCURACY location: ${location.latitude}, ${location.longitude} (accuracy: ${location.accuracy.toInt()}m, trust: ${quality.trustScore}%)")
+        Log.d(TAG, " Got HIGH_ACCURACY location: ${location.latitude}, ${location.longitude} (accuracy: ${location.accuracy.toInt()}m, trust: ${quality.trustScore}%)")
         LocationFileLogger.i(
             context,
             "ForceCheck",
@@ -160,13 +160,13 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
         LocationFileLogger.i(
             context,
             "ForceCheck",
-            "Distance: ${distance.toInt()}m | Radius: ${currentAssignment.radius.toInt()}m | Status: ${if (isInside) "INSIDE ✅" else "OUTSIDE ⚠️"}"
+            "Distance: ${distance.toInt()}m | Radius: ${currentAssignment.radius.toInt()}m | Status: ${if (isInside) "INSIDE " else "OUTSIDE "}"
         )
         
         if (!isInside) {
             // Worker has left geofence! Trigger EXIT_PENDING mode
-            Log.w(TAG, "🚨 FORCE-CHECK DETECTED EXIT: Worker is outside geofence!")
-            LocationFileLogger.w(context, "ForceCheck", "🚨 EXIT DETECTED - Triggering EXIT_PENDING mode")
+            Log.w(TAG, " FORCE-CHECK DETECTED EXIT: Worker is outside geofence!")
+            LocationFileLogger.w(context, "ForceCheck", " EXIT DETECTED - Triggering EXIT_PENDING mode")
             
             // Update shared prefs
             sharedPrefs.edit()
@@ -192,8 +192,8 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
             // Cancel future force-check alarms (EXIT_PENDING mode will take over)
             ForceCheckAlarmScheduler.cancelAlarm(context)
         } else {
-            Log.d(TAG, "✅ Worker still inside geofence - continuing PASSIVE mode")
-            LocationFileLogger.d(context, "ForceCheck", "✅ Still inside - PASSIVE continues")
+            Log.d(TAG, " Worker still inside geofence - continuing PASSIVE mode")
+            LocationFileLogger.d(context, "ForceCheck", " Still inside - PASSIVE continues")
         }
     }
 }

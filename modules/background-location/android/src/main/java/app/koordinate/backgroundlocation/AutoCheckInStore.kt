@@ -150,7 +150,7 @@ object LocalizedStrings {
         "autoCheckInFailedTitle" to "Automatic check-in not confirmed",
         "autoCheckInFailedBody" to "Please check in manually at {{name}}.",
         "autoCheckInChannel" to "Automatic check-in",
-        "autoCheckInVerifying" to "Confirming your arrival at {{name}}…",
+        "autoCheckInVerifying" to "Confirming your arrival at {{name}}",
         "autoCheckInOpenSessionTitle" to "You're still checked in",
         "autoCheckInOpenSessionBody" to "Your session from an earlier day is still open. Check out in the app first.",
         "autoCheckInDisabledTitle" to "Automatic check-in turned off",

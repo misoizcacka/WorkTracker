@@ -17,7 +17,7 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
     private val TAG = "GeofenceReceiver"
 
     companion object {
-        // Shared scope for all geofence events â€” outlives individual receiver instances
+        // Shared scope for all geofence events â” outlives individual receiver instances
         // (BroadcastReceiver is reinstantiated per event) but is bounded to the process.
         // SupervisorJob means one failed event doesn't cancel other in-flight events.
         private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -123,21 +123,21 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                         
                         if (!canTriggerTransition) {
                             val qualityInfo = qualityResult?.let { "${it.source.label}, trust: ${it.trustScore}%" } ?: "too poor quality"
-                            Log.w(TAG, "âš ï¸ Geofence $eventType blocked by quality check: $qualityInfo")
+                            Log.w(TAG, "âš ï¸ Geofence $eventType blocked by quality check: $qualityInfo")
                             LocationFileLogger.w(
                                 context,
                                 "Geofence",
-                                "âš ï¸ Geofence $eventType blocked: quality check failed (got: $qualityInfo)"
+                                "âš ï¸ Geofence $eventType blocked: quality check failed (got: $qualityInfo)"
                             )
                             
                             // CRITICAL FIX: For EXIT events, trigger EXIT_PENDING mode to verify with GPS
                             // instead of just ignoring the exit signal
                             if (transition == Geofence.GEOFENCE_TRANSITION_EXIT) {
-                                Log.d(TAG, "ðŸ” Poor quality exit signal - triggering EXIT_PENDING mode for GPS verification")
+                                Log.d(TAG, "ðŸ” Poor quality exit signal - triggering EXIT_PENDING mode for GPS verification")
                                 LocationFileLogger.w(
                                     context,
                                     "Geofence",
-                                    "ðŸ” Possible exit detected (low quality signal) â†’ activating EXIT_PENDING mode for GPS verification"
+                                    "ðŸ” Possible exit detected (low quality signal) â’ activating EXIT_PENDING mode for GPS verification"
                                 )
                                 
                                 // Switch to EXIT_PENDING mode to force HIGH_ACCURACY GPS verification
@@ -191,11 +191,11 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                         }
                         
                         if (wasInside.isEmpty()) {
-                            Log.w(TAG, "âš ï¸ Exit event triggered for geofences never entered: $triggeringIds. Ignoring.")
+                            Log.w(TAG, "âš ï¸ Exit event triggered for geofences never entered: $triggeringIds. Ignoring.")
                             LocationFileLogger.w(
                                 context,
                                 "Geofence",
-                                "âš ï¸ Exit blocked: worker never entered geofences $triggeringIds"
+                                "âš ï¸ Exit blocked: worker never entered geofences $triggeringIds"
                             )
                             return@launch  // Don't send any events
                         }

@@ -39,7 +39,7 @@ object AutoCheckOutManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val confirming = AtomicBoolean(false)
 
-    // ─── Configuration (called from JS) ─────────────────────────────────────
+    //  Configuration (called from JS) 
 
     fun configure(context: Context, config: AutoCheckOutConfig) {
         if (config.deviceToken.isNotEmpty() && config.deviceSecret.isNotEmpty()) {
@@ -57,7 +57,7 @@ object AutoCheckOutManager {
         if (!wasEnabled) log(context, "Turned on: ${config.lastSites.size} days with a last site")
     }
 
-    // ─── Session start / end (TrackingStarter) ──────────────────────────────
+    //  Session start / end (TrackingStarter) 
 
     /**
      * Session tracking starts. A session id different from the last tracked one gets today's
@@ -93,7 +93,7 @@ object AutoCheckOutManager {
         return state.sessionId == sessionId && state.hasCandidate && !state.done
     }
 
-    // ─── Exit detection ─────────────────────────────────────────────────────
+    //  Exit detection 
 
     /**
      * Runs on every fix the tracking service receives, before its upload throttle. Cheap: prefs
@@ -188,7 +188,7 @@ object AutoCheckOutManager {
     private fun targetFor(config: AutoCheckOutConfig, state: AutoCheckOutState): AutoCheckOutSite? =
         config.lastSites.firstOrNull { it.assignedDate == state.sessionLocalDate && it.radius > 0f }
 
-    // ─── Confirmation ───────────────────────────────────────────────────────
+    //  Confirmation 
 
     private suspend fun confirm(context: Context, sessionId: String) {
         var target: AutoCheckOutSite? = null
@@ -282,7 +282,7 @@ object AutoCheckOutManager {
         }
     }
 
-    // ─── Upload ─────────────────────────────────────────────────────────────
+    //  Upload 
 
     /**
      * Sends queued check-outs, oldest first. Shares the auto check-in upload lock. Returns how many
@@ -344,7 +344,7 @@ object AutoCheckOutManager {
         ended
     }
 
-    // ─── Helpers ────────────────────────────────────────────────────────────
+    //  Helpers 
 
     private fun log(context: Context, message: String) {
         Log.d(TAG, message)

@@ -59,7 +59,7 @@ class LocationAlarmReceiver : BroadcastReceiver() {
         
         // FusedLocationProvider appears to be failing — grab location now
         Log.d(TAG, "FusedLocation: ${timeSinceFused / 1000}s ago, AlarmManager: ${timeSinceAlarm / 1000}s ago. Fallback ACTIVE.")
-        LocationFileLogger.w(context, TAG, "⚠️ AlarmManager FALLBACK ACTIVATED! FusedLocation gap: ${timeSinceFused / 1000}s (>${MIN_TIME_SINCE_LAST_EVENT_MS / 1000}s threshold)")
+        LocationFileLogger.w(context, TAG, " AlarmManager FALLBACK ACTIVATED! FusedLocation gap: ${timeSinceFused / 1000}s (>${MIN_TIME_SINCE_LAST_EVENT_MS / 1000}s threshold)")
         
         val pendingResult = goAsync()
         receiverScope.launch {
@@ -127,7 +127,7 @@ class LocationAlarmReceiver : BroadcastReceiver() {
             LocationFileLogger.w(
                 context,
                 TAG,
-                "⚠️ AlarmManager: Location quality too poor (accuracy: ${location.accuracy.toInt()}m), rejecting fallback."
+                " AlarmManager: Location quality too poor (accuracy: ${location.accuracy.toInt()}m), rejecting fallback."
             )
             Log.w(TAG, "AlarmManager rejecting location with insufficient quality")
             return
@@ -138,7 +138,7 @@ class LocationAlarmReceiver : BroadcastReceiver() {
             LocationFileLogger.w(
                 context,
                 TAG,
-                "⚠️ AlarmManager: Location trust score too low (${quality.trustScore}%, source: ${quality.source.label}), rejecting fallback."
+                " AlarmManager: Location trust score too low (${quality.trustScore}%, source: ${quality.source.label}), rejecting fallback."
             )
             Log.w(TAG, "AlarmManager rejecting location with trust score ${quality.trustScore}")
             return
@@ -167,7 +167,7 @@ class LocationAlarmReceiver : BroadcastReceiver() {
             if (Constants.isMockLocation(location)) append(" | ${Constants.MOCK_LOCATION_TAG}")
             append(" | Source: ${quality.source.label}")
             append(" | Trust: ${quality.trustScore}%")
-            if (quality.payrollVerified) append(" | ✅ Payroll verified")
+            if (quality.payrollVerified) append(" |  Payroll verified")
         }
         
         val success = supabaseService.sendLocationEvent(
@@ -189,10 +189,10 @@ class LocationAlarmReceiver : BroadcastReceiver() {
                 .apply()
             
             val qualityIcon = when(quality.source) {
-                LocationSource.GPS_HIGH_QUALITY -> "🟢"
-                LocationSource.GPS_MEDIUM_QUALITY -> "🟡"
-                LocationSource.WIFI_HIGH_CONFIDENCE -> "🔵"
-                else -> "⚪"
+                LocationSource.GPS_HIGH_QUALITY -> ""
+                LocationSource.GPS_MEDIUM_QUALITY -> ""
+                LocationSource.WIFI_HIGH_CONFIDENCE -> ""
+                else -> ""
             }
             
             Log.d(TAG, "Alarm fallback: location event sent successfully.")
@@ -218,7 +218,7 @@ class LocationAlarmReceiver : BroadcastReceiver() {
                 .putLong(Constants.KEY_LAST_ALARM_EVENT_TIME, timestamp)
                 .apply()
             Log.d(TAG, "Alarm fallback: location event sent successfully.")
-            LocationFileLogger.i(context, TAG, "✓ AlarmManager fallback: Location captured and sent (${location.latitude}, ${location.longitude})")
+            LocationFileLogger.i(context, TAG, " AlarmManager fallback: Location captured and sent (${location.latitude}, ${location.longitude})")
         } else {
             Log.w(TAG, "Alarm fallback: failed to send location event (queued in SQLite).")
             LocationFileLogger.w(context, TAG, "AlarmManager fallback: Event queued offline (${location.latitude}, ${location.longitude})")
