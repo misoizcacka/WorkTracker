@@ -120,6 +120,14 @@ The check (both platforms, serialized: one at a time):
 When native session tracking stops (`stop()`), set `ended = 1` for the row whose id is the tracked
 session id.
 
+Used sites (`used_sites`, per local day). A site counts as used today, so step 3 skips it, when:
+- session tracking starts for an assignment at that site;
+- the worker arrives at one of today's sites during a session (every `enter_geofence` event;
+  one session covers the whole day, e.g. checked in at B, then drove to A);
+- tracking stops (check-out of any kind) while tracking saw the worker inside that site, or the
+  last known position (≤ 10 min old, accuracy ≤ 100 m, not mock) is within `radius + min(accuracy, 50)`
+  of it. Recorded before auto check-in is armed again.
+
 ## Upload
 
 `POST {supabaseUrl}/rest/v1/rpc/start_work_session_from_device` with body

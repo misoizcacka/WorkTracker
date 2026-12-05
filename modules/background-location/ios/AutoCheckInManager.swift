@@ -510,6 +510,39 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
 
   // ─── Helpers ────────────────────────────────────────────────────────────
 
+  // Sites used today --------------------------------------------------------------------------
+
+  /// The worker was at this assignment's site while checked in: the session started there, or
+  /// they arrived there during the session (one session covers the whole day). No automatic
+  /// check-in there today, so checking out there doesn't check them in again.
+  func recordSiteVisited(assignmentId: String) {
+    guard let siteKey = AutoCheckInStore.shared.config?.assignments.first(where: { $0.id == assignmentId })?.siteKey else { return }
+    let today = AutoCheckInDb.localDate()
+    let db = AutoCheckInDb.shared
+    if db.isSiteUsed(siteKey: siteKey, localDate: today) { return }
+    db.recordUsedSite(siteKey: siteKey, localDate: today)
+    log("Site \(siteKey) visited during the session: no auto check-in there today")
+  }
+
+  /// At the end of a session: marks the sites at the last known position as used today, in case
+  /// the arrival there was never confirmed during the session.
+  func recordSites(at location: CLLocation?) {
+    guard let location = location,
+          let sites = AutoCheckInStore.shared.config?.sites, !sites.isEmpty,
+          location.horizontalAccuracy > 0, location.horizontalAccuracy <= 100,
+          -location.timestamp.timeIntervalSinceNow <= 600,
+          !IOSBackgroundLocationManager.isMock(location) else { return }
+    let today = AutoCheckInDb.localDate()
+    let db = AutoCheckInDb.shared
+    for site in sites {
+      let distance = location.distance(from: CLLocation(latitude: site.latitude, longitude: site.longitude))
+      if distance > site.radius + min(location.horizontalAccuracy, 50) { continue }
+      if db.isSiteUsed(siteKey: site.key, localDate: today) { continue }
+      db.recordUsedSite(siteKey: site.key, localDate: today)
+      log("Checked out at \(site.name ?? site.key): no auto check-in there today")
+    }
+  }
+
   private func log(_ message: String) {
     NSLog("AutoCheckIn: \(message)")
     LocationFileLogger.shared.info("AutoCheckIn", message)

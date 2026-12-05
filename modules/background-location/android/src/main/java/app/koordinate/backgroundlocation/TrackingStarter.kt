@@ -96,9 +96,7 @@ object TrackingStarter {
         AutoCheckOutManager.onTrackingStart(context, sessionId)
 
         // Remember the site as used today, so auto check-in doesn't start a second session there.
-        AutoCheckInStore.config(context)?.assignments?.firstOrNull { it.id == assignmentId }?.siteKey?.let { siteKey ->
-            AutoCheckInDb(context).recordUsedSite(siteKey, AutoCheckInDb.localDate())
-        }
+        AutoCheckInManager.recordSiteVisited(context, assignmentId)
 
         // Notices a check-out made elsewhere (web, another device). Before the service start, which can throw.
         SessionStateWorker.enqueue(context)
@@ -124,7 +122,12 @@ object TrackingStarter {
             BackgroundLocationManager.stopPeriodicUpdates(context)
             SessionStateWorker.cancel(context)
             currentSessionId(context)?.takeIf { it.isNotEmpty() }?.let { AutoCheckInDb(context).markEnded(it) }
-            context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
+            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            // Checking out at a site: no auto check-in there today. These are the sites tracking
+            // last saw the worker inside (before the state is cleared below).
+            prefs.all.filter { (key, value) -> key.startsWith("manual_inside_") && value == true }
+                .keys.forEach { AutoCheckInManager.recordSiteVisited(context, it.removePrefix("manual_inside_")) }
+            prefs.edit().clear().apply()
             // Any end of tracking drops the automatic check-out's arrived/exit state.
             AutoCheckOutManager.onTrackingStopped(context)
         }
@@ -134,8 +137,12 @@ object TrackingStarter {
             .addOnCompleteListener {
                 // Removing by PendingIntent also removed the auto check-in geofences.
                 AutoCheckInStore.setRegisteredGeofenceIds(context, emptyList())
-                AutoCheckInManager.arm(context)
-                onDone()
+                // Also the site at the current position, in case the arrival there was never
+                // confirmed. Before arming, so auto check-in doesn't check in there right away.
+                AutoCheckInManager.recordSitesAtLastLocation(context) {
+                    AutoCheckInManager.arm(context)
+                    onDone()
+                }
             }
     }
 }

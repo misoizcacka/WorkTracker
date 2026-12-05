@@ -56,6 +56,9 @@ object AutoCheckInManager {
     private const val MAX_ACCURACY_M = 100f
     // Must match c_max_accuracy_allowance in start_work_session_from_device.
     private const val ACCURACY_ALLOWANCE_M = 50f
+    // Last known position used at check-out to find the site the worker is at.
+    private const val MAX_LAST_FIX_AGE_MS = 10 * 60 * 1000L
+    private const val MAX_LAST_FIX_ACCURACY_M = 100f
 
     private const val CHANNEL_ID = "koordinate_auto_checkin"
     private const val NOTIFICATION_ID_CHECKED_IN = 22001
@@ -383,6 +386,67 @@ object AutoCheckInManager {
 
     private fun isSiteSkipped(config: AutoCheckInConfig, db: AutoCheckInDb, siteKey: String, today: String): Boolean =
         (config.today == today && siteKey in config.sitesWithSessionToday) || db.isSiteUsed(siteKey, today)
+
+    // ─── Sites used today ───────────────────────────────────────────────────
+
+    /**
+     * The worker was at this assignment's site while checked in: the session started there, or
+     * they arrived there during the session (one session covers the whole day). No automatic
+     * check-in there today, so checking out there doesn't check them in again.
+     */
+    fun recordSiteVisited(context: Context, assignmentId: String) {
+        val siteKey = AutoCheckInStore.config(context)?.assignments?.firstOrNull { it.id == assignmentId }?.siteKey ?: return
+        val today = AutoCheckInDb.localDate()
+        val db = AutoCheckInDb(context)
+        if (db.isSiteUsed(siteKey, today)) return
+        db.recordUsedSite(siteKey, today)
+        log(context, "Site $siteKey visited during the session: no auto check-in there today")
+    }
+
+    /**
+     * At the end of a session: marks the sites at the last known position as used today, in case
+     * the arrival there was never confirmed during the session. [then] always runs, once.
+     */
+    fun recordSitesAtLastLocation(context: Context, then: () -> Unit) {
+        val sites = AutoCheckInStore.config(context)?.sites.orEmpty()
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (sites.isEmpty() || !fine) {
+            then()
+            return
+        }
+        try {
+            LocationServices.getFusedLocationProviderClient(context).lastLocation
+                .addOnCompleteListener { task ->
+                    try {
+                        val location = if (task.isSuccessful) task.result else null
+                        if (location != null) recordSitesAt(context, location, sites)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Could not check the last position at check-out: ${e.message}")
+                    }
+                    then()
+                }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read the last position at check-out: ${e.message}")
+            then()
+        }
+    }
+
+    private fun recordSitesAt(context: Context, location: Location, sites: List<AutoCheckInSite>) {
+        if (!location.hasAccuracy() || location.accuracy > MAX_LAST_FIX_ACCURACY_M) return
+        if (Constants.isMockLocation(location)) return
+        val ageMs = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000L
+        if (ageMs > MAX_LAST_FIX_AGE_MS) return
+        val today = AutoCheckInDb.localDate()
+        val db = AutoCheckInDb(context)
+        val distance = FloatArray(1)
+        for (site in sites) {
+            Location.distanceBetween(location.latitude, location.longitude, site.latitude, site.longitude, distance)
+            if (distance[0] > site.radius + minOf(location.accuracy, 50f)) continue
+            if (db.isSiteUsed(site.key, today)) continue
+            db.recordUsedSite(site.key, today)
+            log(context, "Checked out at ${site.name ?: site.key}: no auto check-in there today")
+        }
+    }
 
     /** Why [location] can't confirm the arrival, or null if it can. */
     private fun rejectReason(location: Location, site: AutoCheckInSite): String? {

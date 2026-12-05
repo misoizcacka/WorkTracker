@@ -138,9 +138,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
 
     // Remember that this site had a session today, so auto check-in doesn't check in there again
     // after a check-out on site.
-    if let siteKey = AutoCheckInStore.shared.config?.assignments.first(where: { $0.id == assignmentId })?.siteKey {
-      AutoCheckInDb.shared.recordUsedSite(siteKey: siteKey, localDate: AutoCheckInDb.localDate())
-    }
+    AutoCheckInManager.shared.recordSiteVisited(assignmentId: assignmentId)
 
     IOSBackgroundLocationManager.isRunning = true
 
@@ -231,6 +229,13 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     if let sessionId = stateStore.sessionId, !sessionId.isEmpty {
       AutoCheckInDb.shared.markEnded(sessionId)
     }
+    // Checking out at a site: no auto check-in there today. The sites tracking last saw the worker
+    // inside, plus the site at the current position (before the state is cleared below, and before
+    // arm() on the main queue).
+    for (assignmentId, inside) in stateStore.lastInsideStates where inside {
+      AutoCheckInManager.shared.recordSiteVisited(assignmentId: assignmentId)
+    }
+    AutoCheckInManager.shared.recordSites(at: locationManager.location)
     stateStore.clear()
     // Keep the device credentials while events are still queued. JS flushes right after
     // checkout; clearing here made that flush fail and the queue was lost.
@@ -958,6 +963,10 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     // True if iOS says the reading came from a software simulator (fake GPS); recorded in the event notes.
     mock: Bool = false
   ) async {
+    // Arriving at one of today's sites during the session: no auto check-in there today.
+    if type == "enter_geofence" {
+      AutoCheckInManager.shared.recordSiteVisited(assignmentId: assignmentId)
+    }
     let event = LocationEventRecord(
       id: UUID().uuidString.lowercased(),
       createdAt: IOSBackgroundLocationManager.eventTime(for: timestamp),

@@ -60,6 +60,9 @@ object BackgroundLocationManager {
         // True if the reading came from a mock (fake GPS) provider; recorded in the event notes.
         mockLocation: Boolean = false
     ) {
+        // Arriving at one of today's sites during the session: no auto check-in there today.
+        if (eventType == "enter_geofence") AutoCheckInManager.recordSiteVisited(context, geofenceId)
+
         if (isDuplicateEvent(geofenceId, eventType)) {
             Log.d(TAG, "Deduplicated duplicate $eventType for $geofenceId. Skipping.")
             return
