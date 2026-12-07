@@ -5,7 +5,7 @@ import { theme } from '~/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { StoreBadge } from 'react-native-store-badges';
 
-const PLAY_STORE_URL = process.env.EXPO_PUBLIC_PLAY_STORE_URL || 'https://play.google.com/store/apps/details?id=app.koordinate';
+const PLAY_STORE_URL = process.env.EXPO_PUBLIC_PLAY_STORE_URL || 'https://play.google.com/store/apps/details?id=app.koordinate&hl=en';
 const APP_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL || 'https://apps.apple.com/app/id0000000000';
 
 export default function DownloadPage() {
