@@ -5,7 +5,8 @@ import { theme } from '~/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { StoreBadge } from 'react-native-store-badges';
 
-const PLAY_STORE_URL = process.env.EXPO_PUBLIC_PLAY_STORE_URL || 'https://play.google.com/store/apps/details?id=app.koordinate&hl=en';
+const PLAY_STORE_URL = process.env.EXPO_PUBLIC_PLAY_STORE_URL || 'https://play.google.com/store/apps/details?id=app.koordinate';
+const PLAY_STORE_APP_URL = 'market://details?id=app.koordinate';
 const APP_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL || 'https://apps.apple.com/app/id0000000000';
 
 export default function DownloadPage() {
@@ -21,16 +22,22 @@ export default function DownloadPage() {
       }, 1000);
     } else if (Platform.OS === 'android') {
       setDeviceType('android');
-      // Auto-redirect on Android devices
+      // Auto-redirect on Android devices - try app first
       setTimeout(() => {
-        Linking.openURL(PLAY_STORE_URL);
+        Linking.canOpenURL(PLAY_STORE_APP_URL).then(supported => {
+          if (supported) {
+            Linking.openURL(PLAY_STORE_APP_URL);
+          } else {
+            Linking.openURL(PLAY_STORE_URL);
+          }
+        }).catch(() => Linking.openURL(PLAY_STORE_URL));
       }, 1000);
     } else if (Platform.OS === 'web') {
       // Detect mobile browsers on web
       const userAgent = navigator.userAgent || navigator.vendor;
       if (/android/i.test(userAgent)) {
         setDeviceType('android');
-        window.location.href = PLAY_STORE_URL;
+        window.location.href = PLAY_STORE_APP_URL;
       } else if (/iPad|iPhone|iPod/.test(userAgent)) {
         setDeviceType('ios');
         window.location.href = APP_STORE_URL;
@@ -41,11 +48,30 @@ export default function DownloadPage() {
   }, []);
 
   const handleDownload = (store: 'ios' | 'android') => {
-    const url = store === 'ios' ? APP_STORE_URL : PLAY_STORE_URL;
-    if (Platform.OS === 'web') {
-      window.open(url, '_blank');
+    if (store === 'android') {
+      // Try to open Play Store app first, fallback to web
+      if (Platform.OS === 'web') {
+        window.open(PLAY_STORE_APP_URL, '_blank');
+        // Fallback to web URL after a short delay if app didn't open
+        setTimeout(() => {
+          window.open(PLAY_STORE_URL, '_blank');
+        }, 1500);
+      } else {
+        Linking.canOpenURL(PLAY_STORE_APP_URL).then(supported => {
+          if (supported) {
+            Linking.openURL(PLAY_STORE_APP_URL);
+          } else {
+            Linking.openURL(PLAY_STORE_URL);
+          }
+        }).catch(() => Linking.openURL(PLAY_STORE_URL));
+      }
     } else {
-      Linking.openURL(url);
+      const url = APP_STORE_URL;
+      if (Platform.OS === 'web') {
+        window.open(url, '_blank');
+      } else {
+        Linking.openURL(url);
+      }
     }
   };
 
