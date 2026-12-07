@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import TermsDe from '../../components/legal/TermsDe';
 
-const LAST_UPDATED = '30 November 2026';
+const LAST_UPDATED = '7 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -98,6 +98,14 @@ export default function TermsOfService() {
           <Li>You have a lawful basis under applicable employment law (e.g., §26 BDSG, or a works agreement) to conduct such monitoring.</Li>
           <Li>Location data is used solely for workforce management purposes.</Li>
           <Li>You will provide workers with a copy of or reference to Koordinate's Privacy Policy upon request.</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Automatic Check-In (Optional)</Text>
+          <P>
+            Koordinate offers an optional automatic check-in feature that starts a work session when a worker's device enters a geofence (location boundary) of an assigned work site, without requiring the worker to open the app. If you deploy this feature to workers, you confirm that:
+          </P>
+          <Li>Workers have been separately informed about automatic check-in and have provided specific consent for this feature.</Li>
+          <Li>Workers are aware that automatic check-in can be disabled in the app settings at any time.</Li>
+          <Li>The use of automatic check-in complies with applicable employment law, data protection law, and any works agreements.</Li>
         </Section>
 
         <Section title="7. Subscription and Payment">
@@ -110,10 +118,10 @@ export default function TermsOfService() {
 
         <Section title="8. Data Retention and Deletion">
           <P>
-            Raw GPS location data is automatically deleted after 90 days. Work session records (hours worked) are kept for 6 years after the end of the year in which they were recorded and are then made anonymous.
+            Raw GPS location data is automatically deleted after 90 days. Work session records (hours worked) are kept for 6 years after the end of the year in which they were recorded (or a different period based on your legal requirements) and are then made anonymous or deleted.
           </P>
           <P>
-            When your subscription ends, we delete your company data 90 days later. You can export your data from the app during this period, or ask us in writing for earlier deletion. Koordinate is not an archive: you are responsible for exporting and keeping any records the law requires you to keep, such as working-time and payroll records.
+            When your subscription ends, we delete your company data 90 days later, unless you request earlier deletion or an extension for data export. You can export your data from the app during this period, or ask us in writing for earlier deletion. Deleted data may remain in encrypted backups of our hosting provider for up to 90 days. Koordinate is not an archive: you are responsible for exporting and keeping any records the law requires you to keep, such as working-time and payroll records.
           </P>
         </Section>
 

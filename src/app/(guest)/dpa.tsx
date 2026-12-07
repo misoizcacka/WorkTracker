@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import DpaDe from '../../components/legal/DpaDe';
 
-const LAST_UPDATED = '30 November 2026';
+const LAST_UPDATED = '7 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -90,11 +90,54 @@ export default function DataProcessingAgreement() {
 
         <Section title="4. Categories of Personal Data">
           <P>The following categories of personal data are processed:</P>
-          <Li>Identity data: full name, email address, phone number (optional), profile avatar (optional)</Li>
-          <Li>Authentication data: hashed passwords, device identifiers, session tokens</Li>
-          <Li>Work data: work session timestamps, project and site assignments, correction records</Li>
-          <Li>Location data: GPS coordinates collected in the background during active work sessions</Li>
-          <Li>Billing data (Controller only): Stripe customer ID, subscription identifiers — not shared with workers</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Identity and basic data</Text>
+          <Li>Full name, email address, phone number (optional), profile avatar (optional)</Li>
+          <Li>Employee number (auto-assigned for payroll identification)</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Authentication data</Text>
+          <Li>Hashed passwords, session tokens</Li>
+          <Li>Device identifiers and authentication tokens (HMAC-signed, used for secure background location upload)</Li>
+          <Li>Device last-seen timestamps</Li>
+          <Li>IP addresses (collected at account signup, consent logging, and login)</Li>
+          <Li>User agent strings (browser/app identification at consent logging)</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Work and time data</Text>
+          <Li>Work session timestamps (check-in and check-out times)</Li>
+          <Li>Project and site assignments</Li>
+          <Li>Correction records (manual time adjustments by managers)</Li>
+          <Li>Check-in method (manual button press vs. automatic geofence entry)</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Location data</Text>
+          <Li>GPS coordinates collected in the background during active work sessions</Li>
+          <Li>Location accuracy measurements (meters)</Li>
+          <Li>Location source classification (GPS high/medium, WiFi high/medium/low, cell tower)</Li>
+          <Li>Confidence level (HIGH, MEDIUM, LOW, VERY_LOW)</Li>
+          <Li>Trust score (0-100, algorithm-generated quality indicator)</Li>
+          <Li>Satellite count (for GPS fixes)</Li>
+          <Li>Payroll verification flag (indicates GPS quality suitable for payroll)</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Employment and payroll data</Text>
+          <Li>Hourly rates and effective dates (rate timeline per worker)</Li>
+          <Li>Time-off records (sick leave, vacation, parental leave, unpaid leave) including hours, reason, approval status, and reviewer identity</Li>
+          <Li>Project cost aggregates (time worked per worker per project per day, used for costing reports)</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Communication data</Text>
+          <Li>Project discussion messages (text and image messages between managers and workers)</Li>
+          <Li>Message sender identity, timestamp, project association</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Photos and images</Text>
+          <Li>Project photos (uploaded by managers to document work sites)</Li>
+          <Li>Message attachments (images shared in project discussions)</Li>
+          <Li>Employee avatar images (profile photos)</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Consent and acknowledgement records</Text>
+          <Li>Auto-check-in consent records and timestamps</Li>
+          <Li>Worker tracking notice acknowledgements (version, company named in notice, timestamp)</Li>
+          <Li>Terms of service and privacy policy acceptance records</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Billing data (Controller only)</Text>
+          <Li>Stripe customer ID, subscription identifiers — not shared with workers</Li>
         </Section>
 
         <Section title="5. Obligations of the Processor (Koordinate)">
@@ -111,10 +154,14 @@ export default function DataProcessingAgreement() {
 
         <Section title="6. Obligations of the Controller (Customer)">
           <P>The Controller undertakes to:</P>
-          <NumLi n="6.1">Ensure a lawful basis exists for processing employee location and work data under GDPR Art. 6 and, in Germany, §26 BDSG or a works agreement (Betriebsvereinbarung) pursuant to §87 BetrVG.</NumLi>
+          <NumLi n="6.1">Ensure a lawful basis exists under GDPR Art. 6 for processing employee work and location data, and comply with any additional requirements of national law (e.g., §26 BDSG in Germany) or collective agreements. Where a works council exists, obtain any required co-determination agreement (§87 BetrVG). The Controller is solely responsible for determining and documenting the lawful basis.</NumLi>
           <NumLi n="6.2">Inform workers about the use of Koordinate and the nature of location monitoring before deploying the app (GDPR Art. 13 obligation). A model worker notice is provided in Annex A of this DPA.</NumLi>
           <NumLi n="6.3">Only instruct the Processor to process data in ways that comply with applicable law.</NumLi>
-          <NumLi n="6.4">Promptly notify the Processor if an instruction would, in the Controller's opinion, violate applicable law.</NumLi>
+          <NumLi n="6.4">If the Processor believes that an instruction from the Controller infringes the GDPR or other EU or Member State data protection provisions, the Processor shall immediately inform the Controller of this assessment before carrying out the instruction. The Controller shall then clarify or withdraw the instruction.</NumLi>
+          <NumLi n="6.5">The Controller shall promptly notify the Processor if the Controller believes the Processor's current or planned processing activities infringe applicable law.</NumLi>
+          <P>
+            The DPA, together with the Controller's configuration of workers, projects, assignments, and settings within the Koordinate platform, constitutes the documented instructions for processing under Art. 28(3)(a) GDPR.
+          </P>
         </Section>
 
         <Section title="7. Data Subject Rights">
@@ -190,7 +237,7 @@ export default function DataProcessingAgreement() {
 
         <Section title="10. Personal Data Breaches">
           <P>
-            In the event of a personal data breach as defined in GDPR Art. 4(12), the Processor will notify the Controller without undue delay and, where feasible, no later than 72 hours after becoming aware of the breach. The notification will include:
+            In the event of a personal data breach as defined in GDPR Art. 4(12), the Processor will notify the Controller without undue delay and, where feasible, no later than 24 hours after becoming aware of the breach. Where 24 hours is not feasible due to the need to verify the incident, the Processor shall provide an initial notification within 24 hours and a detailed notification within 48 hours. The notification will include:
           </P>
           <Li>A description of the nature of the breach, including categories and approximate number of data subjects and records concerned</Li>
           <Li>The name and contact details of the data protection contact point</Li>
@@ -206,13 +253,14 @@ export default function DataProcessingAgreement() {
             During the agreement:
           </P>
           <Li>GPS location events are deleted automatically after 90 days</Li>
-          <Li>Work session records (hours worked, including hours per project) are kept for 6 years after the end of the year in which they were recorded and are then made anonymous by removing the link to the worker and the worker's pay rate</Li>
+          <Li>Work session records (hours worked, project assignments, corrections): The Controller is responsible for determining the retention period for these records based on applicable legal obligations (e.g., §16 ArbZG working-time records: 2 years; §41 EStG payroll records: 6 years; §28f SGB IV social insurance: up to 6 years; §147 AO tax records: 6-10 years depending on type). By default, the Processor retains these records for 6 years after the end of the calendar year in which they were recorded, unless the Controller requests a different retention period in writing. After this period, the Processor will make the records anonymous by removing the link to the worker identity, or will delete them entirely if the Controller so instructs. For small teams (fewer than 5 workers on a project), the Controller should consider whether anonymization is sufficient or whether full deletion is required to prevent re-identification.</Li>
+          <Li>Handling of erasure requests during the retention period: If a data subject (worker) requests erasure (Art. 17 GDPR) while their work records are within the Controller's retention period, the Controller must assess whether a legal obligation (Art. 17(3)(b)) or other exception applies. The Processor will follow the Controller's written instruction to either (a) retain the records and document the refusal, (b) anonymize the records earlier than scheduled, or (c) delete them. The Controller bears all liability for the decision.</Li>
           <P>
             After the agreement ends:
           </P>
-          <Li>The Processor deletes all personal data of the Controller (workers, managers, work records, photos, messages and related account data) 90 days after the end of the agreement, or earlier at the Controller's written request</Li>
-          <Li>During this period the Controller can export its data using the reports and exports in the app</Li>
-          <Li>Deleted data can remain in encrypted backups of the infrastructure provider until those backups expire</Li>
+          <Li>The Processor deletes all personal data of the Controller (workers, managers, work records, photos, messages, and related account data) 90 days after the subscription ends, unless: (a) the Controller requests earlier deletion in writing, or (b) the Controller requests an extension (up to 6 months) to allow for export of data the Controller is legally required to retain. Any extension beyond 90 days is subject to a separate fee.</Li>
+          <Li>During the 90-day period (or any agreed extension), the Controller may export its data using the reports and export features in the app.</Li>
+          <Li>Deleted data may remain in encrypted backups of the infrastructure provider (Supabase) for up to 90 days after deletion (the backup retention period). These backups are encrypted and inaccessible except for disaster recovery.</Li>
           <P>
             The Processor does not act as an archive for statutory retention periods. The Controller is responsible for exporting and keeping the records it is required to keep (for example working-time and payroll records) before the data is deleted.
           </P>
@@ -242,19 +290,49 @@ export default function DataProcessingAgreement() {
               {'\n'}Dear [Worker Name],{'\n\n'}
               As part of our workforce management, our company uses the Koordinate app (koordinate.app) to manage work assignments, track working hours, and view the location of workers during work sessions.{'\n\n'}
               <Text fontType="bold">What data is collected:{'\n'}</Text>
-              • Your name, email address, and profile information{'\n'}
-              • Work session start and end times{'\n'}
-              • Your GPS location during active work sessions (background location tracking){'\n\n'}
+              • Your name, email address, phone number (if provided), and profile information{'\n'}
+              • Employee number (auto-assigned){'\n'}
+              • Work session start and end times, project assignments{'\n'}
+              • Your GPS location during active work sessions (background location tracking), including location accuracy, source (GPS/WiFi/cell), and quality indicators{'\n'}
+              • Hourly rate and effective dates{'\n'}
+              • Time-off records (sick leave, vacation, etc.) including hours, reason, and approval status{'\n'}
+              • Device authentication tokens (for secure check-in){'\n'}
+              • IP address and browser information (at signup and consent logging){'\n'}
+              • Project messages and photos you send{'\n'}
+              • Auto-check-in consent (if you enable this optional feature){'\n\n'}
               <Text fontType="bold">Purpose:{'\n'}</Text>
-              This data is used for workforce management, payroll calculation, and project costing. Your location is only collected when you are checked in to a work session.{'\n\n'}
+              This data is used for workforce management, payroll calculation, project costing, time-off tracking, and coordination of field work. Your location is only collected when you are checked in to a work session.{'\n\n'}
               <Text fontType="bold">Legal basis:{'\n'}</Text>
-              Processing is based on our legitimate interest in managing workforce operations (GDPR Art. 6(1)(f)) and compliance with employment and accounting obligations.{'\n\n'}
+              [EMPLOYER TO COMPLETE: Insert your legal basis. Examples:{'\n'}
+              • "Performance of your employment contract (GDPR Art. 6(1)(b))"{'\n'}
+              • "Legitimate interest in workforce management and payroll (Art. 6(1)(f)), balanced against your rights"{'\n'}
+              • "Legal obligation to record working time under §17 MiLoG and §16 ArbZG (Art. 6(1)(c))"{'\n'}
+              • "§26 BDSG (processing for the employment relationship)"{'\n'}
+              • "Works agreement dated [date] pursuant to §87 BetrVG (if applicable)"]{'\n\n'}
+              If you have questions about the legal basis, contact [your company's data protection contact].{'\n\n'}
               <Text fontType="bold">Data processor:{'\n'}</Text>
               Koordinate (Milos Bugaric, Einzelunternehmer), Scharnweberstrasse 23, 12459 Berlin — info@koordinate.app{'\n\n'}
+              <Text fontType="bold">Recipients:{'\n'}</Text>
+              Your data is processed by the following service providers on behalf of [Company]:{'\n'}
+              • Supabase (database, authentication, file storage) — EU (Ireland){'\n'}
+              • Stripe (payment processing — employer billing only, not your data) — EU and USA, Standard Contractual Clauses{'\n'}
+              • Vercel (web hosting) — global edge network, Standard Contractual Clauses{'\n'}
+              • Resend (sending signup confirmation emails) — USA, Standard Contractual Clauses{'\n'}
+              • Geoapify (address lookup for project locations) — EU{'\n'}
+              • OpenFreeMap, Google Maps, Apple Maps (map display — your location coordinates are NOT sent to these services; they receive only the map area being viewed){'\n\n'}
+              A complete list is in Koordinate's Data Processing Agreement at koordinate.app/dpa.{'\n\n'}
+              <Text fontType="bold">Transfers outside the EU:{'\n'}</Text>
+              Some of the above providers process technical data (such as your IP address when you access the web platform, or your email address when we send you invitations) on servers in the USA. These transfers are covered by EU Standard Contractual Clauses and, where applicable, the EU-US Data Privacy Framework. Your GPS location data is stored only in the EU (Ireland).{'\n\n'}
               <Text fontType="bold">Retention:{'\n'}</Text>
-              GPS location data is deleted after 90 days. Work hour records are kept for 6 years after the end of the year in which they were recorded and are then made anonymous.{'\n\n'}
+              GPS location data is deleted after 90 days. Work hour records are kept for 6 years after the end of the year in which they were recorded (or a different period based on legal requirements) and are then made anonymous or deleted.{'\n\n'}
               <Text fontType="bold">Your rights:{'\n'}</Text>
               You have the right to access, correct, or request deletion of your personal data. Contact [your company's HR contact] or info@koordinate.app. You may also complain to the data protection authority in your country.{'\n\n'}
+              <Text fontType="bold">Right to object:{'\n'}</Text>
+              If the legal basis for processing your location data is legitimate interest (Art. 6(1)(f) GDPR), you have the right to object to this processing at any time. Contact [your company's HR contact].{'\n\n'}
+              <Text fontType="bold">Requirement to provide data:{'\n'}</Text>
+              Providing your name, email, and location data during work sessions is a requirement of your employment contract. If you do not provide this data or do not consent to location tracking, [Company] may not be able to assign you to field work or calculate your working hours for payroll.{'\n\n'}
+              <Text fontType="bold">Source of data:{'\n'}</Text>
+              The data we process comes directly from you (via the Koordinate app and your entries) and from your mobile device (GPS location during work sessions).{'\n\n'}
               [Company name]{'\n'}
               [Date]
             </Text>

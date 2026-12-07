@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import PrivacyDe from '../../components/legal/PrivacyDe';
 
-const LAST_UPDATED = '30 November 2026';
+const LAST_UPDATED = '7 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -71,14 +71,41 @@ export default function PrivacyPolicy() {
           <Li>Full name</Li>
           <Li>Email address</Li>
           <Li>Phone number (optional)</Li>
+          <Li>Employee number (auto-assigned for payroll identification)</Li>
           <Li>Role and employment status within the company</Li>
           <Li>Profile avatar (optional)</Li>
+          <Li>Hourly rates and effective dates</Li>
 
           <Text style={styles.subheading} fontType="bold">Work and location data (workers)</Text>
           <Li>Work session start and end times</Li>
           <Li>Project and location assignments</Li>
+          <Li>Correction records (manual time adjustments)</Li>
+          <Li>Check-in method (manual button press vs. automatic geofence entry)</Li>
           <Li>GPS location events collected in the background during active work sessions</Li>
-          <Li>Device identifiers used for secure check-in authentication</Li>
+          <Li>Location quality data (accuracy, source, confidence level, trust score, satellite count, payroll verification flags)</Li>
+          <Li>Device identifiers and authentication tokens (HMAC-signed, used for secure check-in authentication)</Li>
+          <Li>Device last-seen timestamps</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Time-off and leave data (workers)</Text>
+          <Li>Time-off records (sick leave, vacation, parental leave, unpaid leave)</Li>
+          <Li>Hours, reason, notes, and approval status</Li>
+          <Li>Reviewer identity</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Communication data</Text>
+          <Li>Project discussion messages (text and images)</Li>
+          <Li>Sender identity, timestamp, project association</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Photos and images</Text>
+          <Li>Project photos uploaded by managers</Li>
+          <Li>Message attachments (images shared in project discussions)</Li>
+          <Li>Employee avatar images</Li>
+          
+          <Text style={styles.subheading} fontType="bold">Consent and tracking data</Text>
+          <Li>Auto-check-in consent records and timestamps</Li>
+          <Li>Worker tracking notice acknowledgements</Li>
+          <Li>Terms and privacy policy acceptance records</Li>
+          <Li>IP addresses (collected at signup, consent logging, and login)</Li>
+          <Li>User agent strings (browser/app identification)</Li>
         </Section>
 
         <Section title="3. Why We Collect It and Our Legal Basis">
@@ -103,6 +130,18 @@ export default function PrivacyPolicy() {
           <P>
             Location tracking only occurs during active work sessions. Workers are informed of this tracking through the app before the device location permission is requested. Location data is visible to the worker's employer (managers and owners of their company) and is used solely for workforce management purposes.
           </P>
+          
+          <Text style={styles.subheading} fontType="bold">Automatic Check-In (Optional Feature)</Text>
+          <P>
+            Workers can enable an optional "automatic check-in" feature. When enabled, the app will automatically start a work session when the worker's device enters the geofence (location boundary) of an assigned work site, even if the app is not actively open. This uses the device's native geofence monitoring capability.
+          </P>
+          <P>
+            Automatic check-in requires a separate consent from the worker. It can be disabled at any time in the app settings. When automatic check-in is disabled, workers must manually press the check-in button to start a work session.
+          </P>
+          <P>
+            The same background location tracking rules apply: location is collected only during the work session (from automatic or manual check-in until check-out), and GPS location events are deleted after 90 days.
+          </P>
+          
           <P>
             Employers deploying Koordinate to their workers are responsible for fulfilling their information obligations under GDPR Art. 13 towards their employees, including disclosure of the location monitoring. A model worker notice is available in our DPA at koordinate.app/dpa.
           </P>
@@ -115,7 +154,7 @@ export default function PrivacyPolicy() {
           <Li>Employee personal data: deleted together with the company data (see below), or earlier on a valid erasure request, unless a legal retention duty applies</Li>
           <Li>Expired invitations: deleted 30 days after expiry</Li>
           <Li>Company data (employees, projects, work records, photos, messages and all other data of a company): deleted 90 days after the subscription ends. Owners can ask for earlier deletion at {CONTACT_EMAIL}. Customers should export the records they must keep before then</Li>
-          <Li>Backups: deleted data can remain in encrypted backups of our hosting provider until those backups expire</Li>
+          <Li>Backups: deleted data can remain in encrypted backups of our hosting provider (Supabase) for up to 90 days after deletion. These backups are encrypted and inaccessible except for disaster recovery</Li>
         </Section>
 
         <Section title="6. Who We Share Data With">
