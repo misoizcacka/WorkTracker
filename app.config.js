@@ -19,9 +19,9 @@ module.exports = () => {
       supportsTablet: false,
       infoPlist: {
         UIViewControllerBasedStatusBarAppearance: true,
-        NSLocationWhenInUseUsageDescription: 'This app uses your location to track your work hours when you are checked in.',
-        NSLocationAlwaysAndWhenInUseUsageDescription: 'This app uses your location in the background to track your work hours and send periodic updates even when the app is closed.',
-        NSLocationAlwaysUsageDescription: 'This app uses your location in the background to track your work hours and send periodic updates.',
+        NSLocationWhenInUseUsageDescription: 'Koordinate verifies your work location during active job sessions to coordinate field service activities and ensure accurate payroll.',
+        NSLocationAlwaysAndWhenInUseUsageDescription: 'Koordinate verifies your work location during active job sessions to coordinate field service activities and ensure accurate payroll. Location is only recorded when you are checked in to a work session.',
+        NSLocationAlwaysUsageDescription: 'Koordinate verifies your work location during active job sessions to coordinate field service activities and ensure accurate payroll.',
         UIBackgroundModes: ['location', 'fetch'],
         ITSAppUsesNonExemptEncryption: false,
         BGTaskSchedulerPermittedIdentifiers: ['app.koordinate.location.refresh'],

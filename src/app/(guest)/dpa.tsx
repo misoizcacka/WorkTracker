@@ -145,7 +145,7 @@ export default function DataProcessingAgreement() {
               { name: 'Supabase Pte. Ltd.', purpose: 'Database, authentication, file storage', location: 'EU (Ireland)' },
               { name: 'Stripe Payments Europe, Ltd. / Stripe, Inc.', purpose: 'Payment processing (Controller billing only)', location: 'EU and USA (Data Privacy Framework, Standard Contractual Clauses)' },
               { name: 'Vercel Inc.', purpose: 'Web application hosting', location: 'Global edge network (Standard Contractual Clauses)' },
-              { name: 'Resend', purpose: 'Transactional invitation and account emails', location: 'USA (Standard Contractual Clauses)' },
+              { name: 'Resend', purpose: 'Transactional account emails (signup confirmation codes)', location: 'USA (Standard Contractual Clauses)' },
               { name: 'Geoapify', purpose: 'Address search (geocoding) for managers', location: 'EU' },
               { name: 'OpenFreeMap (Hyperknot Software Kft.)', purpose: 'Map images in the web dashboard (no worker location events sent)', location: 'Hungary (EU); Cloudflare CDN' },
               { name: 'Google LLC', purpose: 'Map display in the Android app; embedded map preview on manager pages', location: 'Global infrastructure' },

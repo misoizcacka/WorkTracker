@@ -123,7 +123,7 @@ export default function PrivacyPolicy() {
           <Li>Supabase (database, authentication and file storage) — data stored in the EU (Ireland)</Li>
           <Li>Stripe (payment processing) — governed by Stripe's own GDPR commitments</Li>
           <Li>Vercel (web hosting) — processes request data such as IP addresses when you use the web app</Li>
-          <Li>Resend (sending invitation and account emails) — receives the recipient's email address and name; processing takes place mainly in the USA</Li>
+          <Li>Resend (sending account signup confirmation emails) — receives the recipient's email address; processing takes place mainly in the USA</Li>
           <Li>Geoapify (address search when managers create projects and locations) — receives the address that is typed in and the IP address of the request; EU-hosted</Li>
           <Li>Map display - on the web, map images are loaded from the OpenFreeMap tile service (tiles.openfreemap.org, operated by Hyperknot Software Kft., Hungary). It uses no cookies and does not store IP addresses in its access logs. A Google Maps preview is also embedded on some manager pages. In the Android app maps are provided by Google Maps, and in the iOS app by Apple Maps. These providers receive technical data such as the IP address and the map area being displayed. Worker location events are not sent to them.</Li>
           <P>We do not sell personal data to third parties. The full list of sub-processors is included in our DPA at koordinate.app/dpa.</P>
