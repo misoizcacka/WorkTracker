@@ -6,7 +6,7 @@ const CONTACT_EMAIL = 'info@koordinate.app';
 /** Deutsche Fassung der Nutzungsbedingungen. Inhalt wie in app/(guest)/terms.tsx. */
 export default function TermsDe() {
   return (
-    <LegalPage title="Nutzungsbedingungen" updated="Stand: 30. November 2026">
+    <LegalPage title="Nutzungsbedingungen" updated="Stand: 7. Dezember 2026">
       <P>
         Bitte lesen Sie diese Nutzungsbedingungen („Bedingungen“) sorgfältig, bevor Sie Koordinate („der Dienst“) unter koordinate.app nutzen. Mit der Erstellung eines Kontos oder der Nutzung des Dienstes erklären Sie sich an diese Bedingungen gebunden. Wenn Sie nicht einverstanden sind, nutzen Sie den Dienst nicht.
       </P>
@@ -58,6 +58,16 @@ export default function TermsDe() {
         <Li>Sie über eine Rechtsgrundlage nach dem geltenden Arbeitsrecht (z. B. § 26 BDSG oder eine Betriebsvereinbarung) für diese Überwachung verfügen.</Li>
         <Li>die Standortdaten ausschließlich für das Arbeitskräftemanagement verwendet werden.</Li>
         <Li>Sie den Beschäftigten auf Verlangen eine Kopie der Datenschutzerklärung von Koordinate oder einen Verweis darauf zur Verfügung stellen.</Li>
+
+        <P>
+          <strong>Automatisches Einchecken per Geofence:</strong> In bestimmten Projekten können Sie automatisches Einchecken aktivieren. Diese Funktion checkt Beschäftigte automatisch ein, wenn sie sich einem Geofence-Radius um einen konfigurierten Einsatzort nähern. Das automatische Einchecken erfordert die ausdrückliche Einwilligung jedes Beschäftigten. Diese Einwilligung kann jederzeit widerrufen werden, ohne dass daraus Nachteile entstehen. Die App prüft die Nähe zum Geofence nur, wenn:
+        </P>
+        <Li>die Standortberechtigung des Geräts aktiviert ist,</Li>
+        <Li>der Beschäftigte mindestens einem Projekt mit automatischem Einchecken zugeordnet ist, und</Li>
+        <Li>der Beschäftigte der automatischen Prüfung zugestimmt hat.</Li>
+        <P>
+          Als Kunde sind Sie dafür verantwortlich, die Beschäftigten vor Aktivierung dieser Funktion darüber zu informieren und die erforderliche Rechtsgrundlage sicherzustellen.
+        </P>
       </Section>
 
       <Section title="7. Abonnement und Zahlung">
@@ -70,7 +80,7 @@ export default function TermsDe() {
 
       <Section title="8. Datenspeicherung und Löschung">
         <P>
-          Rohe GPS-Standortdaten werden nach 90 Tagen automatisch gelöscht. Arbeitssitzungen (geleistete Stunden) werden bis 6 Jahre nach Ablauf des Jahres, in dem sie erfasst wurden, aufbewahrt und danach anonymisiert.
+          Rohe GPS-Standortdaten werden nach 90 Tagen automatisch gelöscht. Arbeitssitzungen (geleistete Stunden) werden standardmäßig bis 6 Jahre nach Ablauf des Jahres, in dem sie erfasst wurden, aufbewahrt und danach anonymisiert. Wenn Sie eine andere Aufbewahrungsfrist wünschen, teilen Sie uns dies schriftlich unter {CONTACT_EMAIL} mit; wir werden die Frist entsprechend anpassen.
         </P>
         <P>
           Wenn Ihr Abonnement endet, löschen wir Ihre Unternehmensdaten 90 Tage später. In dieser Zeit können Sie Ihre Daten aus der App exportieren oder uns schriftlich um eine frühere Löschung bitten. Koordinate ist kein Archiv: Sie sind dafür verantwortlich, Aufzeichnungen, die das Gesetz Ihnen zu führen vorschreibt, etwa zu Arbeitszeit und Lohnabrechnung, zu exportieren und aufzubewahren.

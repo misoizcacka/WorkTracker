@@ -6,7 +6,7 @@ const CONTACT_EMAIL = 'info@koordinate.app';
 /** Deutsche Fassung der Datenschutzerklärung. Inhalt wie in app/(guest)/privacy.tsx. */
 export default function PrivacyDe() {
   return (
-    <LegalPage title="Datenschutzerklärung" updated="Stand: 30. November 2026">
+    <LegalPage title="Datenschutzerklärung" updated="Stand: 7. Dezember 2026">
       <P>
         Diese Datenschutzerklärung erklärt, wie Koordinate („wir“, „uns“) personenbezogene Daten erhebt, verwendet und schützt, wenn Sie unsere Plattform für das Arbeitskräftemanagement („der Dienst“) unter koordinate.app nutzen. Wir verpflichten uns, Ihre Privatsphäre zu schützen und die Datenschutz-Grundverordnung (DSGVO) sowie das Bundesdatenschutzgesetz (BDSG) einzuhalten.
       </P>
@@ -35,12 +35,24 @@ export default function PrivacyDe() {
         <Li>Telefonnummer (optional)</Li>
         <Li>Rolle und Beschäftigungsstatus im Unternehmen</Li>
         <Li>Profilbild (optional)</Li>
+        <Li>Stundensätze (wenn der Mitarbeiter Projekten zugeordnet ist, die Stundensätze verwenden)</Li>
 
         <Sub>Arbeits- und Standortdaten (Beschäftigte)</Sub>
-        <Li>Beginn und Ende von Arbeitssitzungen</Li>
+        <Li>Beginn und Ende von Arbeitssitzungen (Zeitstempel, Projektzuordnung, Check-in-Methode)</Li>
         <Li>Zuordnungen zu Projekten und Einsatzorten</Li>
-        <Li>GPS-Standortereignisse, die während aktiver Arbeitssitzungen im Hintergrund erfasst werden</Li>
-        <Li>Gerätekennungen, die für die sichere Authentifizierung beim Einchecken verwendet werden</Li>
+        <Li>GPS-Standortereignisse, die während aktiver Arbeitssitzungen im Hintergrund erfasst werden (Breitengrad, Längengrad, Genauigkeit, Zeitstempel)</Li>
+        <Li>Gerätekennungen, die für die sichere Authentifizierung beim Einchecken verwendet werden (eindeutige Geräte-ID, Betriebssystem, Registrierungsdatum)</Li>
+        <Li>Push-Benachrichtigungstoken (zur Versendung von Schicht- oder Nachrichtenwarnungen auf dem Gerät)</Li>
+        <Li>IP-Adresse und ungefähre Stadt, die beim Check-in oder bei der Nutzung der Web-App aufgezeichnet werden</Li>
+        <Li>Urlaubsanträge (Daten, Art, Genehmigungsstatus)</Li>
+
+        <Sub>Kommunikationsdaten (Beschäftigte und Manager)</Sub>
+        <Li>Nachrichten, die innerhalb von Projektdiskussionen gesendet werden (Textinhalt, Absender, Zeitstempel)</Li>
+        <Li>Von Beschäftigten hochgeladene Fotos (z.B. vom Arbeitsort; mit Metadaten wie Zeitstempel und Urheber)</Li>
+
+        <Sub>Einwilligungs- und Nachweisdaten</Sub>
+        <Li>Einwilligungsprotokoll (z.B. zur Standortüberwachung) mit Zeitstempel und Einwilligungsversion</Li>
+        <Li>Änderungshistorie von Mitarbeiterdaten zu Prüfzwecken (wer welche Daten wann geändert hat)</Li>
       </Section>
 
       <Section title="3. Warum wir diese Daten erheben und auf welcher Rechtsgrundlage">
@@ -65,6 +77,15 @@ export default function PrivacyDe() {
         <P>
           Die Standorterfassung findet nur während aktiver Arbeitssitzungen statt. Beschäftigte werden in der App über diese Erfassung informiert, bevor die Standortberechtigung des Geräts angefragt wird. Die Standortdaten sind für den Arbeitgeber des Beschäftigten (Manager und Inhaber seines Unternehmens) sichtbar und werden ausschließlich für das Arbeitskräftemanagement verwendet.
         </P>
+
+        <Sub>Automatisches Einchecken per Geofence</Sub>
+        <P>
+          In bestimmten Projekten können Manager automatisches Einchecken aktivieren. Dabei wird der Beschäftigte automatisch eingecheckt, wenn er sich einem Geofence-Radius um einen konfigurierten Einsatzort nähert (und noch nicht eingecheckt ist). Das automatische Einchecken erfordert die ausdrückliche Einwilligung jedes Beschäftigten. Diese Einwilligung kann jederzeit widerrufen werden, ohne dass daraus Nachteile entstehen.
+        </P>
+        <P>
+          Die automatische Prüfung auf Einchecken erfolgt nur, solange die Standortberechtigung des Geräts aktiviert ist und der Beschäftigte mindestens einem Projekt mit automatischem Einchecken zugeordnet ist. Die App sendet erst dann Check-in-Daten, wenn sich das Gerät tatsächlich im Geofence befindet.
+        </P>
+
         <P>
           Arbeitgeber, die Koordinate bei ihren Beschäftigten einsetzen, sind dafür verantwortlich, ihre Informationspflichten nach Art. 13 DSGVO gegenüber ihren Beschäftigten zu erfüllen, einschließlich des Hinweises auf die Standortüberwachung. Ein Muster für die Information der Beschäftigten finden Sie in unserem AVV unter koordinate.app/dpa.
         </P>
@@ -77,7 +98,7 @@ export default function PrivacyDe() {
         <Li>Personenbezogene Mitarbeiterdaten: werden zusammen mit den Unternehmensdaten (siehe unten) gelöscht, auf berechtigtes Verlangen auch früher, sofern keine gesetzliche Aufbewahrungspflicht entgegensteht</Li>
         <Li>Abgelaufene Einladungen: werden 30 Tage nach Ablauf gelöscht</Li>
         <Li>Unternehmensdaten (Mitarbeiter, Projekte, Arbeitsaufzeichnungen, Fotos, Nachrichten und alle weiteren Daten eines Unternehmens): werden 90 Tage nach Ende des Abonnements gelöscht. Inhaber können unter {CONTACT_EMAIL} eine frühere Löschung verlangen. Kunden sollten die Aufzeichnungen, die sie aufbewahren müssen, vorher exportieren</Li>
-        <Li>Backups: Gelöschte Daten können in verschlüsselten Backups unseres Hosting-Anbieters verbleiben, bis diese Backups ablaufen</Li>
+        <Li>Backups: Gelöschte Daten können in verschlüsselten Backups unseres Hosting-Anbieters bis zu 90 Tage nach der Löschung verbleiben, bis diese Backups ablaufen</Li>
       </Section>
 
       <Section title="6. An wen wir Daten weitergeben">

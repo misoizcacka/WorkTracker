@@ -9,7 +9,7 @@ export default function DpaDe() {
     <LegalPage
       title="Auftragsverarbeitungsvertrag"
       subtitle="Gemäß Art. 28 DSGVO – zwischen Koordinate (Auftragsverarbeiter) und dem Kunden (Verantwortlicher)"
-      updated="Stand: 30. November 2026"
+      updated="Stand: 7. Dezember 2026"
     >
       <P>
         Dieser Auftragsverarbeitungsvertrag („AVV“) wird zwischen dem Unternehmen oder der Einzelperson, die sich für den Dienst Koordinate registriert („Verantwortlicher“ oder „Kunde“), und Milos Bugaric, Einzelunternehmer, handelnd unter Koordinate, Scharnweberstrasse 23, 12459 Berlin, Deutschland („Auftragsverarbeiter“) geschlossen. Dieser AVV ist Bestandteil der Nutzungsbedingungen von Koordinate und gilt mit der Erstellung eines Kontos durch den Kunden als angenommen.
@@ -44,11 +44,54 @@ export default function DpaDe() {
 
       <Section title="4. Kategorien personenbezogener Daten">
         <P>Die folgenden Kategorien personenbezogener Daten werden verarbeitet:</P>
-        <Li>Identitätsdaten: vollständiger Name, E-Mail-Adresse, Telefonnummer (optional), Profilbild (optional)</Li>
-        <Li>Authentifizierungsdaten: gehashte Passwörter, Gerätekennungen, Sitzungstoken</Li>
-        <Li>Arbeitsdaten: Zeitstempel von Arbeitssitzungen, Zuordnungen zu Projekten und Einsatzorten, Korrekturdatensätze</Li>
-        <Li>Standortdaten: GPS-Koordinaten, die während aktiver Arbeitssitzungen im Hintergrund erfasst werden</Li>
-        <Li>Abrechnungsdaten (nur Verantwortlicher): Stripe-Kunden-ID, Abonnementkennungen – werden nicht mit Beschäftigten geteilt</Li>
+        
+        <Sub>Identitäts- und Basisdaten</Sub>
+        <Li>Vollständiger Name, E-Mail-Adresse, Telefonnummer (optional), Profilbild (optional)</Li>
+        <Li>Mitarbeiternummer (automatisch zugewiesen zur Lohnabrechnung)</Li>
+        
+        <Sub>Authentifizierungsdaten</Sub>
+        <Li>Gehashte Passwörter, Sitzungstoken</Li>
+        <Li>Gerätekennungen und Authentifizierungstoken (HMAC-signiert, für sichere Hintergrund-Standortübermittlung)</Li>
+        <Li>Zeitstempel der letzten Geräteaktivität</Li>
+        <Li>IP-Adressen (erfasst bei Kontoerstellung, Einwilligungsprotokollierung und Anmeldung)</Li>
+        <Li>User-Agent-Strings (Browser-/App-Identifikation bei Einwilligungsprotokollierung)</Li>
+        
+        <Sub>Arbeits- und Zeitdaten</Sub>
+        <Li>Zeitstempel von Arbeitssitzungen (Ein- und Ausstempelzeiten)</Li>
+        <Li>Projekt- und Standortzuordnungen</Li>
+        <Li>Korrekturdatensätze (manuelle Zeitanpassungen durch Manager)</Li>
+        <Li>Einstempelmethode (manuelle Schaltfläche vs. automatischer Geofence-Eintritt)</Li>
+        
+        <Sub>Standortdaten</Sub>
+        <Li>GPS-Koordinaten, die während aktiver Arbeitssitzungen im Hintergrund erfasst werden</Li>
+        <Li>Standortgenauigkeitsmessungen (Meter)</Li>
+        <Li>Standortquellenklassifizierung (GPS hoch/mittel, WLAN hoch/mittel/niedrig, Mobilfunkmast)</Li>
+        <Li>Konfidenzniveau (HOCH, MITTEL, NIEDRIG, SEHR_NIEDRIG)</Li>
+        <Li>Vertrauenspunktzahl (0-100, algorithmusbasierter Qualitätsindikator)</Li>
+        <Li>Satellitenanzahl (für GPS-Fixes)</Li>
+        <Li>Lohnabrechnungs-Verifikationsflag (zeigt GPS-Qualität für Lohnabrechnung an)</Li>
+        
+        <Sub>Beschäftigungs- und Lohndaten</Sub>
+        <Li>Stundensätze und Gültigkeitsdaten (Satzverlauf pro Beschäftigtem)</Li>
+        <Li>Abwesenheitszeiten (Krankenstand, Urlaub, Elternzeit, unbezahlter Urlaub) einschließlich Stunden, Grund, Genehmigungsstatus und Prüfer-Identität</Li>
+        <Li>Projektkostenaggregate (Arbeitszeit pro Beschäftigtem pro Projekt pro Tag, für Kostenberichte)</Li>
+        
+        <Sub>Kommunikationsdaten</Sub>
+        <Li>Projektdiskussionsnachrichten (Text- und Bildnachrichten zwischen Managern und Beschäftigten)</Li>
+        <Li>Absenderidentität, Zeitstempel, Projektzuordnung</Li>
+        
+        <Sub>Fotos und Bilder</Sub>
+        <Li>Projektfotos (von Managern hochgeladen zur Dokumentation von Arbeitsstätten)</Li>
+        <Li>Nachrichtenanhänge (in Projektdiskussionen geteilte Bilder)</Li>
+        <Li>Mitarbeiter-Profilbilder</Li>
+        
+        <Sub>Einwilligungs- und Bestätigungsdatensätze</Sub>
+        <Li>Auto-Check-in-Einwilligungsdatensätze und Zeitstempel</Li>
+        <Li>Bestätigungen der Beschäftigten zur Tracking-Mitteilung (Version, genanntes Unternehmen, Zeitstempel)</Li>
+        <Li>Zustimmungsdatensätze zu Nutzungsbedingungen und Datenschutzerklärung</Li>
+        
+        <Sub>Abrechnungsdaten (nur Verantwortlicher)</Sub>
+        <Li>Stripe-Kunden-ID, Abonnementkennungen – werden nicht mit Beschäftigten geteilt</Li>
       </Section>
 
       <Section title="5. Pflichten des Auftragsverarbeiters (Koordinate)">
@@ -65,10 +108,14 @@ export default function DpaDe() {
 
       <Section title="6. Pflichten des Verantwortlichen (Kunde)">
         <P>Der Verantwortliche verpflichtet sich,</P>
-        <NumLi n="6.1">sicherzustellen, dass für die Verarbeitung von Standort- und Arbeitsdaten der Beschäftigten eine Rechtsgrundlage nach Art. 6 DSGVO besteht und, in Deutschland, nach § 26 BDSG oder einer Betriebsvereinbarung nach § 87 BetrVG.</NumLi>
+        <NumLi n="6.1">sicherzustellen, dass für die Verarbeitung von Arbeits- und Standortdaten der Beschäftigten eine Rechtsgrundlage nach Art. 6 DSGVO besteht und zusätzliche Anforderungen des nationalen Rechts (z.B. § 26 BDSG in Deutschland) oder Tarifverträge eingehalten werden. Wo ein Betriebsrat existiert, ist eine erforderliche Mitbestimmungsvereinbarung (§ 87 BetrVG) einzuholen. Der Verantwortliche ist allein verantwortlich für die Bestimmung und Dokumentation der Rechtsgrundlage.</NumLi>
         <NumLi n="6.2">die Beschäftigten vor dem Einsatz der App über die Nutzung von Koordinate und die Art der Standortüberwachung zu informieren (Informationspflicht nach Art. 13 DSGVO). Ein Muster für die Information der Beschäftigten enthält Anlage A dieses AVV.</NumLi>
         <NumLi n="6.3">den Auftragsverarbeiter nur zu Verarbeitungen anzuweisen, die dem geltenden Recht entsprechen.</NumLi>
-        <NumLi n="6.4">den Auftragsverarbeiter unverzüglich zu informieren, wenn eine Weisung nach Auffassung des Verantwortlichen gegen geltendes Recht verstößt.</NumLi>
+        <NumLi n="6.4">Wenn der Auftragsverarbeiter glaubt, dass eine Weisung des Verantwortlichen gegen die DSGVO oder andere Datenschutzbestimmungen der Union oder der Mitgliedstaaten verstößt, informiert der Auftragsverarbeiter den Verantwortlichen unverzüglich über diese Einschätzung, bevor er die Weisung ausführt. Der Verantwortliche klärt dann die Weisung oder zieht sie zurück.</NumLi>
+        <NumLi n="6.5">Der Verantwortliche informiert den Auftragsverarbeiter unverzüglich, wenn er glaubt, dass die aktuellen oder geplanten Verarbeitungstätigkeiten des Auftragsverarbeiters gegen geltendes Recht verstoßen.</NumLi>
+        <P>
+          Der AVV bildet zusammen mit der Konfiguration von Beschäftigten, Projekten, Zuordnungen und Einstellungen durch den Verantwortlichen in der Koordinate-Plattform die dokumentierten Weisungen für die Verarbeitung nach Art. 28 Abs. 3 lit. a DSGVO.
+        </P>
       </Section>
 
       <Section title="7. Rechte betroffener Personen">
@@ -135,7 +182,7 @@ export default function DpaDe() {
 
       <Section title="10. Verletzungen des Schutzes personenbezogener Daten">
         <P>
-          Im Fall einer Verletzung des Schutzes personenbezogener Daten im Sinne von Art. 4 Nr. 12 DSGVO informiert der Auftragsverarbeiter den Verantwortlichen unverzüglich und, soweit möglich, spätestens 72 Stunden, nachdem ihm die Verletzung bekannt geworden ist. Die Mitteilung enthält:
+          Im Fall einer Verletzung des Schutzes personenbezogener Daten im Sinne von Art. 4 Nr. 12 DSGVO informiert der Auftragsverarbeiter den Verantwortlichen unverzüglich und, soweit möglich, spätestens 24 Stunden, nachdem ihm die Verletzung bekannt geworden ist. Ist dies aufgrund der Notwendigkeit zur Verifizierung des Vorfalls nicht innerhalb von 24 Stunden möglich, erfolgt eine erste Benachrichtigung innerhalb von 24 Stunden und eine detaillierte Benachrichtigung innerhalb von 48 Stunden. Die Mitteilung enthält:
         </P>
         <Li>eine Beschreibung der Art der Verletzung, einschließlich der Kategorien und der ungefähren Zahl der betroffenen Personen und Datensätze</Li>
         <Li>Name und Kontaktdaten der Anlaufstelle für den Datenschutz</Li>
@@ -151,13 +198,14 @@ export default function DpaDe() {
           Während der Vertragslaufzeit:
         </P>
         <Li>GPS-Standortereignisse werden nach 90 Tagen automatisch gelöscht</Li>
-        <Li>Arbeitssitzungen (geleistete Stunden, einschließlich der Stunden pro Projekt) werden bis 6 Jahre nach Ablauf des Jahres, in dem sie erfasst wurden, aufbewahrt und danach anonymisiert, indem die Verknüpfung mit dem Beschäftigten und dessen Stundensatz entfernt wird</Li>
+        <Li>Arbeitssitzungen (geleistete Stunden, Projektzuordnungen, Korrekturen): Der Verantwortliche ist verantwortlich für die Festlegung der Aufbewahrungsfrist für diese Aufzeichnungen basierend auf den geltenden rechtlichen Verpflichtungen (z.B. § 16 ArbZG Arbeitszeitaufzeichnungen: 2 Jahre; § 41 EStG Lohnabrechnungsunterlagen: 6 Jahre; § 28f SGB IV Sozialversicherung: bis zu 6 Jahre; § 147 AO Steuerunterlagen: 6-10 Jahre je nach Art). Standardmäßig bewahrt der Auftragsverarbeiter diese Aufzeichnungen für 6 Jahre nach Ende des Kalenderjahres auf, in dem sie erfasst wurden, es sei denn, der Verantwortliche verlangt schriftlich eine andere Aufbewahrungsfrist. Nach Ablauf dieser Frist anonymisiert der Auftragsverarbeiter die Aufzeichnungen durch Entfernen der Verknüpfung zur Beschäftigtenidentität oder löscht sie vollständig, wenn der Verantwortliche dies anweist. Bei kleinen Teams (weniger als 5 Beschäftigte pro Projekt) sollte der Verantwortliche prüfen, ob die Anonymisierung ausreichend ist oder ob eine vollständige Löschung erforderlich ist, um eine erneute Identifizierung zu verhindern.</Li>
+        <Li>Umgang mit Löschungsanträgen während der Aufbewahrungsfrist: Wenn eine betroffene Person (Beschäftigter) die Löschung (Art. 17 DSGVO) verlangt, während ihre Arbeitsaufzeichnungen innerhalb der Aufbewahrungsfrist des Verantwortlichen liegen, muss der Verantwortliche prüfen, ob eine gesetzliche Verpflichtung (Art. 17 Abs. 3 lit. b) oder eine andere Ausnahme vorliegt. Der Auftragsverarbeiter befolgt die schriftliche Anweisung des Verantwortlichen, entweder (a) die Aufzeichnungen aufzubewahren und die Ablehnung zu dokumentieren, (b) die Aufzeichnungen früher als geplant zu anonymisieren oder (c) sie zu löschen. Der Verantwortliche trägt die volle Haftung für diese Entscheidung.</Li>
         <P>
           Nach Ende des Vertrags:
         </P>
-        <Li>Der Auftragsverarbeiter löscht alle personenbezogenen Daten des Verantwortlichen (Beschäftigte, Manager, Arbeitsaufzeichnungen, Fotos, Nachrichten und zugehörige Kontodaten) 90 Tage nach Vertragsende oder auf schriftliches Verlangen des Verantwortlichen früher</Li>
-        <Li>In diesem Zeitraum kann der Verantwortliche seine Daten mit den Berichten und Exporten der App exportieren</Li>
-        <Li>Gelöschte Daten können in verschlüsselten Backups des Infrastrukturanbieters verbleiben, bis diese Backups ablaufen</Li>
+        <Li>Der Auftragsverarbeiter löscht alle personenbezogenen Daten des Verantwortlichen (Beschäftigte, Manager, Arbeitsaufzeichnungen, Fotos, Nachrichten und zugehörige Kontodaten) 90 Tage nach Ablauf des Abonnements, es sei denn: (a) der Verantwortliche verlangt schriftlich eine frühere Löschung, oder (b) der Verantwortliche beantragt eine Verlängerung (bis zu 6 Monate), um den Export von Daten zu ermöglichen, die der Verantwortliche gesetzlich aufbewahren muss. Jede Verlängerung über 90 Tage hinaus unterliegt einer gesonderten Gebühr.</Li>
+        <Li>Während der 90-Tage-Frist (oder jeder vereinbarten Verlängerung) kann der Verantwortliche seine Daten mit den Berichten und Export-Funktionen der App exportieren.</Li>
+        <Li>Gelöschte Daten können bis zu 90 Tage nach der Löschung in verschlüsselten Backups des Infrastrukturanbieters (Supabase) verbleiben (Backup-Aufbewahrungsfrist). Diese Backups sind verschlüsselt und nur für die Notfallwiederherstellung zugänglich.</Li>
         <P>
           Der Auftragsverarbeiter fungiert nicht als Archiv für gesetzliche Aufbewahrungsfristen. Der Verantwortliche ist dafür verantwortlich, die Aufzeichnungen, die er aufbewahren muss (zum Beispiel zu Arbeitszeit und Lohnabrechnung), zu exportieren und aufzubewahren, bevor die Daten gelöscht werden.
         </P>
@@ -185,19 +233,49 @@ export default function DpaDe() {
           {'\n'}Sehr geehrte/r [Name der/des Beschäftigten],{'\n\n'}
           im Rahmen unseres Arbeitskräftemanagements nutzt unser Unternehmen die App Koordinate (koordinate.app), um Arbeitseinsätze zu verwalten, Arbeitszeiten zu erfassen und den Standort der Beschäftigten während der Arbeitssitzungen einzusehen.{'\n\n'}
           <B>Welche Daten erhoben werden:{'\n'}</B>
-          • Ihr Name, Ihre E-Mail-Adresse und Ihre Profilangaben{'\n'}
-          • Beginn und Ende Ihrer Arbeitssitzungen{'\n'}
-          • Ihr GPS-Standort während aktiver Arbeitssitzungen (Standorterfassung im Hintergrund){'\n\n'}
+          • Ihr Name, Ihre E-Mail-Adresse, Telefonnummer (falls angegeben) und Ihre Profilangaben{'\n'}
+          • Mitarbeiternummer (automatisch zugewiesen){'\n'}
+          • Beginn und Ende Ihrer Arbeitssitzungen, Projektzuordnungen{'\n'}
+          • Ihr GPS-Standort während aktiver Arbeitssitzungen (Standorterfassung im Hintergrund), einschließlich Standortgenauigkeit, Quelle (GPS/WLAN/Mobilfunk) und Qualitätsindikatoren{'\n'}
+          • Stundensatz und Gültigkeitsdaten{'\n'}
+          • Abwesenheitszeiten (Krankenstand, Urlaub usw.) einschließlich Stunden, Grund und Genehmigungsstatus{'\n'}
+          • Geräte-Authentifizierungstoken (für sicheres Check-in){'\n'}
+          • IP-Adresse und Browser-Informationen (bei Anmeldung und Einwilligungsprotokollierung){'\n'}
+          • Projektnachrichten und Fotos, die Sie senden{'\n'}
+          • Auto-Check-in-Einwilligung (falls Sie diese optionale Funktion aktivieren){'\n\n'}
           <B>Zweck:{'\n'}</B>
-          Diese Daten werden für das Arbeitskräftemanagement, die Lohnabrechnung und die Projektkalkulation verwendet. Ihr Standort wird nur erfasst, solange Sie in eine Arbeitssitzung eingecheckt sind.{'\n\n'}
+          Diese Daten werden für das Arbeitskräftemanagement, die Lohnabrechnung, die Projektkalkulation, die Abwesenheitsverwaltung und die Koordination von Außendienstarbeiten verwendet. Ihr Standort wird nur erfasst, solange Sie in eine Arbeitssitzung eingecheckt sind.{'\n\n'}
           <B>Rechtsgrundlage:{'\n'}</B>
-          Die Verarbeitung beruht auf unserem berechtigten Interesse an der Steuerung des Arbeitsbetriebs (Art. 6 Abs. 1 lit. f DSGVO) sowie auf der Erfüllung arbeits- und buchhaltungsrechtlicher Pflichten.{'\n\n'}
+          [ARBEITGEBER AUSFÜLLEN: Fügen Sie Ihre Rechtsgrundlage ein. Beispiele:{'\n'}
+          • „Erfüllung Ihres Arbeitsvertrags (Art. 6 Abs. 1 lit. b DSGVO)"{'\n'}
+          • „Berechtigtes Interesse an Arbeitskräftemanagement und Lohnabrechnung (Art. 6 Abs. 1 lit. f), abgewogen gegen Ihre Rechte"{'\n'}
+          • „Gesetzliche Verpflichtung zur Arbeitszeiterfassung nach § 17 MiLoG und § 16 ArbZG (Art. 6 Abs. 1 lit. c)"{'\n'}
+          • „§ 26 BDSG (Verarbeitung für das Beschäftigungsverhältnis)"{'\n'}
+          • „Betriebsvereinbarung vom [Datum] gemäß § 87 BetrVG (falls zutreffend)"]{'\n\n'}
+          Bei Fragen zur Rechtsgrundlage wenden Sie sich an [Datenschutzbeauftragten/Personalverantwortlichen Ihres Unternehmens].{'\n\n'}
           <B>Auftragsverarbeiter:{'\n'}</B>
           Koordinate (Milos Bugaric, Einzelunternehmer), Scharnweberstrasse 23, 12459 Berlin – info@koordinate.app{'\n\n'}
+          <B>Empfänger:{'\n'}</B>
+          Ihre Daten werden von folgenden Dienstleistern im Auftrag von [Unternehmen] verarbeitet:{'\n'}
+          • Supabase (Datenbank, Authentifizierung, Dateispeicherung) – EU (Irland){'\n'}
+          • Stripe (Zahlungsabwicklung – nur Arbeitgeber-Abrechnung, nicht Ihre Daten) – EU und USA, Standardvertragsklauseln{'\n'}
+          • Vercel (Web-Hosting) – globales Edge-Netzwerk, Standardvertragsklauseln{'\n'}
+          • Resend (Versand von Registrierungsbestätigungs-E-Mails) – USA, Standardvertragsklauseln{'\n'}
+          • Geoapify (Adresssuche für Projektstandorte) – EU{'\n'}
+          • OpenFreeMap, Google Maps, Apple Maps (Kartendarstellung – Ihre Standortkoordinaten werden NICHT an diese Dienste gesendet; sie erhalten nur den angezeigten Kartenausschnitt){'\n\n'}
+          Eine vollständige Liste finden Sie im Auftragsverarbeitungsvertrag von Koordinate unter koordinate.app/dpa.{'\n\n'}
+          <B>Übermittlungen außerhalb der EU:{'\n'}</B>
+          Einige der oben genannten Dienstleister verarbeiten technische Daten (wie Ihre IP-Adresse beim Zugriff auf die Webplattform oder Ihre E-Mail-Adresse beim Versand von Einladungen) auf Servern in den USA. Diese Übermittlungen sind durch EU-Standardvertragsklauseln und ggf. das EU-US Data Privacy Framework abgesichert. Ihre GPS-Standortdaten werden ausschließlich in der EU (Irland) gespeichert.{'\n\n'}
           <B>Speicherdauer:{'\n'}</B>
-          GPS-Standortdaten werden nach 90 Tagen gelöscht. Arbeitszeitaufzeichnungen werden bis 6 Jahre nach Ablauf des Jahres, in dem sie erfasst wurden, aufbewahrt und danach anonymisiert.{'\n\n'}
+          GPS-Standortdaten werden nach 90 Tagen gelöscht. Arbeitszeitaufzeichnungen werden 6 Jahre nach Ablauf des Jahres, in dem sie erfasst wurden (oder eine andere Frist je nach gesetzlichen Anforderungen), aufbewahrt und danach anonymisiert oder gelöscht.{'\n\n'}
           <B>Ihre Rechte:{'\n'}</B>
           Sie haben das Recht auf Auskunft, Berichtigung und Löschung Ihrer personenbezogenen Daten. Wenden Sie sich an [Ansprechperson Personal in Ihrem Unternehmen] oder an info@koordinate.app. Sie können sich außerdem bei der Datenschutzaufsichtsbehörde in Ihrem Land beschweren.{'\n\n'}
+          <B>Widerspruchsrecht:{'\n'}</B>
+          Wenn die Rechtsgrundlage für die Verarbeitung Ihrer Standortdaten das berechtigte Interesse (Art. 6 Abs. 1 lit. f DSGVO) ist, haben Sie das Recht, dieser Verarbeitung jederzeit zu widersprechen. Wenden Sie sich an [Ansprechperson Personal in Ihrem Unternehmen].{'\n\n'}
+          <B>Erforderlichkeit der Datenangabe:{'\n'}</B>
+          Die Angabe Ihres Namens, Ihrer E-Mail-Adresse und Ihrer Standortdaten während Arbeitssitzungen ist eine Anforderung Ihres Arbeitsvertrags. Wenn Sie diese Daten nicht bereitstellen oder der Standorterfassung nicht zustimmen, kann [Unternehmen] Sie möglicherweise nicht für Außendienstarbeiten einsetzen oder Ihre Arbeitszeiten für die Lohnabrechnung nicht berechnen.{'\n\n'}
+          <B>Quelle der Daten:{'\n'}</B>
+          Die von uns verarbeiteten Daten stammen direkt von Ihnen (über die Koordinate-App und Ihre Eingaben) und von Ihrem mobilen Gerät (GPS-Standort während Arbeitssitzungen).{'\n\n'}
           [Name des Unternehmens]{'\n'}
           [Datum]
         </NoticeBox>
