@@ -421,17 +421,19 @@ final class AutoCheckOutManager {
     // Retry later without the app if the upload doesn't get through.
     tracker.scheduleBackgroundRefresh()
 
-    // Stop tracking exactly like a check-out in the app (marks the auto check-in ended, clears the
-    // state above, re-arms auto check-in). Not if the app stopped it meanwhile.
-    if tracker.currentSessionId == sessionId {
-      tracker.stop()
-    }
-
+    // Send notification while still tracking (keeps background privileges)
     let time = DateFormatter.localizedString(from: saved.leftAt, dateStyle: .none, timeStyle: .short)
     AutoCheckInManager.shared.notify(id: Self.checkedOutNotificationId,
                                      title: LocalizedStrings.get("autoCheckedOutTitle"),
                                      body: LocalizedStrings.get("autoCheckedOutBody", siteName: saved.target.name, time: time))
     AutoCheckInEvents.emit(sessionId, "checked_out")
+
+    // Stop tracking after notification is scheduled (marks the auto check-in ended, clears the
+    // state above, re-arms auto check-in). Not if the app stopped it meanwhile.
+    if tracker.currentSessionId == sessionId {
+      tracker.stop()
+    }
+
     return .checkedOut
   }
 

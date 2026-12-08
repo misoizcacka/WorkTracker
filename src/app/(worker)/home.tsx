@@ -82,11 +82,11 @@ export default function Home() {
   const fetchHomeData = useCallback(async (forceFetchFromSupabase = false, targetDate?: string) => {
     const dateToUse = targetDate ?? currentDate;
     if (user?.id) {
-      if (activeWorkSession && activeWorkSession.worker_assignments) {
+      if (activeWorkSession && !activeWorkSession.end_time && activeWorkSession.worker_assignments) {
         const dateToLoad = activeWorkSession.worker_assignments.assigned_date;
         await loadAssignmentsForDate(dateToLoad, [user.id], forceFetchFromSupabase);
         await loadWorkSessionsForDate(dateToLoad, user.id);
-      } else if (activeWorkSession === null) {
+      } else {
         await loadAssignmentsForDate(dateToUse, [user.id], forceFetchFromSupabase);
         await loadWorkSessionsForDate(dateToUse, user.id);
       }
@@ -154,11 +154,11 @@ export default function Home() {
   }, []);
 
   const visibleAssignmentDate = useMemo(() => {
-    if (activeWorkSession?.worker_assignments?.assigned_date) {
+    if (activeWorkSession && !activeWorkSession.end_time && activeWorkSession.worker_assignments?.assigned_date) {
       return activeWorkSession.worker_assignments.assigned_date;
     }
     return currentDate;
-  }, [activeWorkSession?.worker_assignments?.assigned_date, currentDate]);
+  }, [activeWorkSession, currentDate]);
 
   const currentWorkersAssignments = useMemo(() => {
     const workerAssignments = user?.id ? processedAssignments[user.id] || [] : [];
