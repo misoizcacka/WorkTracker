@@ -246,8 +246,6 @@ object AutoCheckOutManager {
                 AutoCheckInUploadWorker.enqueue(context)
                 log(context, "Checked out automatically at ${site.name}, end $endTime (session ${sessionId.take(8)})")
 
-                // Stop like stop(): marks the auto check-in ended, clears the state, re-arms auto check-in.
-                TrackingStarter.stop(context)
                 target = site
                 endMs = state.leftAt
                 config = cfg
@@ -256,12 +254,17 @@ object AutoCheckOutManager {
 
         val site = target ?: return
         val cfg = config ?: return
+        
+        // Send notification before stopping tracking to ensure it's delivered
         AutoCheckInManager.notify(
             context, NOTIFICATION_ID_CHECKED_OUT,
             LocalizedStrings.get(context, "autoCheckedOutTitle"),
             LocalizedStrings.get(context, "autoCheckedOutBody", site.name, DateFormat.getTimeFormat(context).format(Date(endMs)))
         )
         AutoCheckInEvents.emit(sessionId.lowercase(), "checked_out")
+
+        // Stop tracking after notification is sent (marks the auto check-in ended, clears the state, re-arms auto check-in)
+        TrackingStarter.stop(context)
 
         // Upload now (auto check-ins first, so the session exists on the server); a retryable
         // result schedules the background worker.
