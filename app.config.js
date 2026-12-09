@@ -61,8 +61,6 @@ module.exports = () => {
     },
     plugins: [
       'expo-router',
-      // The app only plays short beeps. No recording, so no microphone permission on either platform.
-      ['expo-audio', { microphonePermission: false }],
       // Photos are picked from the library only. No camera, no microphone, no video.
       ['expo-image-picker', {
         photosPermission: 'Koordinate needs access to your photos so you can add pictures to projects, messages and your profile.',

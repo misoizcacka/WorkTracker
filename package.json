@@ -34,7 +34,6 @@
     "date-fns": "^4.4.0",
     "expo": "~57.0.30",
     "expo-asset": "~57.0.19",
-    "expo-audio": "~57.0.5",
     "expo-constants": "~57.0.21",
     "expo-crypto": "~57.0.4",
     "expo-dev-client": "~57.0.20",
