@@ -9,7 +9,7 @@ export default function DpaDe() {
     <LegalPage
       title="Auftragsverarbeitungsvertrag"
       subtitle="Gemäß Art. 28 DSGVO – zwischen Koordinate (Auftragsverarbeiter) und dem Kunden (Verantwortlicher)"
-      updated="Stand: 7. Dezember 2026"
+      updated="Stand: 24. Dezember 2026"
     >
       <P>
         Dieser Auftragsverarbeitungsvertrag („AVV“) wird zwischen dem Unternehmen oder der Einzelperson, die sich für den Dienst Koordinate registriert („Verantwortlicher“ oder „Kunde“), und Milos Bugaric, Einzelunternehmer, handelnd unter Koordinate, Scharnweberstrasse 23, 12459 Berlin, Deutschland („Auftragsverarbeiter“) geschlossen. Dieser AVV ist Bestandteil der Nutzungsbedingungen von Koordinate und gilt mit der Erstellung eines Kontos durch den Kunden als angenommen.
@@ -108,7 +108,7 @@ export default function DpaDe() {
 
       <Section title="6. Pflichten des Verantwortlichen (Kunde)">
         <P>Der Verantwortliche verpflichtet sich,</P>
-        <NumLi n="6.1">sicherzustellen, dass für die Verarbeitung von Arbeits- und Standortdaten der Beschäftigten eine Rechtsgrundlage nach Art. 6 DSGVO besteht und zusätzliche Anforderungen des nationalen Rechts (z.B. § 26 BDSG in Deutschland) oder Tarifverträge eingehalten werden. Wo ein Betriebsrat existiert, ist eine erforderliche Mitbestimmungsvereinbarung (§ 87 BetrVG) einzuholen. Der Verantwortliche ist allein verantwortlich für die Bestimmung und Dokumentation der Rechtsgrundlage.</NumLi>
+        <NumLi n="6.1">sicherzustellen, dass für die Verarbeitung von Arbeits- und Standortdaten der Beschäftigten eine Rechtsgrundlage nach Art. 6 DSGVO besteht und zusätzliche Anforderungen des nationalen Rechts (z.B. § 26 BDSG in Deutschland) oder Tarifverträge eingehalten werden. Wo ein Betriebsrat existiert, ist eine erforderliche Mitbestimmungsvereinbarung (§ 87 BetrVG) einzuholen. In Schweden ist vor Einführung der Standortüberwachung, insbesondere der Live-Karte und der Wiedergabe von Standortverläufen, eine nach §§ 11–14 des Mitbestimmungsgesetzes (MBL, 1976:580) erforderliche Verhandlung mit der Gewerkschaft abzuschließen. Die Einwilligung der Beschäftigten sollte nicht die einzige Rechtsgrundlage für die Standortüberwachung sein, da eine Einwilligung im Beschäftigungsverhältnis häufig nicht freiwillig erteilt wird. Der Verantwortliche ist allein verantwortlich für die Bestimmung und Dokumentation der Rechtsgrundlage.</NumLi>
         <NumLi n="6.2">die Beschäftigten vor dem Einsatz der App über die Nutzung von Koordinate und die Art der Standortüberwachung zu informieren (Informationspflicht nach Art. 13 DSGVO). Ein Muster für die Information der Beschäftigten enthält Anlage A dieses AVV.</NumLi>
         <NumLi n="6.3">den Auftragsverarbeiter nur zu Verarbeitungen anzuweisen, die dem geltenden Recht entsprechen.</NumLi>
         <NumLi n="6.4">Wenn der Auftragsverarbeiter glaubt, dass eine Weisung des Verantwortlichen gegen die DSGVO oder andere Datenschutzbestimmungen der Union oder der Mitgliedstaaten verstößt, informiert der Auftragsverarbeiter den Verantwortlichen unverzüglich über diese Einschätzung, bevor er die Weisung ausführt. Der Verantwortliche klärt dann die Weisung oder zieht sie zurück.</NumLi>
@@ -189,7 +189,7 @@ export default function DpaDe() {
         <Li>eine Beschreibung der wahrscheinlichen Folgen der Verletzung</Li>
         <Li>eine Beschreibung der ergriffenen oder vorgeschlagenen Maßnahmen zur Behebung der Verletzung</Li>
         <P>
-          Der Verantwortliche bleibt dafür verantwortlich, die zuständige Aufsichtsbehörde (z. B. den BfDI oder die zuständige Landesbehörde in Deutschland) und die betroffenen Personen zu benachrichtigen, soweit dies nach Art. 33 und 34 DSGVO erforderlich ist.
+          Der Verantwortliche bleibt dafür verantwortlich, die zuständige Aufsichtsbehörde (z. B. die zuständige Landesbehörde oder den BfDI in Deutschland oder Integritetsskyddsmyndigheten (IMY) in Schweden) und die betroffenen Personen zu benachrichtigen, soweit dies nach Art. 33 und 34 DSGVO erforderlich ist.
         </P>
       </Section>
 
@@ -218,7 +218,13 @@ export default function DpaDe() {
         </P>
       </Section>
 
-      <Section title="13. Anwendbares Recht">
+      <Section title="13. Haftung">
+        <NumLi n="13.1">Die Haftung der Parteien untereinander nach diesem AVV richtet sich nach Abschnitt 11 (Haftungsbeschränkung) der Nutzungsbedingungen von Koordinate.</NumLi>
+        <NumLi n="13.2">Die Rechte betroffener Personen nach Art. 82 DSGVO bleiben unberührt. Im Innenverhältnis trägt jede Partei den Teil des Schadensersatzes, der ihrem Anteil an der Verantwortung für den Schaden entspricht (Art. 82 Abs. 5 DSGVO). Der Auftragsverarbeiter ist nur verantwortlich, wenn er seinen speziell den Auftragsverarbeitern auferlegten Pflichten aus der DSGVO nicht nachgekommen ist oder unter Nichtbeachtung oder gegen die rechtmäßig erteilten Weisungen des Verantwortlichen gehandelt hat (Art. 82 Abs. 2 DSGVO).</NumLi>
+        <NumLi n="13.3">Geldbußen einer Aufsichtsbehörde trägt die Partei, gegen die sie verhängt werden.</NumLi>
+      </Section>
+
+      <Section title="14. Anwendbares Recht">
         <P>
           Dieser AVV unterliegt dem Recht der Bundesrepublik Deutschland. Für Streitigkeiten aus diesem AVV sind die Gerichte in Berlin, Deutschland, zuständig.
         </P>
@@ -242,7 +248,7 @@ export default function DpaDe() {
           • Geräte-Authentifizierungstoken (für sicheres Check-in){'\n'}
           • IP-Adresse und Browser-Informationen (bei Anmeldung und Einwilligungsprotokollierung){'\n'}
           • Projektnachrichten und Fotos, die Sie senden{'\n'}
-          • Auto-Check-in-Einwilligung (falls Sie diese optionale Funktion aktivieren){'\n\n'}
+          • Ihre Einstellung zum automatischen Einchecken (ein/aus, mit Zeitstempel), falls Sie diese optionale Funktion nutzen{'\n\n'}
           <B>Zweck:{'\n'}</B>
           Diese Daten werden für das Arbeitskräftemanagement, die Lohnabrechnung, die Projektkalkulation, die Abwesenheitsverwaltung und die Koordination von Außendienstarbeiten verwendet. Ihr Standort wird nur erfasst, solange Sie in eine Arbeitssitzung eingecheckt sind.{'\n\n'}
           <B>Rechtsgrundlage:{'\n'}</B>
@@ -251,7 +257,8 @@ export default function DpaDe() {
           • „Berechtigtes Interesse an Arbeitskräftemanagement und Lohnabrechnung (Art. 6 Abs. 1 lit. f), abgewogen gegen Ihre Rechte"{'\n'}
           • „Gesetzliche Verpflichtung zur Arbeitszeiterfassung nach § 17 MiLoG und § 16 ArbZG (Art. 6 Abs. 1 lit. c)"{'\n'}
           • „§ 26 BDSG (Verarbeitung für das Beschäftigungsverhältnis)"{'\n'}
-          • „Betriebsvereinbarung vom [Datum] gemäß § 87 BetrVG (falls zutreffend)"]{'\n\n'}
+          • „Betriebsvereinbarung vom [Datum] gemäß § 87 BetrVG (falls zutreffend)"{'\n'}
+          • Schweden: „Verhandlung mit [Gewerkschaft] nach §§ 11–14 MBL abgeschlossen am [Datum]"]{'\n\n'}
           Bei Fragen zur Rechtsgrundlage wenden Sie sich an [Datenschutzbeauftragten/Personalverantwortlichen Ihres Unternehmens].{'\n\n'}
           <B>Auftragsverarbeiter:{'\n'}</B>
           Koordinate (Milos Bugaric, Einzelunternehmer), Scharnweberstrasse 23, 12459 Berlin – info@koordinate.app{'\n\n'}
@@ -273,7 +280,7 @@ export default function DpaDe() {
           <B>Widerspruchsrecht:{'\n'}</B>
           Wenn die Rechtsgrundlage für die Verarbeitung Ihrer Standortdaten das berechtigte Interesse (Art. 6 Abs. 1 lit. f DSGVO) ist, haben Sie das Recht, dieser Verarbeitung jederzeit zu widersprechen. Wenden Sie sich an [Ansprechperson Personal in Ihrem Unternehmen].{'\n\n'}
           <B>Erforderlichkeit der Datenangabe:{'\n'}</B>
-          Die Angabe Ihres Namens, Ihrer E-Mail-Adresse und Ihrer Standortdaten während Arbeitssitzungen ist eine Anforderung Ihres Arbeitsvertrags. Wenn Sie diese Daten nicht bereitstellen oder der Standorterfassung nicht zustimmen, kann [Unternehmen] Sie möglicherweise nicht für Außendienstarbeiten einsetzen oder Ihre Arbeitszeiten für die Lohnabrechnung nicht berechnen.{'\n\n'}
+          Die Angabe Ihres Namens, Ihrer E-Mail-Adresse und Ihrer Standortdaten während Arbeitssitzungen ist für Ihr Beschäftigungsverhältnis erforderlich, weil [Unternehmen] Koordinate zur Arbeitszeiterfassung und zur Organisation von Einsätzen nutzt. Wenn Sie diese Daten nicht bereitstellen, vereinbart [Unternehmen] mit Ihnen eine andere Form der Arbeitszeiterfassung. Das automatische Einchecken ist freiwillig: Sie können es jederzeit ausschalten und stattdessen manuell einchecken, ohne dass Ihnen daraus Nachteile entstehen.{'\n\n'}
           <B>Quelle der Daten:{'\n'}</B>
           Die von uns verarbeiteten Daten stammen direkt von Ihnen (über die Koordinate-App und Ihre Eingaben) und von Ihrem mobilen Gerät (GPS-Standort während Arbeitssitzungen).{'\n\n'}
           [Name des Unternehmens]{'\n'}

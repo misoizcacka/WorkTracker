@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import DpaDe from '../../components/legal/DpaDe';
 
-const LAST_UPDATED = '7 December 2026';
+const LAST_UPDATED = '24 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -154,7 +154,7 @@ export default function DataProcessingAgreement() {
 
         <Section title="6. Obligations of the Controller (Customer)">
           <P>The Controller undertakes to:</P>
-          <NumLi n="6.1">Ensure a lawful basis exists under GDPR Art. 6 for processing employee work and location data, and comply with any additional requirements of national law (e.g., §26 BDSG in Germany) or collective agreements. Where a works council exists, obtain any required co-determination agreement (§87 BetrVG). The Controller is solely responsible for determining and documenting the lawful basis.</NumLi>
+          <NumLi n="6.1">Ensure a lawful basis exists under GDPR Art. 6 for processing employee work and location data, and comply with any additional requirements of national law (e.g., §26 BDSG in Germany) or collective agreements. Where a works council exists, obtain any required co-determination agreement (§87 BetrVG). In Sweden, complete any negotiation with the trade union required under §§11–14 of the Co-Determination Act (MBL, 1976:580) before introducing location monitoring, in particular the live map and location replay features. Consent of workers should not be the only lawful basis for location monitoring, because consent in an employment relationship is often not freely given. The Controller is solely responsible for determining and documenting the lawful basis.</NumLi>
           <NumLi n="6.2">Inform workers about the use of Koordinate and the nature of location monitoring before deploying the app (GDPR Art. 13 obligation). A model worker notice is provided in Annex A of this DPA.</NumLi>
           <NumLi n="6.3">Only instruct the Processor to process data in ways that comply with applicable law.</NumLi>
           <NumLi n="6.4">If the Processor believes that an instruction from the Controller infringes the GDPR or other EU or Member State data protection provisions, the Processor shall immediately inform the Controller of this assessment before carrying out the instruction. The Controller shall then clarify or withdraw the instruction.</NumLi>
@@ -244,7 +244,7 @@ export default function DataProcessingAgreement() {
           <Li>A description of the likely consequences of the breach</Li>
           <Li>A description of the measures taken or proposed to address the breach</Li>
           <P>
-            The Controller remains responsible for notifying the competent supervisory authority (e.g., BfDI or the relevant Landesbehörde in Germany) and affected data subjects where required by GDPR Arts. 33–34.
+            The Controller remains responsible for notifying the competent supervisory authority (e.g., the relevant Landesbehörde or the BfDI in Germany, or Integritetsskyddsmyndigheten (IMY) in Sweden) and affected data subjects where required by GDPR Arts. 33–34.
           </P>
         </Section>
 
@@ -273,7 +273,13 @@ export default function DataProcessingAgreement() {
           </P>
         </Section>
 
-        <Section title="13. Governing Law">
+        <Section title="13. Liability">
+          <NumLi n="13.1">The liability of the parties to each other under this DPA is governed by Section 11 (Limitation of Liability) of the Koordinate Terms of Service.</NumLi>
+          <NumLi n="13.2">This does not limit the rights of data subjects under Art. 82 GDPR. Between the parties, each party bears the part of any compensation that corresponds to its share of responsibility for the damage (Art. 82(5) GDPR). The Processor is responsible only where it has not complied with obligations of the GDPR directed specifically to processors, or where it has acted outside or contrary to the Controller's lawful instructions (Art. 82(2) GDPR).</NumLi>
+          <NumLi n="13.3">Fines imposed by a supervisory authority are borne by the party on which they are imposed.</NumLi>
+        </Section>
+
+        <Section title="14. Governing Law">
           <P>
             This DPA is governed by the laws of the Federal Republic of Germany. Any disputes arising from this DPA shall be subject to the jurisdiction of the courts of Berlin, Germany.
           </P>
@@ -299,7 +305,7 @@ export default function DataProcessingAgreement() {
               • Device authentication tokens (for secure check-in){'\n'}
               • IP address and browser information (at signup and consent logging){'\n'}
               • Project messages and photos you send{'\n'}
-              • Auto-check-in consent (if you enable this optional feature){'\n\n'}
+              • Your automatic check-in setting (on/off, with timestamp), if you use this optional feature{'\n\n'}
               <Text fontType="bold">Purpose:{'\n'}</Text>
               This data is used for workforce management, payroll calculation, project costing, time-off tracking, and coordination of field work. Your location is only collected when you are checked in to a work session.{'\n\n'}
               <Text fontType="bold">Legal basis:{'\n'}</Text>
@@ -308,7 +314,8 @@ export default function DataProcessingAgreement() {
               • "Legitimate interest in workforce management and payroll (Art. 6(1)(f)), balanced against your rights"{'\n'}
               • "Legal obligation to record working time under §17 MiLoG and §16 ArbZG (Art. 6(1)(c))"{'\n'}
               • "§26 BDSG (processing for the employment relationship)"{'\n'}
-              • "Works agreement dated [date] pursuant to §87 BetrVG (if applicable)"]{'\n\n'}
+              • "Works agreement dated [date] pursuant to §87 BetrVG (if applicable)"{'\n'}
+              • Sweden: "Negotiation with [trade union] under §§11–14 MBL completed on [date]"]{'\n\n'}
               If you have questions about the legal basis, contact [your company's data protection contact].{'\n\n'}
               <Text fontType="bold">Data processor:{'\n'}</Text>
               Koordinate (Milos Bugaric, Einzelunternehmer), Scharnweberstrasse 23, 12459 Berlin — info@koordinate.app{'\n\n'}
@@ -330,7 +337,7 @@ export default function DataProcessingAgreement() {
               <Text fontType="bold">Right to object:{'\n'}</Text>
               If the legal basis for processing your location data is legitimate interest (Art. 6(1)(f) GDPR), you have the right to object to this processing at any time. Contact [your company's HR contact].{'\n\n'}
               <Text fontType="bold">Requirement to provide data:{'\n'}</Text>
-              Providing your name, email, and location data during work sessions is a requirement of your employment contract. If you do not provide this data or do not consent to location tracking, [Company] may not be able to assign you to field work or calculate your working hours for payroll.{'\n\n'}
+              Providing your name, email address and location data during work sessions is required for your employment relationship, because [Company] uses Koordinate to record working time and organise work assignments. If you do not provide this data, [Company] will agree another way of recording your working time with you. Automatic check-in is optional: you can switch it off at any time and check in manually instead, without any disadvantage.{'\n\n'}
               <Text fontType="bold">Source of data:{'\n'}</Text>
               The data we process comes directly from you (via the Koordinate app and your entries) and from your mobile device (GPS location during work sessions).{'\n\n'}
               [Company name]{'\n'}

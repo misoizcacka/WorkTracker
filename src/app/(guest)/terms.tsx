@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import TermsDe from '../../components/legal/TermsDe';
 
-const LAST_UPDATED = '7 December 2026';
+const LAST_UPDATED = '24 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -28,6 +28,15 @@ function Li({ children }: { children: React.ReactNode }) {
   return (
     <View style={styles.listItem}>
       <Text style={styles.bullet} fontType="regular">•</Text>
+      <Text style={styles.listText} fontType="regular">{children}</Text>
+    </View>
+  );
+}
+
+function NumLi({ n, children }: { n: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.listItem}>
+      <Text style={styles.bullet} fontType="regular">{n}</Text>
       <Text style={styles.listText} fontType="regular">{children}</Text>
     </View>
   );
@@ -96,6 +105,7 @@ export default function TermsOfService() {
           </P>
           <Li>Workers have been informed that their location is tracked during work sessions, in accordance with GDPR Art. 13.</Li>
           <Li>You have a lawful basis under applicable employment law (e.g., §26 BDSG, or a works agreement) to conduct such monitoring.</Li>
+          <Li>You have completed any consultation or negotiation with employee representatives that national law requires before introducing location monitoring. In Germany this may be a works agreement under §87 BetrVG; in Sweden, negotiation with the trade union under §§11–14 of the Co-Determination Act (MBL, 1976:580). This applies in particular to the live map and location replay features.</Li>
           <Li>Location data is used solely for workforce management purposes.</Li>
           <Li>You will provide workers with a copy of or reference to Koordinate's Privacy Policy upon request.</Li>
           
@@ -103,8 +113,9 @@ export default function TermsOfService() {
           <P>
             Koordinate offers an optional automatic check-in feature that starts a work session when a worker's device enters a geofence (location boundary) of an assigned work site, without requiring the worker to open the app. If you deploy this feature to workers, you confirm that:
           </P>
-          <Li>Workers have been separately informed about automatic check-in and have provided specific consent for this feature.</Li>
-          <Li>Workers are aware that automatic check-in can be disabled in the app settings at any time.</Li>
+          <Li>Workers have been separately informed about automatic check-in before it is used.</Li>
+          <Li>You have your own lawful basis for this processing. The worker's opt-in in the app is an additional safeguard and should not be your only legal basis, because consent in an employment relationship is often not freely given.</Li>
+          <Li>Workers can switch automatic check-in off in the app at any time, can always check in manually instead, and will suffer no disadvantage for not using it.</Li>
           <Li>The use of automatic check-in complies with applicable employment law, data protection law, and any works agreements.</Li>
         </Section>
 
@@ -138,39 +149,44 @@ export default function TermsOfService() {
         </Section>
 
         <Section title="11. Limitation of Liability">
+          <NumLi n="11.1">We are liable without limitation for intent and gross negligence, for injury to life, body or health, under the Product Liability Act, under any guarantee we have expressly given, and in all other cases where liability cannot be limited by law.</NumLi>
+          <NumLi n="11.2">In cases of slight negligence, we are liable only for breach of an essential contractual obligation. An essential contractual obligation is one whose fulfilment makes proper performance of the contract possible in the first place and on whose fulfilment you may regularly rely, such as providing the Service and protecting your data. In these cases our liability is limited to the damage that is foreseeable and typical for this type of contract.</NumLi>
+          <NumLi n="11.3">In the cases under 11.2, our total liability for all claims arising in one contract year is limited to the greater of (a) the fees you paid us in the 12 months before the event giving rise to the claim, or (b) EUR 25,000.</NumLi>
+          <NumLi n="11.4">Apart from the cases above, we are not liable for slight negligence.</NumLi>
+          <NumLi n="11.5">These limitations also apply to the personal liability of our representatives, employees and agents.</NumLi>
+        </Section>
+
+        <Section title="12. Transfer of the Agreement">
           <P>
-            To the maximum extent permitted by applicable law, Koordinate shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of the Service. Our total liability shall not exceed the amount you paid us in the 12 months preceding the claim.
-          </P>
-          <P>
-            Liability for intent and gross negligence, for injury to life, body or health, under the Product Liability Act, and in all other cases where liability cannot be limited by law remains unaffected.
+            We may transfer these Terms, including the DPA, together with all rights and obligations under them, to a successor entity that continues to operate the Service (for example a company we form or that takes over the Koordinate business). We will notify you in writing at least 30 days before the transfer. The successor must provide at least the same level of data protection. If you object to the transfer, you may terminate your subscription with effect from the transfer date, and we will refund any fees you paid in advance for the period after that date. You may not transfer these Terms without our written consent.
           </P>
         </Section>
 
-        <Section title="12. Termination">
+        <Section title="13. Termination">
           <P>
             We may suspend or terminate your access to the Service at any time if you breach these Terms. You may cancel your subscription at any time through the account settings.
           </P>
         </Section>
 
-        <Section title="13. Governing Law and Jurisdiction">
+        <Section title="14. Governing Law and Jurisdiction">
           <P>
             These Terms are governed by the laws of the Federal Republic of Germany. The place of jurisdiction for all disputes arising from or in connection with these Terms is Berlin, Germany, to the extent permitted by law. EU consumer protection regulations remain unaffected.
           </P>
         </Section>
 
-        <Section title="14. Changes to These Terms">
+        <Section title="15. Changes to These Terms">
           <P>
             We may update these Terms from time to time. We will notify you of material changes by email or via an in-app notice at least 14 days before the changes take effect. Continued use of the Service after that date constitutes acceptance of the updated Terms.
           </P>
         </Section>
 
-        <Section title="15. Language">
+        <Section title="16. Language">
           <P>
             These Terms are available in English and German. If the versions differ, the German version prevails.
           </P>
         </Section>
 
-        <Section title="16. Contact">
+        <Section title="17. Contact">
           <P>
             For questions about these Terms, contact us at:{'\n'}{CONTACT_EMAIL}{'\n'}koordinate.app
           </P>
@@ -222,6 +238,12 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: theme.colors.headingText,
     marginBottom: theme.spacing(2),
+  },
+  subheading: {
+    fontSize: 14,
+    color: theme.colors.headingText,
+    marginTop: theme.spacing(2),
+    marginBottom: theme.spacing(1),
   },
   paragraph: {
     fontSize: 15,

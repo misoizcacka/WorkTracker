@@ -1,12 +1,12 @@
 import React from 'react';
-import { LegalPage, Section, P, Li, InlineLink } from './LegalBlocks';
+import { LegalPage, Section, P, B, Li, NumLi, InlineLink } from './LegalBlocks';
 
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 /** Deutsche Fassung der Nutzungsbedingungen. Inhalt wie in app/(guest)/terms.tsx. */
 export default function TermsDe() {
   return (
-    <LegalPage title="Nutzungsbedingungen" updated="Stand: 7. Dezember 2026">
+    <LegalPage title="Nutzungsbedingungen" updated="Stand: 24. Dezember 2026">
       <P>
         Bitte lesen Sie diese Nutzungsbedingungen („Bedingungen“) sorgfältig, bevor Sie Koordinate („der Dienst“) unter koordinate.app nutzen. Mit der Erstellung eines Kontos oder der Nutzung des Dienstes erklären Sie sich an diese Bedingungen gebunden. Wenn Sie nicht einverstanden sind, nutzen Sie den Dienst nicht.
       </P>
@@ -56,17 +56,18 @@ export default function TermsDe() {
         </P>
         <Li>die Beschäftigten gemäß Art. 13 DSGVO darüber informiert wurden, dass ihr Standort während der Arbeitssitzungen erfasst wird.</Li>
         <Li>Sie über eine Rechtsgrundlage nach dem geltenden Arbeitsrecht (z. B. § 26 BDSG oder eine Betriebsvereinbarung) für diese Überwachung verfügen.</Li>
+        <Li>Sie jede Beteiligung oder Verhandlung mit Arbeitnehmervertretungen abgeschlossen haben, die das nationale Recht vor Einführung einer Standortüberwachung vorschreibt. In Deutschland kann dies eine Betriebsvereinbarung nach § 87 BetrVG sein, in Schweden eine Verhandlung mit der Gewerkschaft nach §§ 11–14 des Mitbestimmungsgesetzes (MBL, 1976:580). Dies gilt insbesondere für die Live-Karte und die Wiedergabe von Standortverläufen.</Li>
         <Li>die Standortdaten ausschließlich für das Arbeitskräftemanagement verwendet werden.</Li>
         <Li>Sie den Beschäftigten auf Verlangen eine Kopie der Datenschutzerklärung von Koordinate oder einen Verweis darauf zur Verfügung stellen.</Li>
 
         <P>
-          <strong>Automatisches Einchecken per Geofence:</strong> In bestimmten Projekten können Sie automatisches Einchecken aktivieren. Diese Funktion checkt Beschäftigte automatisch ein, wenn sie sich einem Geofence-Radius um einen konfigurierten Einsatzort nähern. Das automatische Einchecken erfordert die ausdrückliche Einwilligung jedes Beschäftigten. Diese Einwilligung kann jederzeit widerrufen werden, ohne dass daraus Nachteile entstehen. Die App prüft die Nähe zum Geofence nur, wenn:
+          <B>Automatisches Einchecken per Geofence:</B> In bestimmten Projekten können Sie automatisches Einchecken aktivieren. Diese Funktion checkt Beschäftigte automatisch ein, wenn sie sich einem Geofence-Radius um einen konfigurierten Einsatzort nähern. Jeder Beschäftigte muss die Funktion in der App selbst aktivieren. Er kann sie jederzeit wieder ausschalten und stattdessen manuell einchecken, ohne dass ihm daraus Nachteile entstehen. Die App prüft die Nähe zum Geofence nur, wenn:
         </P>
         <Li>die Standortberechtigung des Geräts aktiviert ist,</Li>
         <Li>der Beschäftigte mindestens einem Projekt mit automatischem Einchecken zugeordnet ist, und</Li>
-        <Li>der Beschäftigte der automatischen Prüfung zugestimmt hat.</Li>
+        <Li>der Beschäftigte die Funktion in der App aktiviert hat.</Li>
         <P>
-          Als Kunde sind Sie dafür verantwortlich, die Beschäftigten vor Aktivierung dieser Funktion darüber zu informieren und die erforderliche Rechtsgrundlage sicherzustellen.
+          Als Kunde sind Sie dafür verantwortlich, die Beschäftigten vor Aktivierung dieser Funktion darüber zu informieren und eine eigene Rechtsgrundlage für diese Verarbeitung sicherzustellen. Die Aktivierung durch den Beschäftigten ist eine zusätzliche Schutzmaßnahme und sollte nicht Ihre einzige Rechtsgrundlage sein, da eine Einwilligung im Beschäftigungsverhältnis häufig nicht freiwillig erteilt wird.
         </P>
       </Section>
 
@@ -100,39 +101,44 @@ export default function TermsDe() {
       </Section>
 
       <Section title="11. Haftungsbeschränkung">
+        <NumLi n="11.1">Wir haften unbeschränkt für Vorsatz und grobe Fahrlässigkeit, für Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit, nach dem Produkthaftungsgesetz, im Rahmen einer von uns ausdrücklich übernommenen Garantie sowie in allen anderen Fällen, in denen die Haftung gesetzlich nicht beschränkt werden kann.</NumLi>
+        <NumLi n="11.2">Bei leichter Fahrlässigkeit haften wir nur bei Verletzung einer wesentlichen Vertragspflicht. Wesentliche Vertragspflichten sind solche, deren Erfüllung die ordnungsgemäße Durchführung des Vertrags überhaupt erst ermöglicht und auf deren Einhaltung Sie regelmäßig vertrauen dürfen, etwa die Bereitstellung des Dienstes und der Schutz Ihrer Daten. In diesen Fällen ist unsere Haftung auf den vorhersehbaren, vertragstypischen Schaden begrenzt.</NumLi>
+        <NumLi n="11.3">In den Fällen von 11.2 ist unsere Gesamthaftung für alle in einem Vertragsjahr entstehenden Ansprüche auf den höheren der folgenden Beträge begrenzt: (a) die Entgelte, die Sie in den 12 Monaten vor dem schadensbegründenden Ereignis an uns gezahlt haben, oder (b) 25.000 EUR.</NumLi>
+        <NumLi n="11.4">Im Übrigen ist unsere Haftung für leichte Fahrlässigkeit ausgeschlossen.</NumLi>
+        <NumLi n="11.5">Diese Beschränkungen gelten auch für die persönliche Haftung unserer gesetzlichen Vertreter, Mitarbeiter und Erfüllungsgehilfen.</NumLi>
+      </Section>
+
+      <Section title="12. Vertragsübernahme">
         <P>
-          Soweit gesetzlich zulässig, haftet Koordinate nicht für mittelbare Schäden, Begleitschäden, besondere Schäden oder Folgeschäden, die aus Ihrer Nutzung des Dienstes entstehen. Unsere Gesamthaftung ist auf den Betrag begrenzt, den Sie in den 12 Monaten vor Geltendmachung des Anspruchs an uns gezahlt haben.
-        </P>
-        <P>
-          Unberührt bleibt die Haftung für Vorsatz und grobe Fahrlässigkeit, für Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit, nach dem Produkthaftungsgesetz sowie in allen anderen Fällen, in denen die Haftung gesetzlich nicht beschränkt werden kann.
+          Wir können diese Bedingungen einschließlich des AVV mit allen Rechten und Pflichten auf einen Rechtsnachfolger übertragen, der den Dienst weiter betreibt (zum Beispiel eine von uns gegründete Gesellschaft oder ein Unternehmen, das das Geschäft von Koordinate übernimmt). Wir informieren Sie mindestens 30 Tage vor der Übertragung schriftlich. Der Rechtsnachfolger muss mindestens das gleiche Datenschutzniveau gewährleisten. Wenn Sie der Übertragung widersprechen, können Sie Ihr Abonnement zum Zeitpunkt der Übertragung kündigen; im Voraus gezahlte Entgelte für den Zeitraum danach erstatten wir Ihnen. Sie dürfen diese Bedingungen nur mit unserer schriftlichen Zustimmung übertragen.
         </P>
       </Section>
 
-      <Section title="12. Beendigung">
+      <Section title="13. Beendigung">
         <P>
           Wir können Ihren Zugang zum Dienst jederzeit sperren oder beenden, wenn Sie gegen diese Bedingungen verstoßen. Sie können Ihr Abonnement jederzeit über die Kontoeinstellungen kündigen.
         </P>
       </Section>
 
-      <Section title="13. Anwendbares Recht und Gerichtsstand">
+      <Section title="14. Anwendbares Recht und Gerichtsstand">
         <P>
           Diese Bedingungen unterliegen dem Recht der Bundesrepublik Deutschland. Gerichtsstand für alle Streitigkeiten aus oder im Zusammenhang mit diesen Bedingungen ist, soweit gesetzlich zulässig, Berlin. Verbraucherschutzvorschriften der EU bleiben unberührt.
         </P>
       </Section>
 
-      <Section title="14. Änderungen dieser Bedingungen">
+      <Section title="15. Änderungen dieser Bedingungen">
         <P>
           Wir können diese Bedingungen von Zeit zu Zeit aktualisieren. Über wesentliche Änderungen informieren wir Sie mindestens 14 Tage vor ihrem Inkrafttreten per E-Mail oder durch einen Hinweis in der App. Die weitere Nutzung des Dienstes nach diesem Zeitpunkt gilt als Zustimmung zu den geänderten Bedingungen.
         </P>
       </Section>
 
-      <Section title="15. Sprache">
+      <Section title="16. Sprache">
         <P>
           Diese Bedingungen sind auf Deutsch und auf Englisch verfügbar. Bei Abweichungen ist die deutsche Fassung maßgeblich.
         </P>
       </Section>
 
-      <Section title="16. Kontakt">
+      <Section title="17. Kontakt">
         <P>
           Bei Fragen zu diesen Bedingungen erreichen Sie uns unter:{'\n'}{CONTACT_EMAIL}{'\n'}koordinate.app
         </P>

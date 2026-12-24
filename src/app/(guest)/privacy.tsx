@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import PrivacyDe from '../../components/legal/PrivacyDe';
 
-const LAST_UPDATED = '7 December 2026';
+const LAST_UPDATED = '24 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -115,7 +115,7 @@ export default function PrivacyPolicy() {
           </P>
           <P>
             <Text fontType="bold">Legitimate interests (GDPR Art. 6(1)(f)):{'\n'}</Text>
-            Work session and location data is processed on behalf of the employing company for workforce management, payroll preparation, and project costing. The company is responsible for ensuring it has a lawful basis under applicable employment law (in Germany: §26 BDSG or a works agreement under §87 BetrVG) to conduct location monitoring of its workers.
+            Work session and location data is processed on behalf of the employing company for workforce management, payroll preparation, and project costing. The company is responsible for ensuring it has a lawful basis under applicable employment law (in Germany: §26 BDSG or a works agreement under §87 BetrVG) to conduct location monitoring of its workers, and for completing any consultation with employee representatives that national law requires (in Sweden: negotiation with the trade union under §§11–14 of the Co-Determination Act, MBL).
           </P>
           <P>
             <Text fontType="bold">Legal obligation (GDPR Art. 6(1)(c)):{'\n'}</Text>
@@ -136,7 +136,7 @@ export default function PrivacyPolicy() {
             Workers can enable an optional "automatic check-in" feature. When enabled, the app will automatically start a work session when the worker's device enters the geofence (location boundary) of an assigned work site, even if the app is not actively open. This uses the device's native geofence monitoring capability.
           </P>
           <P>
-            Automatic check-in requires a separate consent from the worker. It can be disabled at any time in the app settings. When automatic check-in is disabled, workers must manually press the check-in button to start a work session.
+            Each worker decides whether to turn automatic check-in on. It can be switched off at any time in the app settings, and the worker can always check in manually instead without any disadvantage. The worker's choice is recorded with a timestamp. The legal basis for the processing is set by the employer (see Section 3); the worker's opt-in is an additional safeguard.
           </P>
           <P>
             The same background location tracking rules apply: location is collected only during the work session (from automatic or manual check-in until check-out), and GPS location events are deleted after 90 days.
@@ -182,7 +182,9 @@ export default function PrivacyPolicy() {
           <P>
             You also have the right to lodge a complaint with your national supervisory authority (Art. 77 GDPR):{'\n'}
             • Germany: Bundesbeauftragte für den Datenschutz (BfDI) — https://www.bfdi.bund.de{'\n'}
-            • Berlin state authority: Berliner Beauftragte für Datenschutz und Informationsfreiheit — https://www.datenschutz-berlin.de
+            • Berlin state authority: Berliner Beauftragte für Datenschutz und Informationsfreiheit — https://www.datenschutz-berlin.de{'\n'}
+            • Sweden: Integritetsskyddsmyndigheten (IMY) — https://www.imy.se, imy@imy.se{'\n'}
+            You can complain to the authority in the EU country where you live or work, or where the suspected infringement took place.
           </P>
         </Section>
 

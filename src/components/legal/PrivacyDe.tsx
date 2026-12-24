@@ -6,7 +6,7 @@ const CONTACT_EMAIL = 'info@koordinate.app';
 /** Deutsche Fassung der Datenschutzerklärung. Inhalt wie in app/(guest)/privacy.tsx. */
 export default function PrivacyDe() {
   return (
-    <LegalPage title="Datenschutzerklärung" updated="Stand: 7. Dezember 2026">
+    <LegalPage title="Datenschutzerklärung" updated="Stand: 24. Dezember 2026">
       <P>
         Diese Datenschutzerklärung erklärt, wie Koordinate („wir“, „uns“) personenbezogene Daten erhebt, verwendet und schützt, wenn Sie unsere Plattform für das Arbeitskräftemanagement („der Dienst“) unter koordinate.app nutzen. Wir verpflichten uns, Ihre Privatsphäre zu schützen und die Datenschutz-Grundverordnung (DSGVO) sowie das Bundesdatenschutzgesetz (BDSG) einzuhalten.
       </P>
@@ -62,7 +62,7 @@ export default function PrivacyDe() {
         </P>
         <P>
           <B>Berechtigte Interessen (Art. 6 Abs. 1 lit. f DSGVO):{'\n'}</B>
-          Arbeitssitzungs- und Standortdaten werden im Auftrag des beschäftigenden Unternehmens für das Arbeitskräftemanagement, die Vorbereitung der Lohnabrechnung und die Projektkalkulation verarbeitet. Das Unternehmen ist dafür verantwortlich, dass es für die Standortüberwachung seiner Beschäftigten über eine Rechtsgrundlage nach dem geltenden Arbeitsrecht verfügt (in Deutschland: § 26 BDSG oder eine Betriebsvereinbarung nach § 87 BetrVG).
+          Arbeitssitzungs- und Standortdaten werden im Auftrag des beschäftigenden Unternehmens für das Arbeitskräftemanagement, die Vorbereitung der Lohnabrechnung und die Projektkalkulation verarbeitet. Das Unternehmen ist dafür verantwortlich, dass es für die Standortüberwachung seiner Beschäftigten über eine Rechtsgrundlage nach dem geltenden Arbeitsrecht verfügt (in Deutschland: § 26 BDSG oder eine Betriebsvereinbarung nach § 87 BetrVG) und dass es jede gesetzlich vorgeschriebene Beteiligung der Arbeitnehmervertretung durchgeführt hat (in Schweden: Verhandlung mit der Gewerkschaft nach §§ 11–14 des Mitbestimmungsgesetzes, MBL).
         </P>
         <P>
           <B>Rechtliche Verpflichtung (Art. 6 Abs. 1 lit. c DSGVO):{'\n'}</B>
@@ -80,7 +80,7 @@ export default function PrivacyDe() {
 
         <Sub>Automatisches Einchecken per Geofence</Sub>
         <P>
-          In bestimmten Projekten können Manager automatisches Einchecken aktivieren. Dabei wird der Beschäftigte automatisch eingecheckt, wenn er sich einem Geofence-Radius um einen konfigurierten Einsatzort nähert (und noch nicht eingecheckt ist). Das automatische Einchecken erfordert die ausdrückliche Einwilligung jedes Beschäftigten. Diese Einwilligung kann jederzeit widerrufen werden, ohne dass daraus Nachteile entstehen.
+          In bestimmten Projekten können Manager automatisches Einchecken aktivieren. Dabei wird der Beschäftigte automatisch eingecheckt, wenn er sich einem Geofence-Radius um einen konfigurierten Einsatzort nähert (und noch nicht eingecheckt ist). Jeder Beschäftigte entscheidet selbst, ob er das automatische Einchecken einschaltet. Er kann es jederzeit in den App-Einstellungen ausschalten und stattdessen manuell einchecken, ohne dass ihm daraus Nachteile entstehen. Die Entscheidung wird mit Zeitstempel protokolliert. Die Rechtsgrundlage der Verarbeitung legt der Arbeitgeber fest (siehe Abschnitt 3); die Aktivierung durch den Beschäftigten ist eine zusätzliche Schutzmaßnahme.
         </P>
         <P>
           Die automatische Prüfung auf Einchecken erfolgt nur, solange die Standortberechtigung des Geräts aktiviert ist und der Beschäftigte mindestens einem Projekt mit automatischem Einchecken zugeordnet ist. Die App sendet erst dann Check-in-Daten, wenn sich das Gerät tatsächlich im Geofence befindet.
@@ -126,7 +126,9 @@ export default function PrivacyDe() {
         <P>
           Sie haben außerdem das Recht, bei Ihrer nationalen Aufsichtsbehörde Beschwerde einzulegen (Art. 77 DSGVO):{'\n'}
           • Deutschland: Bundesbeauftragte für den Datenschutz und die Informationsfreiheit (BfDI) – https://www.bfdi.bund.de{'\n'}
-          • Landesbehörde Berlin: Berliner Beauftragte für Datenschutz und Informationsfreiheit – https://www.datenschutz-berlin.de
+          • Landesbehörde Berlin: Berliner Beauftragte für Datenschutz und Informationsfreiheit – https://www.datenschutz-berlin.de{'\n'}
+          • Schweden: Integritetsskyddsmyndigheten (IMY) – https://www.imy.se, imy@imy.se{'\n'}
+          Sie können sich bei der Aufsichtsbehörde des EU-Landes beschweren, in dem Sie wohnen oder arbeiten oder in dem der mutmaßliche Verstoß stattgefunden hat.
         </P>
       </Section>
 
