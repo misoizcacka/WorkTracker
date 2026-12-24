@@ -35,7 +35,9 @@ const PayrollReport = () => {
   const router = useRouter();
   const { t } = useTranslation();
   const { employees } = useContext(EmployeesContext) as EmployeesContextType;
-  const { userCompanyName, userCompanyCountry } = useSession();
+  const { userCompanyName, userCompanyCountry, userRole } = useSession();
+  // Hourly rates and pay are owner-only (the database also blanks them for managers).
+  const showPay = userRole === 'owner';
   const currency = getCurrencySymbol(userCompanyCountry);
   const visibleWorkerIds = useMemo(() => new Set(employees.filter(employee => employee.role === 'worker').map(employee => employee.id)), [employees]);
   const showDATEVExport = userCompanyCountry === 'DE' || userCompanyCountry === 'AT';
@@ -149,8 +151,10 @@ const PayrollReport = () => {
     ['Break Time (min)', 'Total unpaid break minutes recorded during the period.'],
     ['Correction (min)', 'Manual adjustment minutes. Positive values add payable time; negative values remove payable time.'],
     ['Payable Hours', 'Final payable hours after breaks and corrections. This is the main payroll figure.'],
-    ['Hourly Rate', 'Enter the hourly pay rate for this worker (manual entry).'],
-    ['Total Pay', 'Calculated total pay for the period (Payable Hours × Hourly Rate).'],
+    ...(showPay ? [
+      ['Hourly Rate', 'Enter the hourly pay rate for this worker (manual entry).'],
+      ['Total Pay', 'Calculated total pay for the period (Payable Hours × Hourly Rate).'],
+    ] : []),
   ];
 
   const excelColors = {
@@ -357,7 +361,7 @@ const PayrollReport = () => {
         });
       }
     }
-    payrollSheet['!autofilter'] = { ref: 'A1:H1' };
+    payrollSheet['!autofilter'] = { ref: showPay ? 'A1:H1' : 'A1:F1' };
 
     // --- Column Guide Styling ---
     styleRow(definitionsSheet, 0, 0, 1, tableHeaderStyle);
@@ -406,8 +410,10 @@ const PayrollReport = () => {
       'Pausenminuten',        // Break Minutes
       'Korrekturminuten',     // Correction Minutes
       'Abrechnungsstunden',   // Payable Hours
-      'Stundenlohn',          // Hourly Rate
-      'Gesamtbetrag'          // Total Pay
+      ...(showPay ? [
+        'Stundenlohn',        // Hourly Rate
+        'Gesamtbetrag',       // Total Pay
+      ] : []),
     ];
 
     // Helper function to format numbers German-style (comma as decimal separator)
@@ -436,8 +442,10 @@ const PayrollReport = () => {
         item.total_break_minutes.toString(),
         item.total_correction_minutes.toString(),
         formatGermanNumber(item.payable_hours),
-        formatGermanNumber(item.effective_hourly_rate),
-        formatGermanNumber(item.total_pay)
+        ...(showPay ? [
+          formatGermanNumber(item.effective_hourly_rate),
+          formatGermanNumber(item.total_pay),
+        ] : []),
       ].join(';');
     });
 
@@ -500,11 +508,13 @@ const PayrollReport = () => {
       ['Total Break Deductions (min)', totalBreakMinutes],
       ['Total Manual Corrections (min)', totalCorrectionMinutes],
       ['FINAL PAYABLE HOURS', Number(totalPayableHours.toFixed(2))],
-      ['TOTAL PAYABLE AMOUNT', `${currency}${totalPayableMoney.toFixed(2)}`],
+      ['TOTAL PAYABLE AMOUNT', showPay ? `${currency}${totalPayableMoney.toFixed(2)}` : 'Visible to the company owner only'],
       [],
       ['ADMINISTRATIVE NOTES'],
       ['• Payable Hours = (Work Hours) - (Break Time) + (Corrections).'],
-      ['• Hourly Rate and Total Pay are pre-filled from the rate timeline set per worker. Workers without a rate show blank — set their rate in the Team page.'],
+      [showPay
+        ? '• Hourly Rate and Total Pay are pre-filled from the rate timeline set per worker. Workers without a rate show blank — set their rate in the Team page.'
+        : '• Hourly rates and pay are only included in reports exported by the company owner.'],
       ['• Please ensure all entries comply with local labor regulations before processing payment.'],
     ];
     const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
@@ -513,7 +523,7 @@ const PayrollReport = () => {
     XLSX.utils.book_append_sheet(wb, summarySheet, 'Summary');
 
     const payrollRows = [
-      ['Employee Name', 'Work Hours', 'Time Off', 'Break (min)', 'Corr (min)', 'Payable Hours', 'Rate', 'Total Pay'],
+      ['Employee Name', 'Work Hours', 'Time Off', 'Break (min)', 'Corr (min)', 'Payable Hours', ...(showPay ? ['Rate', 'Total Pay'] : [])],
       ...reportData.map((item, index) => {
         const rowNum = index + 2;
         const rate = item.effective_hourly_rate ?? null;
@@ -525,10 +535,12 @@ const PayrollReport = () => {
           item.total_break_minutes,
           item.total_correction_minutes,
           Number(item.payable_hours.toFixed(2)),
-          rate !== null ? rate : '',
-          totalPay !== null
-            ? Number(totalPay.toFixed(2))
-            : { f: `F${rowNum}*G${rowNum}`, t: 'n' },
+          ...(showPay ? [
+            rate !== null ? rate : '',
+            totalPay !== null
+              ? Number(totalPay.toFixed(2))
+              : { f: `F${rowNum}*G${rowNum}`, t: 'n' },
+          ] : []),
         ];
       }),
       [],
@@ -539,8 +551,7 @@ const PayrollReport = () => {
         totalBreakMinutes,
         totalCorrectionMinutes,
         Number(totalPayableHours.toFixed(2)),
-        '',
-        { f: `SUM(H2:H${reportData.length + 1})`, t: 'n' }
+        ...(showPay ? ['', { f: `SUM(H2:H${reportData.length + 1})`, t: 'n' }] : []),
       ],
     ];
     const payrollSheet = XLSX.utils.aoa_to_sheet(payrollRows);
@@ -715,16 +726,18 @@ const PayrollReport = () => {
             <Text style={styles.statLabel} fontType="regular">{t('manager.reports.totalCorrection')}</Text>
             <Text style={styles.statValue} fontType="bold">{totalCorrectionMinutes}m</Text>
           </View>
-          <View style={[styles.statBox, styles.statDivider]}>
+          <View style={[styles.statBox, showPay && styles.statDivider]}>
             <Text style={[styles.statLabel, { color: theme.colors.primary }]} fontType="bold">{t('manager.reports.payableHours')}</Text>
             <Text style={[styles.statValue, { color: theme.colors.primary }]} fontType="bold">{totalPayableHours.toFixed(2)}h</Text>
           </View>
+          {showPay && (
           <View style={styles.statBox}>
             <Text style={[styles.statLabel, { color: theme.colors.success }]} fontType="bold">{t('manager.reports.totalPayable')}</Text>
             <Text style={[styles.statValue, { color: theme.colors.success, fontSize: 24 }]} fontType="bold">
               {currency}{totalPayableMoney.toFixed(2)}
             </Text>
           </View>
+          )}
         </View>
 
         {/* --- Payroll Table --- */}
@@ -742,8 +755,8 @@ const PayrollReport = () => {
                 <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.breakMin')}</Text>
                 <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.correctionMin')}</Text>
                 <Text style={[styles.tableHeaderText, styles.colPayable]} fontType="bold">{t('manager.reports.payableHours')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.hourlyRate')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.totalPay')}</Text>
+                {showPay && <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.hourlyRate')}</Text>}
+                {showPay && <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.totalPay')}</Text>}
                 <Text style={[styles.tableHeaderText, styles.colAction]} fontType="bold">{t('manager.reports.details')}</Text>
                 </View>
                 {loading ? (
@@ -769,7 +782,7 @@ const PayrollReport = () => {
                                 <Text style={styles.payableBadgeText} fontType="bold">{item.payable_hours.toFixed(2)}</Text>
                             </View>
                         </View>
-                        {(() => {
+                        {showPay && (() => {
                             const rate = item.effective_hourly_rate ?? null;
                             const totalPay = item.total_pay ?? null;
                             return (

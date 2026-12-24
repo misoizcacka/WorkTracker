@@ -63,7 +63,7 @@ export default function Signup() {
     }
     if (!password) {
       newErrors.password = t('signup.errors.passwordRequired');
-    } else if (password.length < 6) {
+    } else if (password.length < 10) {
       newErrors.password = t('signup.errors.passwordLength');
     }
 

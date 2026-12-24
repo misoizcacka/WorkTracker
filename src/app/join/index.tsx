@@ -1,4 +1,4 @@
-﻿import React, { useContext, useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { TextInput } from '../../components/Input';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -22,8 +22,8 @@ export default function JoinIndexScreen() {
 
   const handleContinueWithCode = async () => {
     const normalizedCode = normalizeInviteCode(inviteCode);
-    if (normalizedCode.length !== 6) {
-      setError('Enter your 6-character invite code.');
+    if (normalizedCode.length < 6 || normalizedCode.length > 8) {
+      setError('Enter the invite code from your manager (6–8 characters).');
       return;
     }
 
@@ -82,7 +82,7 @@ export default function JoinIndexScreen() {
               placeholder="AB7K92"
               autoCapitalize="characters"
               autoCorrect={false}
-              maxLength={6}
+              maxLength={8}
               placeholderTextColor={theme.colors.disabledText}
             />
 

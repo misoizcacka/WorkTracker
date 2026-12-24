@@ -190,7 +190,7 @@ export default function ManagerAccount() {
       return;
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 10) {
       Toast.show({ 
         type: 'error', 
         text1: t('manager.account.errPasswordTooShort'), 

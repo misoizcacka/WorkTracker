@@ -669,6 +669,8 @@ export default function NewManagerDashboard() {
                   <Text style={styles.financialLabel}>{t('manager.dashboard.totalPayableHours')}</Text>
                   <Text style={styles.financialValue} fontType="bold">{stats.monthToDateHours}h</Text>
                 </View>
+                {/* Pay is owner-only; managers see hours. */}
+                {isOwner && (
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
                   <Text style={styles.financialLabel}>{t('manager.dashboard.estPayroll')}</Text>
                   {stats.monthToDatePay !== null ? (
@@ -681,8 +683,9 @@ export default function NewManagerDashboard() {
                     </Text>
                   )}
                 </View>
+                )}
               </View>
-              {stats.monthToDatePay === null && (
+              {isOwner && stats.monthToDatePay === null && (
                 <Text style={styles.financialNote}>
                   {t('manager.dashboard.setRatesNote')}
                 </Text>

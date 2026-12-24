@@ -112,8 +112,8 @@ export default function Login() {
 
   const handleContinueWithCode = async () => {
     const normalizedCode = normalizeInviteCode(inviteCode);
-    if (normalizedCode.length !== 6) {
-      setErrors({ general: 'Enter your 6-character invite code.' });
+    if (normalizedCode.length < 6 || normalizedCode.length > 8) {
+      setErrors({ general: 'Enter the invite code from your manager (6–8 characters).' });
       return;
     }
 
@@ -166,7 +166,7 @@ export default function Login() {
                 placeholder="AB7K92"
                 autoCapitalize="characters"
                 autoCorrect={false}
-                maxLength={6}
+                maxLength={8}
                 placeholderTextColor={theme.colors.disabledText}
               />
 

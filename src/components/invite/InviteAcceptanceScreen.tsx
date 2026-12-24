@@ -84,8 +84,8 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
       return;
     }
 
-    if (invite.role === 'manager' && password.length < 6) {
-      setFormError('Enter a password with at least 6 characters.');
+    if (invite.role === 'manager' && password.length < 10) {
+      setFormError('Enter a password with at least 10 characters.');
       return;
     }
 
@@ -293,7 +293,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
                     />
                   </Pressable>
                 </View>
-                <Text style={styles.passwordHint} fontType="regular">Use at least 6 characters.</Text>
+                <Text style={styles.passwordHint} fontType="regular">Use at least 10 characters.</Text>
               </View>
             ) : null}
 
@@ -321,7 +321,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
 
             <Button size="lg"
               onPress={handleJoin}
-              disabled={isSubmitting || (invite.role === 'manager' && (password.length < 6 || password !== confirmPassword))}
+              disabled={isSubmitting || (invite.role === 'manager' && (password.length < 10 || password !== confirmPassword))}
               style={styles.joinButton}
             >
               {isSubmitting ? (
