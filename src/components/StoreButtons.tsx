@@ -1,7 +1,7 @@
 import { Image, View, StyleSheet, Pressable, Linking } from 'react-native';
 
-const APPLE_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL || 'https://apps.apple.com/app/id0000000000';
-const GOOGLE_PLAY_URL = process.env.EXPO_PUBLIC_PLAY_STORE_URL || 'https://play.google.com/store/apps/details?id=app.koord';
+const APPLE_STORE_URL = process.env.EXPO_PUBLIC_APP_STORE_URL || 'https://apps.apple.com/app/id6839290748';
+const GOOGLE_PLAY_URL = process.env.EXPO_PUBLIC_PLAY_STORE_URL || 'https://play.google.com/store/apps/details?id=app.koordinate';
 
 const APPLE_BADGE_IMG = 'https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg';
 const GOOGLE_BADGE_IMG = 'https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png';

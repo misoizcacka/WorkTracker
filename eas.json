@@ -21,7 +21,7 @@
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_aV245HX9cDMwYIMbXuvgAw_NHBGt7pA",
         "EXPO_PUBLIC_APP_DOMAIN": "koordinate.app",
         "EXPO_PUBLIC_PLAY_STORE_URL": "https://play.google.com/store/apps/details?id=app.koordinate",
-        "EXPO_PUBLIC_APP_STORE_URL": "https://apps.apple.com/app/id0000000000",
+        "EXPO_PUBLIC_APP_STORE_URL": "https://apps.apple.com/app/id6839290748",
         "EXPO_PUBLIC_APP_ENV": "development"
       }
     },
@@ -36,7 +36,7 @@
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_aV245HX9cDMwYIMbXuvgAw_NHBGt7pA",
         "EXPO_PUBLIC_APP_DOMAIN": "koordinate.app",
         "EXPO_PUBLIC_PLAY_STORE_URL": "https://play.google.com/store/apps/details?id=app.koordinate",
-        "EXPO_PUBLIC_APP_STORE_URL": "https://apps.apple.com/app/id0000000000",
+        "EXPO_PUBLIC_APP_STORE_URL": "https://apps.apple.com/app/id6839290748",
         "EXPO_PUBLIC_APP_ENV": "preview",
         "EXPO_PUBLIC_GOOGLE_MAPS_KEY": "AIzaSyDE81zzchDXalQuGapH-E8tBBjnN9fT304",
         "ORG_GRADLE_PROJECT_reactNativeEnableLTO": "false"
@@ -50,7 +50,7 @@
         "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HJmicFu3JWyNhPS8KCFwJg_tk84Y-0p",
         "EXPO_PUBLIC_APP_DOMAIN": "koordinate.app",
         "EXPO_PUBLIC_PLAY_STORE_URL": "https://play.google.com/store/apps/details?id=app.koordinate",
-        "EXPO_PUBLIC_APP_STORE_URL": "https://apps.apple.com/app/id0000000000",
+        "EXPO_PUBLIC_APP_STORE_URL": "https://apps.apple.com/app/id6839290748",
         "EXPO_PUBLIC_APP_ENV": "production",
         "EXPO_PUBLIC_GOOGLE_MAPS_KEY": "AIzaSyAOvOiZK_cawi51tbnd9UJtaxfMFal1m5g"
       }
