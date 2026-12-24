@@ -68,15 +68,13 @@ export default function ManagerEmployees() {
 
   const fixedColumnWidths = {
     avatar: 60,
-    employeeNumber: 120,
-    status: 100,
     role: 100,
     joined: 150, // Increased from 120
     actions: 60,
   };
 
   const flexibleColumnMinLengths = {
-    name: 100, // Reduced from 150
+    name: 200, // Name, employee number and (only when unusual) a status badge
     reportingTo: 150,
   };
 
@@ -353,12 +351,21 @@ export default function ManagerEmployees() {
         <View style={[styles.tableCell, { width: fixedColumnWidths.avatar }]}>
           <UserAvatar avatarUrl={item.avatar_url} size={40} />
         </View>
-        <Text style={[styles.tableCellText, { flex: 1, minWidth: flexibleColumnMinLengths.name }]} numberOfLines={1} ellipsizeMode="tail">{item.full_name}</Text>
-        <Text style={[styles.tableCellText, { width: fixedColumnWidths.employeeNumber }]} numberOfLines={1} ellipsizeMode="tail">{(item as Employee).employee_number || t('manager.employees.notAvailable')}</Text>
-        <View style={[styles.tableCell, { width: fixedColumnWidths.status }]}>
-          <View style={[styles.statusBadge, { backgroundColor: statusStyle.color }]}>
-            <Text style={styles.statusText} fontType="regular">{statusStyle.text}</Text>
+        <View style={[styles.nameCell, { flex: 1, minWidth: flexibleColumnMinLengths.name }]}>
+          <View style={styles.nameLine}>
+            <Text style={[styles.nameText, item.status === 'disabled' && styles.nameTextMuted]} fontType="medium" numberOfLines={1} ellipsizeMode="tail">{item.full_name}</Text>
+            {/* Only unusual states get a badge; active is the normal case. */}
+            {item.status !== 'active' && (
+              <View style={[styles.statusBadge, { backgroundColor: statusStyle.color }]}>
+                <Text style={styles.statusText} fontType="regular">{statusStyle.text}</Text>
+              </View>
+            )}
           </View>
+          {(item as Employee).employee_number ? (
+            <Text style={styles.employeeNumberText} fontType="regular" numberOfLines={1}>
+              #{(item as Employee).employee_number}
+            </Text>
+          ) : null}
         </View>
         <Text style={[styles.tableCellText, { width: fixedColumnWidths.role }]} numberOfLines={1} ellipsizeMode="tail">{getRoleLabel(item.role)}</Text>
         <Text style={[styles.tableCellText, { width: fixedColumnWidths.joined }]} numberOfLines={1} ellipsizeMode="tail">{moment(item.created_at).format("MMM D, YYYY")}</Text>
@@ -379,9 +386,7 @@ export default function ManagerEmployees() {
   const TableHeader = () => (
     <View style={styles.tableHeaderRow}>
       <View style={[styles.tableHeaderSpacer, { width: fixedColumnWidths.avatar }]} />
-      <Text style={[styles.tableHeaderCell, { flex: 1, minWidth: flexibleColumnMinLengths.name }]} fontType="bold">{t('manager.employees.colName')}</Text>
-      <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.employeeNumber }]} fontType="bold">{t('manager.employees.colEmployeeNumber')}</Text>
-      <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.status }]} fontType="bold">{t('manager.employees.colStatus')}</Text>
+      <Text style={[styles.tableHeaderCell, styles.tableHeaderCellLeft, { flex: 1, minWidth: flexibleColumnMinLengths.name }]} fontType="bold">{t('manager.employees.colName')}</Text>
       <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.role }]} fontType="bold">{t('manager.employees.colRole')}</Text>
       <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.joined }]} fontType="bold">{t('manager.employees.colJoined')}</Text>
       <Text style={[styles.tableHeaderCell, { flex: 1, minWidth: flexibleColumnMinLengths.reportingTo }]} fontType="bold">{t('manager.employees.colReportingTo')}</Text>
@@ -925,6 +930,32 @@ const styles = StyleSheet.create({
   },
   tableHeaderSpacer: {
     padding: theme.spacing(2),
+  },
+  tableHeaderCellLeft: {
+    textAlign: 'left',
+  },
+  nameCell: {
+    paddingVertical: theme.spacing(1.5),
+    paddingHorizontal: theme.spacing(2),
+    justifyContent: 'center',
+  },
+  nameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+  },
+  nameText: {
+    flexShrink: 1,
+    color: theme.colors.headingText,
+    fontSize: theme.fontSizes.md,
+  },
+  nameTextMuted: {
+    color: theme.colors.disabledText,
+  },
+  employeeNumberText: {
+    marginTop: 2,
+    color: theme.colors.bodyText,
+    fontSize: theme.fontSizes.xs,
   },
   // tableHeaderCellAvatar removed
   // tableHeaderCellActions removed

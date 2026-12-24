@@ -18,6 +18,7 @@ import CrossPlatformDatePicker from '../../components/CrossPlatformDatePicker';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '~/context/AuthContext';
 import Toast from 'react-native-toast-message';
+import { RowActionsMenu } from '../../components/RowActionsMenu';
 
 const TimeOffPage = () => {
   const { employees } = useContext(EmployeesContext)!;
@@ -400,14 +401,13 @@ const TimeOffPage = () => {
                           </View>
                           <View style={localStyles.tableCellActions}>
                             {isEditable ? (
-                              <>
-                                <TouchableOpacity onPress={() => openEditModal(record)} style={localStyles.actionButton}>
-                                  <Ionicons name="pencil-outline" size={16} color={theme.colors.iconColor} />
-                                </TouchableOpacity>
-                                <TouchableOpacity onPress={() => handleDelete(record)} style={[localStyles.actionButton, { marginLeft: 8 }]}>
-                                  <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
-                                </TouchableOpacity>
-                              </>
+                              <RowActionsMenu
+                                accessibilityLabel={t('manager.employees.moreActions')}
+                                actions={[
+                                  { key: 'edit', label: t('manager.employees.actionEdit'), icon: 'pencil-outline', onPress: () => openEditModal(record) },
+                                  { key: 'delete', label: t('manager.employees.actionDelete'), icon: 'trash-outline', tone: 'danger', onPress: () => handleDelete(record) },
+                                ]}
+                              />
                             ) : (
                               <Ionicons name="lock-closed" size={16} color={theme.colors.disabledText} />
                             )}
@@ -806,7 +806,7 @@ const localStyles = StyleSheet.create({
     paddingHorizontal: theme.spacing(1),
   },
   tableHeaderCellActions: {
-    width: 80,
+    width: 60,
   },
   recordsListContent: { paddingBottom: theme.spacing(2) },
   tableRow: {
@@ -826,12 +826,10 @@ const localStyles = StyleSheet.create({
     color: theme.colors.bodyText,
   },
   tableCellActions: {
-    width: 80,
+    width: 60,
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  actionButton: {
-    padding: theme.spacing(1),
+    justifyContent: 'center',
   },
   statusBadge: {
     flexDirection: 'row',
