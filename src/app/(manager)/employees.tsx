@@ -21,6 +21,7 @@ import UserAvatar from "../../components/UserAvatar";
 import { useSession } from "../../context/AuthContext";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import HourlyRateModal from "../../components/HourlyRateModal";
+import { RowActionsMenu, RowAction } from "../../components/RowActionsMenu";
 import { useTranslation } from 'react-i18next';
 
 
@@ -71,7 +72,7 @@ export default function ManagerEmployees() {
     status: 100,
     role: 100,
     joined: 150, // Increased from 120
-    actions: 170,
+    actions: 60,
   };
 
   const flexibleColumnMinLengths = {
@@ -291,6 +292,56 @@ export default function ManagerEmployees() {
     { label: t('manager.employees.filterDisabled'), value: 'Disabled' },
   ];
 
+  const handleEnable = (employee: Employee) => {
+    if (employee.role === 'worker' && seatsUsed >= effectiveSeatLimit) {
+      Toast.show({ type: 'error', text1: t('manager.employees.seatLimitReached'), text2: t('manager.employees.seatLimitEnableToast') });
+      return;
+    }
+    enableEmployee(employee.id).catch(err => {
+      Toast.show({
+        type: 'error',
+        text1: t('manager.employees.errorTitle'),
+        text2: err.message || t('manager.employees.failedToEnableEmployee')
+      });
+    });
+  };
+
+  // Items for the three-dots menu. Actions that don't apply to a row are left out.
+  const getRowActions = (
+    item: CombinedEmployeeType & { token?: string },
+    isPendingInvite: boolean,
+    isCurrentUser: boolean,
+  ): RowAction[] => {
+    if (isPendingInvite) {
+      return [
+        { key: 'invite', label: t('manager.employees.actionInviteCode'), icon: 'link-outline', onPress: () => handleSharePendingInvite(item) },
+        { key: 'cancel', label: t('manager.employees.actionCancelInvite'), icon: 'close-circle-outline', tone: 'danger', onPress: () => handleCancelPending(item) },
+      ];
+    }
+
+    const employee = item as Employee;
+    const actions: RowAction[] = [
+      { key: 'edit', label: t('manager.employees.actionEdit'), icon: 'pencil-outline', onPress: () => handleEdit(employee) },
+    ];
+    if (!isCurrentUser) {
+      actions.push({ key: 'invite', label: t('manager.employees.actionInviteCode'), icon: 'link-outline', disabled: loading, onPress: () => handleGenerateAccessLink(employee) });
+    }
+    if (isOwner && employee.role === 'worker') {
+      actions.push({
+        key: 'rate',
+        label: t('manager.employees.actionHourlyRate'),
+        icon: 'cash-outline',
+        onPress: () => { setSelectedRateEmployee(employee); setHourlyRateModalVisible(true); },
+      });
+    }
+    if (employee.status === 'disabled') {
+      actions.push({ key: 'enable', label: t('manager.employees.actionEnable'), icon: 'checkmark-circle-outline', tone: 'success', onPress: () => handleEnable(employee) });
+    } else {
+      actions.push({ key: 'delete', label: t('manager.employees.actionDelete'), icon: 'trash-outline', tone: 'danger', onPress: () => handleDelete(employee) });
+    }
+    return actions;
+  };
+
   const renderEmployeeRow = (item: CombinedEmployeeType & { token?: string }) => {
     const statusStyle = getStatusStyle(item.status as Employee['status']); // Cast status for getStatusStyle
     const isPendingInvite = item.status === 'pending';
@@ -315,72 +366,11 @@ export default function ManagerEmployees() {
             {item.role === 'manager' ? t('manager.employees.notAvailable') : (item.reporting_to ? (getEmployeeById(item.reporting_to)?.full_name || t('manager.employees.notAvailable')) : t('manager.employees.notAvailable'))}
         </Text>
         <View style={[styles.tableCellActions, { width: fixedColumnWidths.actions }]}>
-          {/* Share/Access Link - enabled for pending invites OR active employees (except yourself) */}
-          <TouchableOpacity
-            onPress={() => isPendingInvite ? handleSharePendingInvite(item) : handleGenerateAccessLink(item as Employee)}
-            style={[styles.actionButton, (isPendingInvite || isCurrentUser) && !isPendingInvite && { opacity: 0.35 }]}
-            disabled={!isPendingInvite && isCurrentUser}
-          >
-            <Ionicons name="link-outline" size={16} color={theme.colors.iconColor} />
-          </TouchableOpacity>
-          
-          {/* Hourly Rate - only for workers, only by owner */}
-          <TouchableOpacity
-            onPress={() => { setSelectedRateEmployee(item as Employee); setHourlyRateModalVisible(true); }}
-            style={[styles.actionButton, (isPendingInvite || !isOwner || (item as Employee).role !== 'worker') && { opacity: 0.35 }]}
-            disabled={isPendingInvite || !isOwner || (item as Employee).role !== 'worker'}
-          >
-            <Ionicons name="cash-outline" size={16} color={theme.colors.iconColor} />
-          </TouchableOpacity>
-          
-          {/* Edit - only for active employees */}
-          <TouchableOpacity 
-            onPress={() => handleEdit(item as Employee)} 
-            style={[styles.actionButton, isPendingInvite && { opacity: 0.35 }]}
-            disabled={isPendingInvite}
-          >
-            <Ionicons name="pencil-outline" size={16} color={theme.colors.iconColor} />
-          </TouchableOpacity>
-          
-          {/* Delete/Cancel/Enable - pending invites show cancel with loading, disabled employees show enable, active show delete */}
-          <TouchableOpacity 
-            onPress={() => {
-              if (isPendingInvite) {
-                handleCancelPending(item);
-              } else if ((item as Employee).status === 'disabled') {
-                // Enable disabled employee (check seats first)
-                if ((item as Employee).role === 'worker' && seatsUsed >= effectiveSeatLimit) {
-                  Toast.show({ type: 'error', text1: t('manager.employees.seatLimitReached'), text2: t('manager.employees.seatLimitEnableToast') });
-                  return;
-                }
-                enableEmployee((item as Employee).id).catch(err => {
-                  Toast.show({ 
-                    type: 'error', 
-                    text1: t('manager.employees.errorTitle'), 
-                    text2: err.message || t('manager.employees.failedToEnableEmployee')
-                  });
-                });
-              } else {
-                handleDelete(item as Employee);
-              }
-            }}
-            style={[
-              styles.actionButton, 
-              (item as Employee).status === 'disabled' ? styles.actionButtonSuccess : styles.actionButtonDanger,
-              (item as Employee).status === 'disabled' && (item as Employee).role === 'worker' && seatsUsed >= effectiveSeatLimit && { opacity: 0.35 }
-            ]}
-            disabled={(isPendingInvite && isCancellingInvite === item.id) || ((item as Employee).status === 'disabled' && (item as Employee).role === 'worker' && seatsUsed >= effectiveSeatLimit)}
-          >
-            {isPendingInvite && isCancellingInvite === item.id ? (
-              <ActivityIndicator size="small" color={theme.colors.danger} />
-            ) : (
-              <Ionicons 
-                name={isPendingInvite ? "close-circle-outline" : (item as Employee).status === 'disabled' ? "checkmark-circle-outline" : "trash-outline"} 
-                size={16} 
-                color={(item as Employee).status === 'disabled' ? theme.colors.success : theme.colors.danger} 
-              />
-            )}
-          </TouchableOpacity>
+          <RowActionsMenu
+            accessibilityLabel={t('manager.employees.moreActions')}
+            loading={isPendingInvite && isCancellingInvite === item.id}
+            actions={getRowActions(item, isPendingInvite, isCurrentUser)}
+          />
         </View>
       </View>
     );

@@ -196,7 +196,7 @@ const EditPersonModal: React.FC<EditPersonModalProps> = ({ visible, onClose, emp
                 </View>
 
                 {/* Only show email field when it's a real email, not an internal placeholder */}
-                {email && !email.includes('@koord.local') && (
+                {!!email && !email.includes('@koord.local') && (
                   <View style={styles.inputGroup}>
                     <Text style={styles.label} fontType="bold">{t('manager.account.emailAddress')}</Text>
                     <TextInput
