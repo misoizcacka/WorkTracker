@@ -366,7 +366,7 @@
       "autoCheckoutPermissionMessage": "La sortie automatique a besoin de l'accès à votre position en permanence et des notifications. Autorisez les deux dans les réglages, puis réactivez-la.",
       "cannotSignOut": "Déconnexion impossible",
       "checkOutFirst": "Veuillez terminer votre session de travail en cours avant de vous déconnecter.",
-      "dataRights": "Droits sur les données (privacy@koordinate.app)",
+      "dataRights": "Droits sur les données (info@koordinate.app)",
       "version": "v{{version}}",
       "privacyPolicy": "Politique de confidentialité",
       "language": "Langue",

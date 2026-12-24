@@ -366,7 +366,7 @@
       "autoCheckoutPermissionMessage": "Automatisches Auschecken braucht immer Zugriff auf Ihren Standort und Benachrichtigungen. Bitte erlauben Sie beides in den Einstellungen und schalten Sie es dann wieder ein.",
       "cannotSignOut": "Abmeldung nicht möglich",
       "checkOutFirst": "Bitte beenden Sie zuerst Ihre aktuelle Arbeitssitzung.",
-      "dataRights": "Datenschutzrechte (privacy@koordinate.app)",
+      "dataRights": "Datenschutzrechte (info@koordinate.app)",
       "version": "v{{version}}",
       "privacyPolicy": "Datenschutzrichtlinie",
       "legalNotice": "Impressum",

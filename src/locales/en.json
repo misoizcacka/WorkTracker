@@ -356,7 +356,7 @@
       "logOut": "Log Out",
       "cannotSignOut": "Cannot Sign Out",
       "checkOutFirst": "Please check out from your current work session before signing out.",
-      "dataRights": "Your Data Rights (privacy@koordinate.app)",
+      "dataRights": "Your Data Rights (info@koordinate.app)",
       "version": "v{{version}}",
       "privacyPolicy": "Privacy Policy",
       "legalNotice": "Legal Notice (Impressum)",

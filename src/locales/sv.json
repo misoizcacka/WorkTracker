@@ -366,7 +366,7 @@
       "autoCheckoutPermissionMessage": "Automatisk utcheckning behöver platsåtkomst hela tiden och aviseringar. Tillåt båda i inställningarna och slå sedan på den igen.",
       "cannotSignOut": "Kan inte logga ut",
       "checkOutFirst": "Vänligen checka ut från din nuvarande arbetssession innan du loggar ut.",
-      "dataRights": "Datarättigheter (privacy@koordinate.app)",
+      "dataRights": "Datarättigheter (info@koordinate.app)",
       "version": "v{{version}}",
       "privacyPolicy": "Integritetspolicy",
       "language": "Språk",

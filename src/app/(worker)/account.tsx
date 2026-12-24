@@ -382,11 +382,11 @@ export default function WorkerAccountScreen() {
             {/* Data Rights */}
             <TouchableOpacity
               style={styles.privacyRow}
-              onPress={() => Linking.openURL('mailto:privacy@koordinate.app?subject=Data Request')}
+              onPress={() => Linking.openURL('mailto:info@koordinate.app?subject=Data Request')}
               activeOpacity={0.7}
             >
               <Ionicons name="document-text-outline" size={16} color={theme.colors.primary} />
-              <Text style={styles.privacyText} fontType="regular">{t('worker.account.dataRights', { defaultValue: 'Your Data Rights (privacy@koordinate.app)' })}</Text>
+              <Text style={styles.privacyText} fontType="regular">{t('worker.account.dataRights', { defaultValue: 'Your Data Rights (info@koordinate.app)' })}</Text>
               <Ionicons name="open-outline" size={14} color={theme.colors.disabledText} />
             </TouchableOpacity>
 
