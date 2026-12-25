@@ -557,6 +557,14 @@ class PeriodicLocationTrackingService : Service() {
             return START_NOT_STICKY
         }
 
+        if (TrackingStarter.isPaused(this)) {
+            // On a break: whatever started us (sticky restart, boot, alarm, geofence), record nothing.
+            Log.d("PeriodicLocationTrackingService", "Session is on a break - stopping.")
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         val action = intent?.action
         if (action == Constants.ACTION_AUTO_CHECKIN) {
             // A session is already tracked: nothing to check.

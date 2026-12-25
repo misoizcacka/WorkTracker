@@ -45,6 +45,58 @@ object TrackingStarter {
         context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
             .getString(Constants.KEY_SESSION_ID, null)
 
+    /** True while the tracked session is on a break: the session stays open, nothing is recorded. */
+    fun isPaused(context: Context): Boolean =
+        context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(Constants.KEY_TRACKING_PAUSED, false)
+
+    /**
+     * Break: stops location recording but keeps the session (so auto check-in stays off and
+     * resume() continues the same session). The paused flag makes every restart path (service
+     * restart, boot, alarms, geofence broadcasts) stay quiet until resume() or stop().
+     * Returns false if no session is tracked.
+     */
+    fun pause(context: Context): Boolean {
+        synchronized(stopLock) {
+            if (!isTrackingSession(context)) return false
+            val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit()
+                .putBoolean(Constants.KEY_TRACKING_PAUSED, true)
+                .remove(Constants.SHARED_PREFS_KEY_IS_EXIT_PENDING)
+                .commit()
+            context.stopService(Intent(context, PeriodicLocationTrackingService::class.java))
+            BackgroundLocationManager.stopPeriodicUpdates(context)
+            // The worker may leave the site on a break: after the break automatic check-out
+            // needs a fresh arrival at the last site before it can trigger.
+            AutoCheckOutManager.onTrackingStopped(context)
+        }
+        // Session geofences; auto check-in geofences are not registered during a session.
+        LocationServices.getGeofencingClient(context).removeGeofences(geofencePendingIntent(context))
+        LocationFileLogger.i(context, TAG, "Break started: location recording paused.")
+        return true
+    }
+
+    /** Ends a break: clears the paused flag and starts the tracking service for the same session. */
+    fun resume(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+        synchronized(stopLock) {
+            if (!isTrackingSession(context)) return false
+            prefs.edit().remove(Constants.KEY_TRACKING_PAUSED).commit()
+        }
+        currentSessionId(context)?.takeIf { it.isNotEmpty() }?.let { AutoCheckOutManager.onTrackingStart(context, it) }
+        SessionStateWorker.enqueue(context)
+        val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
+            prefs.getString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, null)?.let { putExtra("geofence_data", it) }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.startForegroundService(serviceIntent)
+        } else {
+            context.startService(serviceIntent)
+        }
+        LocationFileLogger.i(context, TAG, "Break ended: location recording resumed.")
+        return true
+    }
+
     /**
      * Saves the session details and starts the tracking service. Device credentials must already
      * be stored with DeviceAuthenticator. Throws if Android refuses to start the foreground service.
@@ -77,6 +129,8 @@ object TrackingStarter {
             if (!isSameSession) {
                 remove(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE)
                 remove(Constants.SHARED_PREFS_KEY_IS_EXIT_PENDING)
+                // A break belongs to its session.
+                remove(Constants.KEY_TRACKING_PAUSED)
                 // Per-site inside/outside state now survives re-registration, so a new
                 // session has to clear it here.
                 prefs.all.keys.filter { it.startsWith("manual_inside_") }.forEach { remove(it) }
@@ -100,6 +154,12 @@ object TrackingStarter {
 
         // Notices a check-out made elsewhere (web, another device). Before the service start, which can throw.
         SessionStateWorker.enqueue(context)
+
+        if (isPaused(context)) {
+            // The app calls start() again when it reopens. During a break that must not resume recording.
+            Log.d(TAG, "start() during a break: session saved, recording stays paused.")
+            return
+        }
 
         val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
             putExtra("geofence_data", geofenceAssignments)

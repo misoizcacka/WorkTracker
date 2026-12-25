@@ -37,6 +37,12 @@ class BootReceiver : BroadcastReceiver() {
         }
 
         Log.d("BootReceiver", "Resuming tracking service for worker: $workerId")
+        if (TrackingStarter.isPaused(context)) {
+            // On a break: the session stays open, recording resumes when the worker ends the break.
+            Log.d("BootReceiver", "Session is on a break - not restarting tracking.")
+            SessionStateWorker.enqueue(context)
+            return
+        }
         val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
             putExtra("geofence_data", geofenceJson)
         }

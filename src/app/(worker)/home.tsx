@@ -70,7 +70,7 @@ export default function Home() {
   // iOS only: seconds since last native location tick â€” >600 means process was force-swiped
   const [trackingGapSeconds, setTrackingGapSeconds] = useState<number | null>(null);
 
-  const { processedAssignments, loadAssignmentsForDate, loadWorkSessionsForDate, isLoading: assignmentsLoading, activeWorkSession, loadedWorkSessions, startWorkSession, endWorkSession, lastCheckoutAssignmentId, isOffline, isSyncingToCloud } = useAssignments();
+  const { processedAssignments, loadAssignmentsForDate, loadWorkSessionsForDate, isLoading: assignmentsLoading, activeWorkSession, loadedWorkSessions, startWorkSession, endWorkSession, lastCheckoutAssignmentId, isOffline, isSyncingToCloud, activeBreaks, breaksLoaded, isOnBreak, startBreak, endBreak } = useAssignments();
 
   const isDataLoading = assignmentsLoading || projectsLoading;
   const DEFAULT_RADIUS = 150; // meters â€” fallback when no per-project radius is set
@@ -531,6 +531,8 @@ export default function Home() {
   }, [user?.id, userCompanyId, deviceToken, deviceSecret, checkedIn]);
 
   const startedSessionIdRef = useRef<string | null>(null);
+  const isOnBreakRef = useRef(isOnBreak);
+  isOnBreakRef.current = isOnBreak;
 
   useEffect(() => {
     const sessionId = activeWorkSession?.id ?? null;
@@ -543,6 +545,10 @@ export default function Home() {
       return;
     }
     if (backgroundGeofenceAssignments.length === 0) {
+      return;
+    }
+    // Wait until the session's breaks are known, so a reopened app doesn't record during a break.
+    if (!breaksLoaded) {
       return;
     }
 
@@ -565,6 +571,11 @@ export default function Home() {
     )
       .then(() => {
         console.log('Background location tracking started successfully');
+        // Reopened during a break: native code keeps a stored break paused, but if its state was
+        // lost (reinstall), pause it here.
+        if (isOnBreakRef.current) {
+          BackgroundLocation.pause().catch(() => {});
+        }
         // Don't show toast here - iOS shows system notification, and this effect runs on app reopen/language change
         // Toast is shown only during actual check-in (see handleCheckIn)
       })
@@ -576,7 +587,7 @@ export default function Home() {
           t('worker.home.trackingErrorMsg', { defaultValue: 'Location tracking failed to start. Please check out and check in again.' })
         );
       });
-  }, [activeWorkSession?.id, backgroundGeofenceAssignments, checkedIn, deviceSecret, deviceToken, user?.id, userCompanyId]);
+  }, [activeWorkSession?.id, backgroundGeofenceAssignments, checkedIn, deviceSecret, deviceToken, user?.id, userCompanyId, breaksLoaded]);
 
   const handleCheckIn = async () => {
     if (checkedIn || !relevantAssignment || !targetProjectLocation) return;
@@ -766,6 +777,7 @@ export default function Home() {
     try {
       await endWorkSession(activeWorkSession.id, currentLocation, breakMinutes);
       await BackgroundLocation.stop();
+      await cancelBreakReminder();
       startedSessionIdRef.current = null;
       Toast.show({ type: 'info', text1: t('worker.home.checkedOutToast'), text2: t('worker.home.checkedOutToastSub', { name: projectLocationName }) });
       setElapsedTime(0);
@@ -786,6 +798,68 @@ export default function Home() {
     pendingCheckoutLocationRef.current = null;
     checkoutLocationPromiseRef.current = null;
   };
+
+  // ---- Break button ----
+  const BREAK_REMINDER_MINUTES = 60;
+  const breakReminderIdRef = useRef<string | null>(null);
+  const [isTogglingBreak, setIsTogglingBreak] = useState(false);
+
+  const cancelBreakReminder = async () => {
+    const id = breakReminderIdRef.current;
+    breakReminderIdRef.current = null;
+    if (id) {
+      try { await Notifications.cancelScheduledNotificationAsync(id); } catch {}
+    }
+  };
+
+  const handleStartBreak = async () => {
+    if (!activeWorkSession || isOnBreak || isTogglingBreak) return;
+    setIsTogglingBreak(true);
+    try {
+      await startBreak();
+      Toast.show({ type: 'info', text1: t('worker.home.breakStartedToast'), text2: t('worker.home.breakStartedToastSub') });
+      try {
+        breakReminderIdRef.current = await Notifications.scheduleNotificationAsync({
+          content: {
+            title: t('worker.home.breakReminderTitle'),
+            body: t('worker.home.breakReminderBody', { minutes: BREAK_REMINDER_MINUTES }),
+          },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: BREAK_REMINDER_MINUTES * 60 },
+        });
+      } catch {
+        // No notification permission: the break still works.
+      }
+    } catch (err: any) {
+      Alert.alert(t('worker.home.breakFailed'), err?.message ?? '');
+    } finally {
+      setIsTogglingBreak(false);
+    }
+  };
+
+  const handleEndBreak = async () => {
+    if (!isOnBreak || isTogglingBreak) return;
+    setIsTogglingBreak(true);
+    try {
+      await endBreak();
+      await cancelBreakReminder();
+      Toast.show({ type: 'success', text1: t('worker.home.breakEndedToast') });
+    } catch (err: any) {
+      Alert.alert(t('worker.home.breakFailed'), err?.message ?? '');
+    } finally {
+      setIsTogglingBreak(false);
+    }
+  };
+
+  // Minutes recorded with the break button (an open break counts up to now). The session timer
+  // re-renders this screen every second, which keeps the numbers current.
+  const nowForBreaks = Date.now();
+  const recordedBreakMinutes = Math.round(activeBreaks.reduce((sum, b) => {
+    const start = new Date(b.start_time).getTime();
+    const end = b.end_time ? new Date(b.end_time).getTime() : nowForBreaks;
+    return sum + Math.max(0, end - start);
+  }, 0) / 60000);
+  const openBreak = activeBreaks.find(b => !b.end_time) ?? null;
+  const breakElapsedSeconds = openBreak ? Math.max(0, Math.floor((nowForBreaks - new Date(openBreak.start_time).getTime()) / 1000)) : 0;
 
   const handleNavigate = () => {
     if (!targetProjectLocation) return;
@@ -962,16 +1036,33 @@ export default function Home() {
             </View>
           )}
 
+          {stableCheckedIn && isOnBreak && (
+            <View style={styles.breakBanner}>
+              <Ionicons name="cafe-outline" size={16} color="#92400E" />
+              <Text style={styles.breakBannerText} fontType="medium">
+                {t('worker.home.onBreakBanner', { time: openBreak ? moment(openBreak.start_time).format('HH:mm') : '' })}
+              </Text>
+            </View>
+          )}
+
           <View style={styles.circleSection}>
-            <View style={[styles.circleOuter, stableCheckedIn ? styles.circleOuterCheckedIn : circleButtonActive ? styles.circleOuterReady : styles.circleOuterFar]}>
+            <View style={[styles.circleOuter, stableCheckedIn ? (isOnBreak ? styles.circleOuterOnBreak : styles.circleOuterCheckedIn) : circleButtonActive ? styles.circleOuterReady : styles.circleOuterFar]}>
               <TouchableOpacity
-                onPress={stableCheckedIn ? handleCheckOut : handleCheckIn}
-                disabled={isDisabled || (!isNearby && !stableCheckedIn) || buttonDisabled || isActuallyProcessing}
-                style={[styles.circleButton, stableCheckedIn ? styles.circleButtonCheckedIn : circleButtonActive ? styles.circleButtonReady : styles.circleButtonFar]}
+                onPress={stableCheckedIn ? (isOnBreak ? handleEndBreak : handleCheckOut) : handleCheckIn}
+                disabled={isDisabled || (!isNearby && !stableCheckedIn) || buttonDisabled || isActuallyProcessing || isTogglingBreak}
+                style={[styles.circleButton, stableCheckedIn ? (isOnBreak ? styles.circleButtonOnBreak : styles.circleButtonCheckedIn) : circleButtonActive ? styles.circleButtonReady : styles.circleButtonFar]}
                 activeOpacity={0.85}
               >
-                {isActuallyProcessing ? (
+                {isActuallyProcessing || isTogglingBreak ? (
                   <ActivityIndicator size="large" color="#fff" />
+                ) : stableCheckedIn && isOnBreak ? (
+                  <>
+                    <Ionicons name="cafe" size={22} color="rgba(255,255,255,0.85)" />
+                    <Text style={styles.circleTimer} fontType="medium">
+                      {`${Math.floor(breakElapsedSeconds / 3600).toString().padStart(2, '0')}:${Math.floor((breakElapsedSeconds % 3600) / 60).toString().padStart(2, '0')}:${(breakElapsedSeconds % 60).toString().padStart(2, '0')}`}
+                    </Text>
+                    <Text style={styles.circleSubLabel}>{t('worker.home.onBreak')}</Text>
+                  </>
                 ) : stableCheckedIn && sessionStartTime ? (
                   <>
                     <Text style={styles.circleTimer} fontType="medium">
@@ -987,14 +1078,34 @@ export default function Home() {
               </TouchableOpacity>
             </View>
             {stableCheckedIn && (
-              <TouchableOpacity
-                onPress={handleCheckOut}
-                disabled={buttonDisabled || isActuallyProcessing}
-                style={styles.checkOutButton}
-              >
-                <Ionicons name="stop-circle-outline" size={18} color="#fff" />
-                <Text style={styles.checkOutButtonText} fontType="regular">{t('worker.home.checkOut')}</Text>
-              </TouchableOpacity>
+              <View style={styles.sessionActionsRow}>
+                {Platform.OS !== 'web' && (
+                  <TouchableOpacity
+                    onPress={isOnBreak ? handleEndBreak : handleStartBreak}
+                    disabled={isActuallyProcessing || isTogglingBreak || !breaksLoaded}
+                    style={[styles.breakButton, isOnBreak && styles.breakButtonActive, (isTogglingBreak || !breaksLoaded) && { opacity: 0.6 }]}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name={isOnBreak ? 'play-circle-outline' : 'cafe-outline'} size={18} color={isOnBreak ? '#fff' : theme.colors.headingText} />
+                    <Text style={[styles.breakButtonText, isOnBreak && styles.breakButtonTextActive]} fontType="medium">
+                      {isOnBreak ? t('worker.home.endBreak') : t('worker.home.startBreak')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  onPress={handleCheckOut}
+                  disabled={buttonDisabled || isActuallyProcessing || isTogglingBreak}
+                  style={styles.checkOutButton}
+                >
+                  <Ionicons name="stop-circle-outline" size={18} color="#fff" />
+                  <Text style={styles.checkOutButtonText} fontType="regular">{t('worker.home.checkOut')}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {stableCheckedIn && !isOnBreak && recordedBreakMinutes > 0 && (
+              <Text style={styles.breakTotalText}>
+                {t('worker.home.breaksToday', { minutes: recordedBreakMinutes, count: activeBreaks.length })}
+              </Text>
             )}
           </View>
 
@@ -1040,6 +1151,8 @@ export default function Home() {
       <BreakDurationModal
         visible={isBreakModalVisible}
         workedMinutes={activeWorkSession ? Math.floor((Date.now() - new Date(activeWorkSession.start_time).getTime()) / 60000) : 0}
+        recordedBreakMinutes={recordedBreakMinutes}
+        recordedBreakCount={activeBreaks.length}
         onConfirm={handleBreakConfirm}
         onCancel={handleBreakCancel}
         isLoading={isProcessingCheckInOut || isLoadingCheckoutLocation}
@@ -1101,6 +1214,16 @@ const styles = StyleSheet.create({
   circleLabelDisabled: { color: theme.colors.disabledText },
   checkOutButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.danger, paddingHorizontal: theme.spacing(3), paddingVertical: theme.spacing(1.5), borderRadius: theme.radius.pill },
   checkOutButtonText: { fontSize: theme.fontSizes.md, color: '#fff' },
+  sessionActionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing(1.5), flexWrap: 'wrap' },
+  breakButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.cardBackground, borderWidth: 1, borderColor: theme.colors.borderColor, paddingHorizontal: theme.spacing(3), paddingVertical: theme.spacing(1.5), borderRadius: theme.radius.pill },
+  breakButtonActive: { backgroundColor: '#D97706', borderColor: '#D97706' },
+  breakButtonText: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
+  breakButtonTextActive: { color: '#fff' },
+  breakTotalText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  breakBanner: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1), backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FED7AA', borderRadius: theme.radius.lg, paddingHorizontal: theme.spacing(2), paddingVertical: theme.spacing(1.5) },
+  breakBannerText: { flex: 1, fontSize: theme.fontSizes.sm, color: '#92400E', lineHeight: 20 },
+  circleOuterOnBreak: { borderColor: 'rgba(217,119,6,0.35)', backgroundColor: 'rgba(217,119,6,0.08)' },
+  circleButtonOnBreak: { backgroundColor: '#D97706', borderColor: 'rgba(255,255,255,0.15)' },
   proximityCard: { backgroundColor: theme.colors.cardBackground, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.borderColor, padding: theme.spacing(2), gap: theme.spacing(1.5) },
   proximityTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   proximityStatusText: { fontSize: theme.fontSizes.md, flex: 1 },

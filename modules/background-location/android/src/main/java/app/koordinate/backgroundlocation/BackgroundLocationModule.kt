@@ -212,6 +212,37 @@ class BackgroundLocationModule : Module() {
             // auto check-in is armed again (if it's on), so the next arrival at a site is caught.
             TrackingStarter.stop(context) { promise.resolve(Unit) }
         }
+
+        // Break: stop recording location but keep the session open. Resolves false if no
+        // session is tracked.
+        AsyncFunction("pause") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            promise.resolve(TrackingStarter.pause(context))
+        }
+
+        // End of a break: record location again for the same session.
+        AsyncFunction("resume") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            try {
+                promise.resolve(TrackingStarter.resume(context))
+            } catch (e: Exception) {
+                promise.reject("RESUME_ERROR", "Could not resume tracking: ${e.message}", e)
+            }
+        }
+
+        AsyncFunction("isPaused") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.resolve(false)
+                return@AsyncFunction
+            }
+            promise.resolve(TrackingStarter.isPaused(context))
+        }
         
         // === File Logging Functions ===
         

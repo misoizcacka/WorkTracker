@@ -121,6 +121,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     }
     if !isSameSession {
       stateStore.clearModeState()
+      stateStore.isPaused = false
       currentMode = nil
     }
     // Automatic check-out: a new session id gets a fresh exit-detection state and today's date.
@@ -139,6 +140,12 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     // Remember that this site had a session today, so auto check-in doesn't check in there again
     // after a check-out on site.
     AutoCheckInManager.shared.recordSiteVisited(assignmentId: assignmentId)
+
+    // The app calls start() again when it reopens. During a break that must not resume recording.
+    if stateStore.isPaused {
+      LocationFileLogger.shared.info("Service", "start() during a break: session saved, recording stays paused.")
+      return
+    }
 
     IOSBackgroundLocationManager.isRunning = true
 
@@ -167,6 +174,11 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
           stateStore.assignmentId != nil,
           stateStore.companyId != nil,
           stateStore.supabaseConfig != nil else {
+      return
+    }
+    // On a break: the session stays open, recording resumes when the worker ends the break.
+    guard !stateStore.isPaused else {
+      LocationFileLogger.shared.info("Service", "Session is on a break - not resuming tracking.")
       return
     }
 
@@ -268,6 +280,55 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       AutoCheckInManager.shared.arm()
     }
   }
+
+  /// Break: stops recording location but keeps the session, so auto check-in stays off and
+  /// resume() continues the same session. Every relaunch path (resumeFromStoredState, BG task,
+  /// region events, foreground fixes) checks isPaused. Returns false if no session is tracked.
+  @discardableResult
+  func pause() -> Bool {
+    guard stateStore.isSessionActive else { return false }
+    stateStore.isPaused = true
+    stateStore.isExitPending = false
+    IOSBackgroundLocationManager.isRunning = false
+    currentMode = nil  // resume() must configure location updates again
+    currentModeIsActive = nil
+    // The worker may leave the site on a break: after it, automatic check-out needs a fresh
+    // arrival at the last site before it can trigger.
+    AutoCheckOutManager.shared.sessionStopped()
+    LocationFileLogger.shared.info("Service", "Break started: location recording paused.")
+
+    runOnMain { [weak self] in
+      guard let self = self else { return }
+      self.exitPendingTimeoutWork?.cancel()
+      self.exitPendingTimeoutWork = nil
+      self.periodicTimer?.invalidate()
+      self.periodicTimer = nil
+      self.locationManager.showsBackgroundLocationIndicator = false
+      self.locationManager.stopUpdatingLocation()
+      self.locationManager.stopMonitoringSignificantLocationChanges()
+      // Session regions only; auto check-in regions are not monitored during a session.
+      for region in self.locationManager.monitoredRegions {
+        self.locationManager.stopMonitoring(for: region)
+      }
+    }
+    // The BG task stays scheduled: it still asks the server whether the session was ended.
+    return true
+  }
+
+  /// Ends a break and records location again for the same session.
+  @discardableResult
+  func resume() -> Bool {
+    guard stateStore.isSessionActive else { return false }
+    stateStore.isPaused = false
+    if let sessionId = stateStore.sessionId {
+      AutoCheckOutManager.shared.sessionStarted(sessionId: sessionId)
+    }
+    LocationFileLogger.shared.info("Service", "Break ended: location recording resumed.")
+    resumeFromStoredState()
+    return true
+  }
+
+  var isPaused: Bool { stateStore.isSessionActive && stateStore.isPaused }
 
   private func runOnMain(_ work: @escaping () -> Void) {
     if Thread.isMainThread {
@@ -620,6 +681,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   private func handleLocation(_ location: CLLocation) {
+    // On a break nothing is recorded, not even the last known position.
+    guard !stateStore.isPaused else { return }
     // Reject stale cached fixes older than 2 minutes
     guard abs(location.timestamp.timeIntervalSinceNow) < 120 else { 
       NSLog("IOSBackgroundLocationManager: Rejecting stale location (\(abs(location.timestamp.timeIntervalSinceNow))s old)")
@@ -837,6 +900,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   //  Geofence delegate transition handler 
 
   private func handleRegionTransition(region: CLRegion, isInside: Bool, source: String) {
+    guard !stateStore.isPaused else { return }
     guard let assignment = stateStore.geofenceAssignments
             .first(where: { $0.id == region.identifier && $0.status != "completed" }),
           let workerId = stateStore.workerId,
@@ -1146,6 +1210,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   //  CLLocationManagerDelegate 
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+    // A fix that was already on its way when the break started.
+    guard !stateStore.isPaused else { return }
     // Automatic check-out sees every fix, before the filters and upload throttling below.
     for location in locations {
       AutoCheckOutManager.shared.evaluate(location)

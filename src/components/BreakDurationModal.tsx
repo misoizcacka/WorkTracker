@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Modal, View, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { TextInput } from './Input';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,9 @@ const DEFAULT_BREAK_MINUTES = 30;
 interface BreakDurationModalProps {
   visible: boolean;
   workedMinutes: number;        // total worked time in minutes
+  /** Minutes recorded with the break button, and how many breaks. The dialog starts with these. */
+  recordedBreakMinutes?: number;
+  recordedBreakCount?: number;
   onConfirm: (breakMinutes: number) => void;
   onCancel: () => void;
   isLoading?: boolean;
@@ -24,6 +27,8 @@ interface BreakDurationModalProps {
 const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
   visible,
   workedMinutes,
+  recordedBreakMinutes = 0,
+  recordedBreakCount = 0,
   onConfirm,
   onCancel,
   isLoading = false,
@@ -40,11 +45,15 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
     return t('worker.breakDuration.durationHoursMinutes', { hours, minutes: mins });
   };
 
-  // Reset to default each time modal opens
+  const hasRecordedBreaks = recordedBreakCount > 0;
+  const startValue = hasRecordedBreaks ? Math.min(recordedBreakMinutes, workedMinutes) : DEFAULT_BREAK_MINUTES;
+
+  // Each time the dialog opens: the breaks recorded with the break button, or the default.
   useEffect(() => {
     if (visible) {
-      setInputValue(String(DEFAULT_BREAK_MINUTES));
+      setInputValue(String(startValue));
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
   const breakMinutes = useMemo(() => {
@@ -122,6 +131,16 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
               </View>
               {validationError ? (
                 <Text style={styles.errorText}>{validationError}</Text>
+              ) : null}
+
+              {hasRecordedBreaks ? (
+                <View style={styles.recordedBox}>
+                  <Ionicons name="cafe-outline" size={16} color={theme.colors.bodyText} />
+                  <Text style={styles.recordedText}>
+                    {t('worker.breakDuration.recordedBreaks', { minutes: recordedBreakMinutes, count: recordedBreakCount })}
+                    {breakMinutes !== null && breakMinutes !== startValue ? '\n' + t('worker.breakDuration.changedFromRecorded') : ''}
+                  </Text>
+                </View>
               ) : null}
 
               {/* Quick select */}
@@ -285,6 +304,20 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
     marginLeft: 8,
+  },
+  recordedBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing(1),
+    backgroundColor: theme.colors.pageBackground,
+    borderRadius: theme.radius.md,
+    padding: theme.spacing(1.5),
+  },
+  recordedText: {
+    flex: 1,
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+    lineHeight: 20,
   },
   errorText: {
     fontSize: theme.fontSizes.xs,

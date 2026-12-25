@@ -87,6 +87,10 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                 Log.e(TAG, "Missing configuration in GeofenceBroadcastReceiver. Skipping event.")
                 return
             }
+            if (TrackingStarter.isPaused(context)) {
+                Log.d(TAG, "Session is on a break. Skipping event.")
+                return
+            }
 
             val supabaseService = SupabaseService(context, supabaseUrl, supabaseKey, DeviceAuthenticator(context))
             val pendingResult = goAsync()

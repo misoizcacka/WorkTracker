@@ -42,6 +42,11 @@ class LocationAlarmReceiver : BroadcastReceiver() {
             Log.w(TAG, "Missing worker/assignment/company ID. Alarm fallback inactive.")
             return
         }
+        if (TrackingStarter.isPaused(context)) {
+            Log.d(TAG, "Session is on a break. Alarm fallback cancelled.")
+            LocationAlarmScheduler.cancelAlarms(context)
+            return
+        }
         
         // Check when the last FusedLocationProvider event was sent (not AlarmManager events)
         val lastFusedEventTime = sharedPrefs.getLong(Constants.KEY_LAST_FUSED_EVENT_TIME, 0L)

@@ -49,6 +49,24 @@ export function stop(): Promise<void> {
     return BackgroundLocationModule.stop();
 }
 
+/**
+ * Break: stop recording location but keep the session open. Resolves false if no session is
+ * tracked (and on web, where nothing is tracked).
+ */
+export function pause(): Promise<boolean> {
+    return BackgroundLocationModule.pause?.() ?? Promise.resolve(false);
+}
+
+/** End of a break: record location again for the same session. */
+export function resume(): Promise<boolean> {
+    return BackgroundLocationModule.resume?.() ?? Promise.resolve(false);
+}
+
+/** True while the tracked session is on a break. */
+export function isPaused(): Promise<boolean> {
+    return BackgroundLocationModule.isPaused?.() ?? Promise.resolve(false);
+}
+
 export function flushPendingEvents(supabaseUrl?: string, supabaseKey?: string): Promise<number> {
     return BackgroundLocationModule.flushPendingEvents?.(supabaseUrl, supabaseKey) ?? Promise.resolve(0);
 }

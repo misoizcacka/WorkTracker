@@ -37,6 +37,7 @@ final class TrackingStateStore {
     static let trackingMode = "bg.trackingMode"
     /// Flag indicating if exit verification is in progress
     static let isExitPending = "bg.isExitPending"
+    static let isPaused = "bg.isPaused"
     /// Flag indicating if passive monitoring (auto check-in) is active
     static let isPassiveMonitoring = "bg.isPassiveMonitoring"
     /// Last time SessionStateChecker asked the server about the tracked session
@@ -184,6 +185,12 @@ final class TrackingStateStore {
     set { defaults.set(newValue, forKey: Keys.isExitPending) }
   }
 
+  /// The tracked session is on a break: the session stays open, no location is recorded.
+  var isPaused: Bool {
+    get { defaults.bool(forKey: Keys.isPaused) }
+    set { defaults.set(newValue, forKey: Keys.isPaused) }
+  }
+
   var isPassiveMonitoring: Bool {
     get { defaults.bool(forKey: Keys.isPassiveMonitoring) }
     set { defaults.set(newValue, forKey: Keys.isPassiveMonitoring) }
@@ -257,6 +264,7 @@ final class TrackingStateStore {
       Keys.lastProcessHeartbeatAt,
       Keys.trackingMode,
       Keys.isExitPending,
+      Keys.isPaused,
       Keys.isPassiveMonitoring,
       Keys.lastSessionStateCheckAt,
     ].forEach(defaults.removeObject(forKey:))

@@ -56,6 +56,20 @@ public class BackgroundLocationModule: Module {
       IOSBackgroundLocationManager.shared.stop()
     }
 
+    // Break: stop recording location but keep the session open. false if no session is tracked.
+    AsyncFunction("pause") { () -> Bool in
+      return IOSBackgroundLocationManager.shared.pause()
+    }
+
+    // End of a break: record location again for the same session.
+    AsyncFunction("resume") { () -> Bool in
+      return IOSBackgroundLocationManager.shared.resume()
+    }
+
+    AsyncFunction("isPaused") { () -> Bool in
+      return IOSBackgroundLocationManager.shared.isPaused
+    }
+
     //  getDiagnostics 
     // Returns a map matching Android's getDiagnostics() shape exactly, so the
     // JS diagnostics screen works on both platforms without platform branching.

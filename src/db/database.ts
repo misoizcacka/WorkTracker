@@ -82,6 +82,21 @@ CREATE TABLE IF NOT EXISTS pending_auto_checkouts (
 let _db: SQLite.SQLiteDatabase | null = null;
 let _dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
+// Breaks recorded with the break button. Mirrors public.work_session_breaks; synced = 0 until
+// the row reached the server (it needs its work session on the server first).
+const CREATE_LOCAL_SESSION_BREAKS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS local_session_breaks (
+    id TEXT PRIMARY KEY NOT NULL,
+    session_id TEXT NOT NULL,
+    worker_id TEXT NOT NULL,
+    company_id TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT,
+    synced INTEGER DEFAULT 0 NOT NULL
+);
+CREATE INDEX IF NOT EXISTS local_session_breaks_session_idx ON local_session_breaks (session_id);
+`;
+
 async function initializeDb(): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(DB_NAME);
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -90,7 +105,8 @@ async function initializeDb(): Promise<SQLite.SQLiteDatabase> {
     CREATE_LOCAL_WORK_SESSIONS_TABLE_SQL + '\n' +
     CREATE_LOCAL_LOCATION_EVENTS_TABLE_SQL + '\n' +
     CREATE_PENDING_AUTO_CHECKINS_TABLE_SQL + '\n' +
-    CREATE_PENDING_AUTO_CHECKOUTS_TABLE_SQL
+    CREATE_PENDING_AUTO_CHECKOUTS_TABLE_SQL + '\n' +
+    CREATE_LOCAL_SESSION_BREAKS_TABLE_SQL
   );
 
   // Migrate local_work_sessions — add new columns if missing (existing installs)
@@ -276,6 +292,61 @@ export async function insertLocalLocationEvent(event: any) {
 export async function getUnsyncedLocationEvents(): Promise<any[]> {
   const db = await getDb();
   return await db.getAllAsync(`SELECT * FROM local_location_events WHERE synced = 0`);
+}
+
+export interface LocalSessionBreak {
+  id: string;
+  session_id: string;
+  worker_id: string;
+  company_id: string;
+  start_time: string;
+  end_time: string | null;
+  synced?: number;
+}
+
+/** Inserts or replaces a break. Every change is saved as unsynced until it reached the server. */
+export async function saveLocalSessionBreak(b: LocalSessionBreak, synced = false) {
+  const db = await getDb();
+  return db.runAsync(
+    `INSERT OR REPLACE INTO local_session_breaks (id, session_id, worker_id, company_id, start_time, end_time, synced) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    b.id, b.session_id, b.worker_id, b.company_id, b.start_time, b.end_time ?? null, synced ? 1 : 0
+  );
+}
+
+export async function getLocalSessionBreaks(sessionId: string): Promise<LocalSessionBreak[]> {
+  const db = await getDb();
+  return await db.getAllAsync<LocalSessionBreak>(
+    `SELECT * FROM local_session_breaks WHERE session_id = ? ORDER BY start_time ASC`, sessionId
+  );
+}
+
+export async function getUnsyncedSessionBreaks(): Promise<LocalSessionBreak[]> {
+  const db = await getDb();
+  return await db.getAllAsync<LocalSessionBreak>(`SELECT * FROM local_session_breaks WHERE synced = 0`);
+}
+
+/** Marks rows synced, but only if they did not change again while they were uploading. */
+export async function markSessionBreaksSynced(rows: LocalSessionBreak[]) {
+  if (rows.length === 0) return;
+  const db = await getDb();
+  for (const r of rows) {
+    await db.runAsync(
+      `UPDATE local_session_breaks SET synced = 1 WHERE id = ? AND start_time = ? AND IFNULL(end_time, '') = ?`,
+      r.id, r.start_time, r.end_time ?? ''
+    );
+  }
+}
+
+/**
+ * Removes breaks that are on the server and started more than `olderThanDays` ago. Also drops
+ * breaks left open on the phone after the server ended their session (the server closes them).
+ */
+export async function deleteSyncedSessionBreaks(olderThanDays: number) {
+  const db = await getDb();
+  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000).toISOString();
+  return db.runAsync(
+    `DELETE FROM local_session_breaks WHERE synced = 1 AND start_time < ?`, cutoff
+  );
 }
 
 /**

@@ -35,6 +35,8 @@ import {
   insertLocalAssignment, getLocalAssignments,
   insertLocalWorkSession, updateLocalWorkSession,
   insertLocalLocationEvent, getUnsyncedLocationEvents, markLocationEventsAsSynced, deleteSentLocationEvents,
+  saveLocalSessionBreak, getLocalSessionBreaks, getUnsyncedSessionBreaks, markSessionBreaksSynced, deleteSyncedSessionBreaks,
+  type LocalSessionBreak,
   getLocalWorkSessions,
   getLocalActiveWorkSession,
   getUnsyncedWorkSessions,
@@ -93,6 +95,13 @@ interface AssignmentsContextType {
   startWorkSession: (assignmentId: string, location: { latitude: number; longitude: number }) => Promise<void>;
   endWorkSession: (sessionId: string, location: { latitude: number; longitude: number }, breakMinutes: number) => Promise<void>;
   updateWorkSessionAssignment: (sessionId: string, newAssignmentId: string) => Promise<void>;
+
+  // Breaks (break button). Location is not recorded while a break is open.
+  activeBreaks: LocalSessionBreak[];
+  breaksLoaded: boolean;
+  isOnBreak: boolean;
+  startBreak: () => Promise<void>;
+  endBreak: () => Promise<void>;
 
   // Offline-First
   syncLocalChanges: () => Promise<void>;
@@ -346,6 +355,126 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
     }
   }, [loadedWorkSessions]);
 
+  // ---------------------------------------------------------------------------
+  // Breaks (break button)
+  // While a break is open, native tracking is paused: no location is recorded. Breaks are
+  // saved on the phone first (works offline) and uploaded once their session is on the server.
+  // ---------------------------------------------------------------------------
+  const [activeBreaks, setActiveBreaksState] = useState<LocalSessionBreak[]>([]);
+  const [breaksLoaded, setBreaksLoaded] = useState(false);
+  const activeBreaksRef = useRef<LocalSessionBreak[]>([]);
+  const setActiveBreaks = useCallback((rows: LocalSessionBreak[]) => {
+    activeBreaksRef.current = rows;
+    setActiveBreaksState(rows);
+  }, []);
+  const isOnBreak = useMemo(() => activeBreaks.some(b => !b.end_time), [activeBreaks]);
+
+  const syncSessionBreaks = useCallback(async () => {
+    if (Platform.OS === 'web') return;
+    const rows = await getUnsyncedSessionBreaks().catch(() => [] as LocalSessionBreak[]);
+    // One by one: a break whose session is not on the server yet must not block the others.
+    for (const row of rows) {
+      const { synced, ...payload } = row;
+      const { error } = await supabase.from('work_session_breaks').upsert(payload, { onConflict: 'id' });
+      if (error) {
+        console.warn(`syncSessionBreaks: break ${row.id} not uploaded yet:`, error.message);
+        continue;
+      }
+      await markSessionBreaksSynced([row]);
+    }
+  }, []);
+
+  /** Ends the open break of a session (if any) at `endIso`. */
+  const closeOpenBreak = useCallback(async (sessionId: string, endIso: string) => {
+    if (Platform.OS === 'web') return;
+    const rows = activeWorkSessionRef.current?.id === sessionId
+      ? activeBreaksRef.current
+      : await getLocalSessionBreaks(sessionId).catch(() => [] as LocalSessionBreak[]);
+    const open = rows.find(b => !b.end_time);
+    if (!open) return;
+    const closed = { ...open, end_time: endIso };
+    await saveLocalSessionBreak(closed);
+    if (activeWorkSessionRef.current?.id === sessionId) {
+      setActiveBreaks(rows.map(b => (b.id === open.id ? closed : b)));
+    }
+  }, [setActiveBreaks]);
+
+  const startBreak = useCallback(async () => {
+    const session = activeWorkSessionRef.current;
+    if (Platform.OS === 'web' || !session || !user?.id || !userCompanyId) return;
+    if (activeBreaksRef.current.some(b => !b.end_time)) return;
+    const row: LocalSessionBreak = {
+      id: randomUUID(),
+      session_id: session.id,
+      worker_id: user.id,
+      company_id: userCompanyId,
+      start_time: new Date().toISOString(),
+      end_time: null,
+    };
+    await saveLocalSessionBreak(row);
+    setActiveBreaks([...activeBreaksRef.current, row]);
+    try {
+      await BackgroundLocation.pause();
+    } catch (err) {
+      console.warn('startBreak: pausing tracking failed:', err);
+    }
+    if (!isOffline) syncSessionBreaks().catch(() => {});
+  }, [user?.id, userCompanyId, isOffline, setActiveBreaks, syncSessionBreaks]);
+
+  const endBreak = useCallback(async () => {
+    const session = activeWorkSessionRef.current;
+    if (Platform.OS === 'web' || !session) return;
+    await closeOpenBreak(session.id, new Date().toISOString());
+    try {
+      await BackgroundLocation.resume();
+    } catch (err) {
+      console.warn('endBreak: resuming tracking failed:', err);
+    }
+    if (!isOffline) syncSessionBreaks().catch(() => {});
+  }, [isOffline, closeOpenBreak, syncSessionBreaks]);
+
+  // Load the active session's breaks: from the phone, or from the server if the phone has
+  // none (e.g. the app was reinstalled during a session).
+  useEffect(() => {
+    let cancelled = false;
+    const sessionId = activeWorkSession?.id;
+    if (!sessionId || Platform.OS === 'web') {
+      setActiveBreaks([]);
+      setBreaksLoaded(!sessionId);
+      return;
+    }
+    setBreaksLoaded(false);
+    (async () => {
+      let rows = await getLocalSessionBreaks(sessionId).catch(() => [] as LocalSessionBreak[]);
+      if (rows.length === 0 && !isOffline) {
+        const { data } = await supabase
+          .from('work_session_breaks')
+          .select('id, session_id, worker_id, company_id, start_time, end_time')
+          .eq('session_id', sessionId)
+          .order('start_time', { ascending: true });
+        if (data && data.length > 0) {
+          for (const r of data) await saveLocalSessionBreak(r as LocalSessionBreak, true);
+          rows = data as LocalSessionBreak[];
+        }
+      }
+      if (!cancelled) {
+        setActiveBreaks(rows);
+        setBreaksLoaded(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeWorkSession?.id]);
+
+  // Keep native tracking in line with the break state (e.g. after the app was killed or reinstalled).
+  useEffect(() => {
+    if (Platform.OS === 'web' || !activeWorkSession?.id || !breaksLoaded) return;
+    BackgroundLocation.isPaused().then(paused => {
+      if (isOnBreak && !paused) BackgroundLocation.pause().catch(() => {});
+      if (!isOnBreak && paused) BackgroundLocation.resume().catch(() => {});
+    }).catch(() => {});
+  }, [activeWorkSession?.id, breaksLoaded, isOnBreak]);
+
   const syncLocalChanges = useCallback(async () => {
     if (!userCompanyId) return;
     if (isSyncing.current) return;
@@ -532,10 +661,17 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
     } catch (err) {
       console.error("Error syncing work sessions:", err);
     } finally {
+      // Breaks go up after their sessions (they reference them).
+      try {
+        await syncSessionBreaks();
+        await deleteSyncedSessionBreaks(7);
+      } catch (breakErr) {
+        console.warn('syncLocalChanges: break sync failed (non-fatal):', breakErr);
+      }
       isSyncing.current = false;
       setIsSyncingToCloud(false);
     }
-  }, [userCompanyId, user?.id, reconcileSessionGeofenceEvents]);
+  }, [userCompanyId, user?.id, reconcileSessionGeofenceEvents, syncSessionBreaks]);
 
 
   /**
@@ -1038,6 +1174,10 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
   const endWorkSession = useCallback(async (sessionId: string, location: { latitude: number; longitude: number }, breakMinutes: number) => {
     if (!user?.id || !userCompanyId) return;
 
+    // A break still running ends with the session.
+    await closeOpenBreak(sessionId, new Date().toISOString());
+    if (!isOffline) syncSessionBreaks().catch(() => {});
+
     const sessionToEnd = loadedWorkSessions.find(s => s.id === sessionId)
       ?? (activeWorkSessionRef.current?.id === sessionId ? activeWorkSessionRef.current : undefined);
     if (!sessionToEnd) {
@@ -1168,7 +1308,7 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
             throw err; 
         }
     }
-  }, [user, userCompanyId, isOffline, loadedWorkSessions, reconcileSessionGeofenceEvents, syncLocalChanges]);
+  }, [user, userCompanyId, isOffline, loadedWorkSessions, reconcileSessionGeofenceEvents, syncLocalChanges, closeOpenBreak, syncSessionBreaks]);
 
   // Determine which assignment the worker is currently inside based on geofence events
   useEffect(() => {
@@ -1331,6 +1471,11 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
     startWorkSession,
     endWorkSession,
     updateWorkSessionAssignment,
+    activeBreaks,
+    breaksLoaded,
+    isOnBreak,
+    startBreak,
+    endBreak,
     processedAssignments,
     syncLocalChanges,
     isOffline,

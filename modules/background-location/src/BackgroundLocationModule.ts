@@ -20,6 +20,9 @@ interface BackgroundLocationModule {
   exportLogs?: () => Promise<string>;
   getRecentLogs?: (lines: number) => Promise<string>;
   clearLogs?: () => Promise<void>;
+  pause?: () => Promise<boolean>;
+  resume?: () => Promise<boolean>;
+  isPaused?: () => Promise<boolean>;
   purgeLocalData?: (olderThanDays: number) => Promise<number>;
   getLogStats?: () => Promise<any>;
   isBatteryOptimizationDisabled?: () => boolean;

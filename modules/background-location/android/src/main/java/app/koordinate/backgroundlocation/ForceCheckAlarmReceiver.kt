@@ -44,7 +44,12 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
             LocationFileLogger.i(context, "ForceCheck", " Periodic force-check alarm fired")
             
             val sharedPrefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
-            
+
+            if (TrackingStarter.isPaused(context)) {
+                LocationFileLogger.d(context, "ForceCheck", "Skipped - on a break")
+                ForceCheckAlarmScheduler.cancelAlarm(context)
+                return
+            }
             // Check if we're still in PASSIVE mode
             val isInsideGeofence = sharedPrefs.getBoolean(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE, false)
             if (!isInsideGeofence) {

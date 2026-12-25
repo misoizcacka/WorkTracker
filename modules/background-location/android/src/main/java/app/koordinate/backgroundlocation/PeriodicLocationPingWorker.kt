@@ -25,6 +25,10 @@ class PeriodicLocationPingWorker(appContext: Context, workerParams: WorkerParame
             Log.d("LocationUpdateWorker", "No active session in SharedPreferences. Nothing to do.")
             return ListenableWorker.Result.success()
         }
+        if (TrackingStarter.isPaused(applicationContext)) {
+            Log.d("LocationUpdateWorker", "Session is on a break. Nothing to do.")
+            return ListenableWorker.Result.success()
+        }
 
         // Check for permissions before attempting any location or service work
         if (!hasLocationPermissions()) {
