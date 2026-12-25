@@ -256,6 +256,21 @@ class BackgroundLocationModule : Module() {
                 promise.reject("CLEAR_ERROR", "Failed to clear logs: ${e.message}", e)
             }
         }
+
+        // Deletes local location data that already reached the server (see LocalDataPurger).
+        AsyncFunction("purgeLocalData") { olderThanDays: Int, promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            Thread {
+                try {
+                    promise.resolve(LocalDataPurger.purge(context, olderThanDays))
+                } catch (e: Exception) {
+                    promise.reject("PURGE_ERROR", "Failed to purge local data: ${e.message}", e)
+                }
+            }.start()
+        }
         
         AsyncFunction("getLogStats") { promise: Promise ->
             val context = appContext.reactContext?.applicationContext ?: run {

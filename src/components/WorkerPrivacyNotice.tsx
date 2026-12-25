@@ -32,6 +32,7 @@ export function WorkerPrivacyNotice({ onAccept }: Props) {
   const sections = [
     { heading: t('worker.privacy.purposeHeading'), body: t('worker.privacy.purposeBody', { employer }), icon: 'briefcase-outline' as const },
     { heading: t('worker.privacy.locationHeading'), body: t('worker.privacy.locationBody', { employer }), icon: 'location-outline' as const },
+    { heading: t('worker.privacy.viewHeading', { employer }), body: t('worker.privacy.viewBody', { employer }), icon: 'map-outline' as const },
     { heading: t('worker.privacy.dataHeading'), body: t('worker.privacy.dataBody'), icon: 'document-text-outline' as const },
     { heading: t('worker.privacy.retentionHeading'), body: t('worker.privacy.retentionBody'), icon: 'time-outline' as const },
     { heading: t('worker.privacy.rightsHeading'), body: t('worker.privacy.rightsBody', { employer }), icon: 'shield-checkmark-outline' as const },

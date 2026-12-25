@@ -5,7 +5,7 @@ import { hasConsent, logConsent } from './consent';
  * Bump this whenever the worker tracking notice changes in a way that workers
  * must see again. Every worker is shown the notice once per version.
  */
-export const WORKER_NOTICE_VERSION = 'worker-notice-v2-2026-12-01';
+export const WORKER_NOTICE_VERSION = 'worker-notice-v3-2026-12-26';
 
 const NOTICE_TYPE = 'worker_tracking_notice' as const;
 const storageKey = (userId: string) => `worker_notice_ack:${userId}:${WORKER_NOTICE_VERSION}`;

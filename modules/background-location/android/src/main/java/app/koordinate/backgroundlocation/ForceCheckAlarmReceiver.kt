@@ -111,7 +111,7 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
             return
         }
         
-        Log.d(TAG, " Got HIGH_ACCURACY location: ${location.latitude}, ${location.longitude} (accuracy: ${location.accuracy.toInt()}m, trust: ${quality.trustScore}%)")
+        Log.d(TAG, " Got HIGH_ACCURACY location (accuracy: ${location.accuracy.toInt()}m, trust: ${quality.trustScore}%)")
         LocationFileLogger.i(
             context,
             "ForceCheck",

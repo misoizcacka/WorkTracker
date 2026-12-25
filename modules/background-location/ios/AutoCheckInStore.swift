@@ -130,6 +130,12 @@ final class AutoCheckInStore {
   func disable() {
     defaults.set(false, forKey: Keys.enabled)
   }
+
+  /// Removes the stored sites and schedule, but only while auto check-in is off.
+  func clearConfigIfDisabled() {
+    guard !isEnabled else { return }
+    defaults.removeObject(forKey: Keys.config)
+  }
 }
 
 /// Notification texts in the app's language. JS sends them with setLocalizedStrings() because
@@ -355,6 +361,21 @@ final class AutoCheckInDb {
   }
 
   //  Queries 
+
+  /// Deletes auto check-ins and check-outs that are finished (no longer queued), already
+  /// imported by the app, and created before `before`. Also drops used_sites of earlier days.
+  /// Returns the number of deleted rows, or -1 on error.
+  @discardableResult
+  func deleteFinished(before: Date) -> Int {
+    withDb(-1) { db in
+      let cutoff = AutoCheckInDb.isoUtc(before)
+      let a = execute(db, "DELETE FROM auto_checkins WHERE status <> ? AND app_seen_status IS NOT NULL AND created_at < ?;", [AutoCheckInDb.statusQueued, cutoff])
+      let b = execute(db, "DELETE FROM auto_checkouts WHERE status <> ? AND app_seen_status IS NOT NULL AND created_at < ?;", [AutoCheckInDb.checkOutQueued, cutoff])
+      let c = execute(db, "DELETE FROM used_sites WHERE local_date < ?;", [AutoCheckInDb.localDate(min(before, Date()))])
+      if a < 0 || b < 0 || c < 0 { return -1 }
+      return Int(a + b + c)
+    }
+  }
 
   func insert(_ row: NewAutoCheckIn) -> Bool {
     withDb(false) { db in

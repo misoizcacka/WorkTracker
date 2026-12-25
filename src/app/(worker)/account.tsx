@@ -121,13 +121,15 @@ export default function WorkerAccountScreen() {
         throw updateError;
       }
 
-      // Log consent for GDPR compliance
-      if (enabled) {
+      // Log the worker's decision (switching on and off) for GDPR records
+      {
         const { error: consentError } = await supabase
           .from('consent_logs')
           .insert({
             user_id: profile.id,
-            consent_type: isCheckIn ? 'auto_checkin' : 'auto_checkout',
+            consent_type: isCheckIn
+              ? (enabled ? 'auto_checkin' : 'auto_checkin_withdrawn')
+              : (enabled ? 'auto_checkout' : 'auto_checkout_withdrawn'),
             document_version: 'v1.0',
             company_id: profile.company_id,
             company_name: userCompanyName,

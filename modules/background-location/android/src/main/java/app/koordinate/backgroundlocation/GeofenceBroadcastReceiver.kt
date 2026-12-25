@@ -43,7 +43,7 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
         val lat = location?.latitude ?: 0.0
         val lon = location?.longitude ?: 0.0
 
-        Log.d(TAG, "Transition: $transition, IDs: $triggeringIds at $lat, $lon")
+        Log.d(TAG, "Transition: $transition, IDs: $triggeringIds")
 
         // Auto check-in geofences (registered by AutoCheckInManager, IDs start with "auto:").
         // Only DWELL is registered for them: the worker has been inside for 60 seconds. Start the

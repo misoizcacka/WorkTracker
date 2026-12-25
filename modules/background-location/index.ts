@@ -103,6 +103,16 @@ export function clearLogs(): Promise<void> {
 }
 
 /**
+ * Delete local location data that already reached the server (sent or rejected events,
+ * finished auto check-ins/outs). Unsent data is always kept.
+ * olderThanDays = 0 removes all sent data and the stored auto check-in sites (sign-out).
+ * Resolves to the number of deleted rows (0 on web).
+ */
+export function purgeLocalData(olderThanDays: number): Promise<number> {
+    return BackgroundLocationModule.purgeLocalData?.(olderThanDays) ?? Promise.resolve(0);
+}
+
+/**
  * Get log file statistics
  */
 export function getLogStats(): Promise<LogStats> {

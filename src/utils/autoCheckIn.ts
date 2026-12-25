@@ -181,6 +181,14 @@ async function turnOffForMissingPermissions(workerId: string, was: AutomationSet
   } catch {
     await AsyncStorage.setItem(PENDING_OFF_KEY, workerId);
   }
+  // Record that the feature ended because the worker withdrew a permission.
+  try {
+    const rows = [
+      ...(was.checkIn ? [{ user_id: workerId, consent_type: 'auto_checkin_withdrawn', document_version: 'v1.0 (permission removed)' }] : []),
+      ...(was.checkOut ? [{ user_id: workerId, consent_type: 'auto_checkout_withdrawn', document_version: 'v1.0 (permission removed)' }] : []),
+    ];
+    if (rows.length > 0) await supabase.from('consent_logs').insert(rows);
+  } catch {}
   try {
     await BackgroundLocation.stopGeofenceMonitoring();
   } catch {}

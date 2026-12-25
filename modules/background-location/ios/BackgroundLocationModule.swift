@@ -104,6 +104,22 @@ public class BackgroundLocationModule: Module {
       LocationFileLogger.shared.clearLogs()
     }
 
+    // Deletes local location data that already reached the server. `olderThanDays` 0 also
+    // removes recent sent data and the stored auto check-in sites (used at sign-out).
+    // Unsent events and queued auto check-ins/outs are always kept so they still upload.
+    AsyncFunction("purgeLocalData") { (olderThanDays: Int) -> Int in
+      let days = max(0, olderThanDays)
+      let cutoff = days == 0
+        ? Date().addingTimeInterval(24 * 60 * 60)
+        : Date().addingTimeInterval(-Double(days) * 24 * 60 * 60)
+      let events = LocationDbHelper.shared.deleteSentEvents(before: cutoff)
+      let autoRows = AutoCheckInDb.shared.deleteFinished(before: cutoff)
+      if days == 0 {
+        AutoCheckInStore.shared.clearConfigIfDisabled()
+      }
+      return max(0, events) + max(0, autoRows)
+    }
+
     //  Automatic check-in 
     // The app sends the worker's upcoming sites and assignments plus everything native code needs
     // to check in on its own. See AutoCheckInManager for the flow.

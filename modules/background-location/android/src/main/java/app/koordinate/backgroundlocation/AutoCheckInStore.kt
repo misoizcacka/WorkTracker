@@ -98,6 +98,13 @@ object AutoCheckInStore {
             .apply()
     }
 
+    /** Removes the stored sites and schedule (call only while auto check-in is off). */
+    fun clearConfig(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_CONFIG)
+            .apply()
+    }
+
     /** Why native switched auto check-in off ("location" / "notifications"). Kept until the app clears it. */
     fun disabledReason(context: Context): String? = prefs(context).getString(KEY_DISABLED_REASON, null)
 

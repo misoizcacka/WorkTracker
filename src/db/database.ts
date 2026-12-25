@@ -278,6 +278,18 @@ export async function getUnsyncedLocationEvents(): Promise<any[]> {
   return await db.getAllAsync(`SELECT * FROM local_location_events WHERE synced = 0`);
 }
 
+/**
+ * Deletes location events that were already sent to the server. `olderThanDays` 0 deletes
+ * every sent event (used at sign-out). Unsent events are kept so they still upload.
+ */
+export async function deleteSentLocationEvents(olderThanDays: number) {
+  const db = await getDb();
+  const cutoff = olderThanDays <= 0
+    ? new Date(Date.now() + 24 * 60 * 60 * 1000)
+    : new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
+  return db.runAsync(`DELETE FROM local_location_events WHERE synced <> 0 AND timestamp < ?`, cutoff.toISOString());
+}
+
 export async function markLocationEventsAsSynced(eventIds: string[]) {
   if (eventIds.length === 0) return;
   const db = await getDb();

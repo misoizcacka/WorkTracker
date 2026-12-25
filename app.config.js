@@ -19,9 +19,9 @@ module.exports = () => {
       supportsTablet: false,
       infoPlist: {
         UIViewControllerBasedStatusBarAppearance: true,
-        NSLocationWhenInUseUsageDescription: 'Koordinate verifies your work location during active job sessions to coordinate field service activities and ensure accurate payroll.',
-        NSLocationAlwaysAndWhenInUseUsageDescription: 'Koordinate verifies your work location during active job sessions to coordinate field service activities and ensure accurate payroll. Location is only recorded when you are checked in to a work session.',
-        NSLocationAlwaysUsageDescription: 'Koordinate verifies your work location during active job sessions to coordinate field service activities and ensure accurate payroll.',
+        NSLocationWhenInUseUsageDescription: 'Koordinate uses your location to check you in at your work site and to record where you are during a work session, for your employer\'s working-time and payroll records.',
+        NSLocationAlwaysAndWhenInUseUsageDescription: 'Koordinate records your location in the background only while you are checked in to a work session, until you check out. If you turn on automatic check-in, the app also notices when you arrive at a scheduled work site so it can check you in. Nothing is recorded before you are checked in.',
+        NSLocationAlwaysUsageDescription: 'Koordinate records your location in the background only while you are checked in to a work session, until you check out. If you turn on automatic check-in, the app also notices when you arrive at a scheduled work site so it can check you in. Nothing is recorded before you are checked in.',
         UIBackgroundModes: ['location', 'fetch'],
         ITSAppUsesNonExemptEncryption: false,
         BGTaskSchedulerPermittedIdentifiers: ['app.koordinate.location.refresh'],

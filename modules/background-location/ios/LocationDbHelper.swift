@@ -94,6 +94,23 @@ final class LocationDbHelper {
     setSyncStatus(id: id, status: LocationDbHelper.syncStatusSynced)
   }
 
+  /// Deletes events that already reached the server (synced or rejected) and are older than
+  /// `before`. Unsent events are always kept. Returns the number of deleted rows, or -1 on error.
+  @discardableResult
+  func deleteSentEvents(before: Date) -> Int {
+    guard let db = openDatabase() else { return -1 }
+    defer { sqlite3_close(db) }
+    guard prepareDatabase(db) else { return -1 }
+
+    let sql = "DELETE FROM \(tableName) WHERE synced <> 0 AND timestamp < ?;"
+    var statement: OpaquePointer?
+    guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return -1 }
+    defer { sqlite3_finalize(statement) }
+    bind(text: isoString(from: before), to: 1, in: statement)
+    guard sqlite3_step(statement) == SQLITE_DONE else { return -1 }
+    return Int(sqlite3_changes(db))
+  }
+
   func markRejected(id: String) {
     setSyncStatus(id: id, status: LocationDbHelper.syncStatusRejected)
   }

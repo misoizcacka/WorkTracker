@@ -10,6 +10,8 @@ import { Platform, AppState, AppStateStatus } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { disableAutomationOnSignOut } from '../utils/autoCheckIn';
+import * as BackgroundLocation from 'background-location';
+import { deleteSentLocationEvents } from '../db/database';
 
 const COMPANY_DETAILS_CACHE_KEY = 'cached_company_details';
 const NETWORK_TIMEOUT_MS = 10000; // 10 second timeout for network calls
@@ -465,6 +467,23 @@ export function SessionProvider(props: React.PropsWithChildren<{}>) {
     signOut: async () => {
       // No automatic check-ins or check-outs for a signed-out worker (or the next person to sign in on this phone).
       await disableAutomationOnSignOut();
+      if (Platform.OS !== 'web') {
+        // Location is never recorded for someone who is signed out, whichever screen they used.
+        // Then remove location data that already reached the server; unsent points stay and
+        // upload at the next sign-in on this phone.
+        try {
+          await BackgroundLocation.stop();
+        } catch (err) {
+          console.warn('signOut: stopping background tracking failed:', err);
+        }
+        try {
+          await BackgroundLocation.purgeLocalData(0);
+          await deleteSentLocationEvents(0);
+          await BackgroundLocation.clearLogs();
+        } catch (err) {
+          console.warn('signOut: clearing local location data failed:', err);
+        }
+      }
       clearSignedUrlCache();
       await supabase.auth.signOut();
       setSession(null);

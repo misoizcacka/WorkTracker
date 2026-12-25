@@ -34,7 +34,7 @@ import {
   getDb,
   insertLocalAssignment, getLocalAssignments,
   insertLocalWorkSession, updateLocalWorkSession,
-  insertLocalLocationEvent, getUnsyncedLocationEvents, markLocationEventsAsSynced,
+  insertLocalLocationEvent, getUnsyncedLocationEvents, markLocationEventsAsSynced, deleteSentLocationEvents,
   getLocalWorkSessions,
   getLocalActiveWorkSession,
   getUnsyncedWorkSessions,
@@ -430,6 +430,14 @@ export function AssignmentsProvider({ children }: { children: React.ReactNode })
       }
     } catch (err) {
       console.error("Error syncing location events (work session sync will still proceed):", err);
+    }
+
+    // The server has the sent points; the phone keeps them 7 days at most.
+    try {
+      await deleteSentLocationEvents(7);
+      await BackgroundLocation.purgeLocalData(7);
+    } catch (purgeErr) {
+      console.warn('syncLocalChanges: local location cleanup failed (non-fatal):', purgeErr);
     }
 
     // Sync Work Sessions — isolated separately

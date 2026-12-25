@@ -37,6 +37,10 @@ export async function markLocationEventsAsSynced(eventIds: string[]) {
   return null;
 }
 
+export async function deleteSentLocationEvents(_olderThanDays: number) {
+  return null;
+}
+
 export async function getUnsyncedWorkSessions(): Promise<WorkSession[]> {
   return [];
 }

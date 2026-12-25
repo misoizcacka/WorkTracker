@@ -51,7 +51,7 @@ class DeviceAuthenticator(private val context: Context) {
             .putString(KEY_DEVICE_TOKEN, token)
             .putString(KEY_DEVICE_SECRET, secret)
             .apply()
-        Log.d(TAG, "Stored provided device token: ${token.take(8)}... and secret: ${secret.take(5)}...")
+        Log.d(TAG, "Stored provided device credentials.")
     }
 
     /**
