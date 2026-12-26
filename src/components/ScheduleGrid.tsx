@@ -210,7 +210,7 @@ const WorkerColumn = React.memo(function WorkerColumn({
         <Text style={styles.workerName} fontType="medium">{employee.full_name}</Text>
         {!hasHourlyWage && (
           <View style={styles.wageWarningBadge}>
-            <Ionicons name="warning" size={14} color="#EF4444" />
+            <Ionicons name="warning" size={14} color={theme.colors.danger} />
             <Text style={styles.wageWarningText} fontType="regular">No wage</Text>
           </View>
         )}
@@ -297,8 +297,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     flexDirection: 'row',
-    borderColor: theme.colors.borderColor,
-    borderRadius: theme.radius.lg,
     backgroundColor: theme.colors.cardBackground,
   },
   pastDateOverlay: {
@@ -308,7 +306,7 @@ const styles = StyleSheet.create({
   workerColumnWrapper: {},
   workerColumnSeparator: {
     borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.divider,
   },
   workerColumn: {
     width: 150,
@@ -320,8 +318,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.borderColor,
-    backgroundColor: theme.colors.pageBackground,
+    borderColor: theme.colors.divider,
+    backgroundColor: theme.colors.cardBackground,
   },
   workerName: {
     fontSize: theme.fontSizes.md,
@@ -334,12 +332,12 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing(0.5),
     paddingHorizontal: theme.spacing(0.75),
     paddingVertical: theme.spacing(0.25),
-    backgroundColor: '#FEF2F2',
+    backgroundColor: theme.colors.errorBackground,
     borderRadius: theme.radius.sm,
   },
   wageWarningText: {
     fontSize: theme.fontSizes.xs,
-    color: '#EF4444',
+    color: theme.colors.danger,
   },
   timelineScrollView: {
     flex: 1,

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Text } from './Themed';
 import { Draggable, DraggableProvided } from '@hello-pangea/dnd';
+import { DRAG_ITEM_CLASS, ensureDragItemStyles } from '../utils/dragItemStyles';
 import { Project } from '../context/ProjectsContext';
 import { theme } from '~/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +20,7 @@ const DraggableProjectItem: React.FC<DraggableProjectItemProps> = ({
   isSelected,
   onPress,
 }) => {
+  ensureDragItemStyles();
   const itemContent = (
     <View style={[styles.container, isSelected && styles.selected]}>
       <View style={[styles.colorBar, { backgroundColor: item.color || theme.colors.secondary }]} />
@@ -43,6 +45,7 @@ const DraggableProjectItem: React.FC<DraggableProjectItemProps> = ({
       return Platform.OS === 'web' ? (
         <div
           ref={provided.innerRef}
+          className={DRAG_ITEM_CLASS}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           style={{
@@ -66,6 +69,7 @@ const DraggableProjectItem: React.FC<DraggableProjectItemProps> = ({
         return Platform.OS === 'web' ? (
           <div
             ref={provided.innerRef}
+            className={DRAG_ITEM_CLASS}
             {...provided.draggableProps}
             {...provided.dragHandleProps}
             onClick={() => onPress(item)}
@@ -95,7 +99,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     marginBottom: theme.spacing(1),
     overflow: 'hidden',
   },

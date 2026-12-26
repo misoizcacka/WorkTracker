@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.xl,
     ...Platform.select({
       web: {
-        boxShadow: '0px 12px 32px rgba(17, 24, 39, 0.08)',
+        boxShadow: '0px 12px 32px rgba(17, 24, 39, 0.05)',
       },
       native: {
         elevation: 8,
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing(4),
     paddingTop: theme.spacing(3),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
   },
   sectionTitle: {
     fontSize: 14,

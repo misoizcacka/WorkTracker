@@ -146,6 +146,7 @@ export interface TimeOffRecord {
   id: string; // uuid
   company_id: string; // uuid
   worker_id: string; // uuid
+  group_id?: string; // uuid - shared by all days of one absence
   time_off_type: TimeOffType;
   date: string; // DATE (YYYY-MM-DD)
   hours: number; // decimal(5,2) - hours to pay

@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import TermsDe from '../../components/legal/TermsDe';
 
-const LAST_UPDATED = '24 December 2026';
+const LAST_UPDATED = '27 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -145,6 +145,9 @@ export default function TermsOfService() {
         <Section title="10. Warranty">
           <P>
             We aim for high availability of the Service, but we cannot guarantee that it will be uninterrupted, error-free, or free of harmful components. Statutory warranty rights remain unaffected where they cannot be validly limited.
+          </P>
+          <P>
+            Koordinate records working time, absences and the hours you enter. It does not calculate wages, sick pay, holiday pay, deductions or taxes, and it does not check whether your working-time or absence rules comply with the law. You remain responsible as the employer for payroll and for complying with the labour, working-time and collective agreement rules that apply to you, in Germany for example the Working Hours Act (ArbZG), the Continued Remuneration Act (EFZG) and the Federal Leave Act (BUrlG), and in Sweden for example the Working Hours Act (1982:673), the Sick Pay Act (1991:1047) and the Annual Leave Act (1977:480).
           </P>
         </Section>
 

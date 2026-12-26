@@ -17,7 +17,7 @@ export type ButtonSize = ControlSize;
 interface ButtonProps {
   title?: string;
   onPress?: (event: GestureResponderEvent) => void;
-  /** outline: transparent with a border, for secondary actions. */
+  /** outline: white with a gray border, for secondary actions. */
   type?: "primary" | "danger" | "secondary" | "outline";
   /** Height and font size come from the size and the screen, see controlScale.ts. */
   size?: ButtonSize;
@@ -28,6 +28,8 @@ interface ButtonProps {
   fontType?: keyof typeof theme.font;
   loading?: boolean;
   icon?: React.ReactNode;
+  /** Corner radius override, e.g. theme.nestedRadius(...) inside a card. Defaults to the control pill. */
+  radius?: number;
 }
 
 // Callers used to set their own heights, paddings, radii and font sizes, which made every
@@ -62,10 +64,12 @@ export const Button: React.FC<ButtonProps> = ({
   fontType = "regular", // Default to regular fontType for buttons
   loading = false,
   icon,
+  radius,
 }) => {
   const scale = useControlScale();
   const dims = scale[size];
   const inactive = disabled || loading;
+  const cornerRadius = radius ?? scale.radius;
 
   const backgroundColor =
     type === "primary"
@@ -73,7 +77,7 @@ export const Button: React.FC<ButtonProps> = ({
       : type === "danger"
       ? theme.colors.danger
       : type === "outline"
-      ? "transparent"
+      ? theme.colors.cardBackground
       : theme.colors.accent;
 
   const buttonStyle = [
@@ -81,17 +85,17 @@ export const Button: React.FC<ButtonProps> = ({
     {
       minHeight: dims.height,
       paddingHorizontal: dims.paddingHorizontal,
-      borderRadius: scale.radius,
-      backgroundColor: inactive ? (type === "outline" ? "transparent" : theme.colors.borderColor) : backgroundColor,
+      borderRadius: cornerRadius,
+      backgroundColor: inactive ? (type === "outline" ? theme.colors.cardBackground : theme.colors.borderColor) : backgroundColor,
     },
     type === "secondary" && styles.secondaryButton,
-    type === "outline" && { borderWidth: 1, borderColor: inactive ? theme.colors.borderColor : theme.colors.primary },
+    type === "outline" && { borderWidth: 1, borderColor: inactive ? theme.colors.cardBorder : theme.colors.borderColor },
     withoutSizing(style),
     // The size always wins over anything the caller passed in.
-    { minHeight: dims.height, borderRadius: scale.radius },
+    { minHeight: dims.height, borderRadius: cornerRadius },
   ];
 
-  const textColor = type === "outline" ? theme.colors.primary : theme.colors.pageBackground;
+  const textColor = type === "outline" ? theme.colors.headingText : theme.colors.pageBackground;
 
   return (
     <TouchableOpacity

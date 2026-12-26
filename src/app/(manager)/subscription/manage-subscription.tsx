@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     padding: theme.spacing(3),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   sectionTitle: {
     fontSize: 16,

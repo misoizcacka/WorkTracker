@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     width: '90%',
     maxWidth: 400,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   modalText: {
     marginBottom: theme.spacing(3),

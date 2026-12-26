@@ -202,9 +202,8 @@ const InvitePersonModal: React.FC<InvitePersonModalProps> = ({ visible, onClose 
                 <Button
                   onPress={onClose}
                   title={t('manager.employees.done')}
-                  type="secondary"
+                  type="outline"
                   style={styles.secondaryButton}
-                  textStyle={styles.secondaryButtonText}
                 />
               </View>
             </>
@@ -298,7 +297,7 @@ const styles = StyleSheet.create({
     elevation: 5,
     width: '90%',
     maxWidth: 400,
-    borderColor: theme.colors.borderColor, // Added
+    borderColor: theme.colors.cardBorder, // Added
     borderWidth: 1, // Added
   },
   modalText: {
@@ -318,7 +317,7 @@ const styles = StyleSheet.create({
   input: {
     width: '100%',
     height: theme.spacing(6), // Changed from 50
-    borderColor: theme.colors.borderColor, // Changed from '#ddd'
+    borderColor: theme.colors.cardBorder, // Changed from '#ddd'
     borderWidth: 1,
     borderRadius: theme.radius.md, // Changed from 10
     paddingHorizontal: theme.spacing(3), // Changed from 15
@@ -338,7 +337,7 @@ const styles = StyleSheet.create({
   codeCard: {
     width: '100%',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.lg,
     padding: theme.spacing(2),
     backgroundColor: theme.colors.pageBackground,
@@ -366,7 +365,7 @@ const styles = StyleSheet.create({
   linkCard: {
     width: '100%',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.lg,
     padding: theme.spacing(2),
     backgroundColor: theme.colors.pageBackground,
@@ -406,18 +405,11 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 52,
     borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.pageBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  secondaryButtonText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSizes.md,
   },
   dropdown: {
     width: '100%',
     height: theme.spacing(6), // Changed from 50
-    borderColor: theme.colors.borderColor, // Changed from '#ddd'
+    borderColor: theme.colors.cardBorder, // Changed from '#ddd'
     borderWidth: 1,
     borderRadius: theme.radius.md, // Changed from 10
     paddingHorizontal: theme.spacing(3), // Changed from 15
@@ -439,7 +431,7 @@ const styles = StyleSheet.create({
   roleNotice: {
     width: '100%',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(2),
     paddingVertical: theme.spacing(1.5),

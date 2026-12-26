@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useContext, useRef, useEffect, useMemo } from 'react';
-import { View, StyleSheet, Platform, TouchableOpacity, Image, FlatList, ScrollView, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Platform, TouchableOpacity, Image, FlatList, ScrollView, Pressable } from 'react-native';
 import { TextInput } from '../../components/Input';
 import { Text } from '~/components/Themed';
 import moment from 'moment';
@@ -27,6 +27,19 @@ import { useSession } from '~/context/AuthContext'; // NEW: For user session
 import Toast from 'react-native-toast-message'; // NEW: For toast messages
 import { generateKeyBetween } from '~/utils/fractionalIndexing'; // NEW: For fractional indexing
 import UserAvatar from '~/components/UserAvatar';
+import { SkeletonBlock, SkeletonGroup } from '~/components/Skeleton';
+
+// Placeholder cards while projects or locations load.
+const ListSkeleton = () => (
+  <SkeletonGroup>
+    {[0, 1, 2, 3].map(i => (
+      <View key={i} style={{ padding: theme.spacing(1.5), marginBottom: theme.spacing(1), borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.cardBorder, gap: 6 }}>
+        <SkeletonBlock width={i % 2 === 0 ? '65%' : '50%'} height={13} />
+        <SkeletonBlock width="40%" height={11} />
+      </View>
+    ))}
+  </SkeletonGroup>
+);
 import { batchCheckHourlyRates } from '~/services/hourlyRates'; // NEW: Check hourly rates
 
 // Helper component from old project-assignment.tsx
@@ -176,11 +189,12 @@ export default function ProjectAssignmentScreen() {
     const hasHourlyRate = workerHourlyRates.get(item.id) ?? false;
 
     return (
-      <TouchableOpacity 
+      <Pressable
         onPress={() => handleWorkerPress(item)} 
         disabled={!hasHourlyRate}
-        style={[
-          styles.workerItem, 
+        style={(state: any) => [
+          styles.workerItem,
+          state.hovered && hasHourlyRate && !isSelected && styles.workerItemHovered,
           isSelected && styles.selectedWorkerItem,
           !hasHourlyRate && styles.disabledWorkerItem
         ]}
@@ -188,7 +202,7 @@ export default function ProjectAssignmentScreen() {
           <Ionicons
             name={isSelected ? "checkbox" : "square-outline"}
             size={20}
-            color={!hasHourlyRate ? '#9CA3AF' : isSelected ? theme.colors.primary : theme.colors.bodyText}
+            color={!hasHourlyRate ? theme.colors.disabledText : isSelected ? theme.colors.primary : theme.colors.bodyText}
             style={styles.workerIcon}
           />
           <UserAvatar 
@@ -220,12 +234,12 @@ export default function ProjectAssignmentScreen() {
             <Ionicons 
               name="warning" 
               size={20} 
-              color="#EF4444" 
+              color={theme.colors.danger} 
               style={styles.warningIcon}
             />
           )}
           {isSelected && hasHourlyRate && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
-      </TouchableOpacity>
+      </Pressable>
     );
   };
 
@@ -507,7 +521,7 @@ export default function ProjectAssignmentScreen() {
                                   onPress={() => {}}
                               />
                             ))}
-                            {projectsLoading && <ActivityIndicator style={{ margin: 10 }} />}
+                            {projectsLoading && filteredProjects.length === 0 && <ListSkeleton />}
                             {provided.placeholder}
                             </CrossPlatformScrollContainer>
                         )}
@@ -537,7 +551,7 @@ export default function ProjectAssignmentScreen() {
                               index={index}
                             />
                             ))}
-                            {assignmentsLoading && <ActivityIndicator style={{ margin: 10 }} />}
+                            {assignmentsLoading && filteredLocations.length === 0 && <ListSkeleton />}
                             {provided.placeholder}
                             </CrossPlatformScrollContainer>
                         )}
@@ -607,7 +621,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   modeToggle: {
     flexDirection: 'row',
@@ -635,28 +649,32 @@ const styles = StyleSheet.create({
   mainLayout: {
     flex: 1,
     flexDirection: 'row',
-    borderRadius: theme.radius.lg,
-    overflow: 'hidden',
-    backgroundColor: theme.colors.cardBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    gap: theme.spacing(2),
   },
   leftPanel: {
     width: 280,
     backgroundColor: theme.colors.cardBackground,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.borderColor,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
     padding: theme.spacing(2),
   },
   centerPanel: {
     flex: 1,
-    backgroundColor: theme.colors.pageBackground,
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
   },
   rightPanel: {
     width: 280,
     backgroundColor: theme.colors.cardBackground,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.borderColor,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
     padding: theme.spacing(2),
   },
   panelTitle: {
@@ -666,7 +684,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     height: theme.spacing(5),
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(2),
@@ -685,13 +703,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: theme.spacing(1.5),
     borderRadius: theme.radius.md,
-    marginBottom: theme.spacing(1),
+    marginBottom: theme.spacing(0.5),
+    backgroundColor: 'transparent',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
+  },
+  workerItemHovered: {
     backgroundColor: theme.colors.pageBackground,
   },
   selectedWorkerItem: {
     backgroundColor: theme.colors.primaryMuted,
-    borderColor: theme.colors.primary,
-    borderWidth: 1,
   },
   workerIcon: {
     marginRight: theme.spacing(1.5),
@@ -707,7 +727,7 @@ const styles = StyleSheet.create({
   },
   disabledWorkerItem: {
     opacity: 0.5,
-    backgroundColor: theme.colors.background,
+    ...Platform.select({ web: { cursor: 'default' } as any }),
   },
   disabledAvatar: {
     opacity: 0.6,
@@ -717,7 +737,7 @@ const styles = StyleSheet.create({
   },
   warningText: {
     fontSize: theme.fontSizes.xs,
-    color: '#EF4444',
+    color: theme.colors.danger,
     marginTop: theme.spacing(0.25),
   },
   warningIcon: {

@@ -1,5 +1,6 @@
 import React, { useState, useContext, useMemo, useEffect } from "react";
-import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Share, Modal } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, Image, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Share, Modal, Pressable } from 'react-native';
+import { SkeletonBlock, SkeletonGroup } from '../../components/Skeleton';
 import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
 import Toast from 'react-native-toast-message';
@@ -68,18 +69,17 @@ export default function ManagerEmployees() {
 
   const fixedColumnWidths = {
     avatar: 60,
-    role: 100,
-    joined: 150, // Increased from 120
+    joined: 140,
     actions: 60,
   };
 
   const flexibleColumnMinLengths = {
-    name: 200, // Name, employee number and (only when unusual) a status badge
-    reportingTo: 150,
+    name: 220, // Name, #employee number, role tag (managers) and status badge (pending/disabled)
+    reportingTo: 150, // Owners only; a manager only sees their own workers
   };
 
   const fixedWidthsSum = Object.values(fixedColumnWidths).reduce((sum, width) => sum + width, 0);
-  const flexibleMinWidthsSum = Object.values(flexibleColumnMinLengths).reduce((sum, width) => sum + width, 0);
+  const flexibleMinWidthsSum = flexibleColumnMinLengths.name + (userRole === 'owner' ? flexibleColumnMinLengths.reportingTo : 0);
 
   const minTableContentWidth = fixedWidthsSum + flexibleMinWidthsSum; // This will be the minimum width the table content needs.
 
@@ -214,12 +214,13 @@ export default function ManagerEmployees() {
   const showSeatWarning = isOwner && seatUtilization >= 80;
   const [seatWarningExpanded, setSeatWarningExpanded] = useState(false);
 
-  const getStatusStyle = (status: Employee['status']) => { // Changed type to Employee['status']
+  const getStatusStyle = (status: Employee['status']) => {
+    // Soft badges: a light tint with dark text. Only unusual states (pending, disabled) are shown.
     switch (status) {
-      case "active": return { color: theme.colors.success, text: t('manager.employees.statusActive') };
-      case "pending": return { color: theme.colors.warning, text: t('manager.employees.statusPending') };
-      case "disabled": return { color: theme.colors.danger, text: t('manager.employees.statusDisabled') };
-      default: return { color: theme.colors.iconColor, text: t('manager.employees.statusUnknown') };
+      case "active": return { color: theme.statusColors.successBackground, textColor: theme.statusColors.successText, text: t('manager.employees.statusActive') };
+      case "pending": return { color: theme.statusColors.pendingBackground, textColor: theme.statusColors.pendingText, text: t('manager.employees.statusPending') };
+      case "disabled": return { color: theme.colors.errorBackground, textColor: theme.colors.errorText, text: t('manager.employees.statusDisabled') };
+      default: return { color: theme.statusColors.neutralBackground, textColor: theme.statusColors.neutralText, text: t('manager.employees.statusUnknown') };
     }
   };
 
@@ -341,23 +342,34 @@ export default function ManagerEmployees() {
   };
 
   const renderEmployeeRow = (item: CombinedEmployeeType & { token?: string }) => {
-    const statusStyle = getStatusStyle(item.status as Employee['status']); // Cast status for getStatusStyle
+    const statusStyle = getStatusStyle(item.status as Employee['status']);
     const isPendingInvite = item.status === 'pending';
     const isCurrentUser = !isPendingInvite && item.id === user?.id;
-    const manager = !isPendingInvite && (item as Employee).reporting_to && typeof (item as Employee).reporting_to === 'string' ? getEmployeeById((item as Employee).reporting_to!) : null; // Use non-null assertion
+    const reportingToName = item.role === 'worker' && item.reporting_to ? getEmployeeById(item.reporting_to)?.full_name : null;
 
     return (
-      <View key={item.id} style={styles.tableRow}>
+      <Pressable
+        key={item.id}
+        // Clicking a row edits the person; a pending invite shows its code instead.
+        onPress={() => (isPendingInvite ? handleSharePendingInvite(item) : handleEdit(item as Employee))}
+        style={(state: any) => [styles.tableRow, state.hovered && styles.tableRowHovered]}
+      >
         <View style={[styles.tableCell, { width: fixedColumnWidths.avatar }]}>
           <UserAvatar avatarUrl={item.avatar_url} size={40} />
         </View>
         <View style={[styles.nameCell, { flex: 1, minWidth: flexibleColumnMinLengths.name }]}>
           <View style={styles.nameLine}>
             <Text style={[styles.nameText, item.status === 'disabled' && styles.nameTextMuted]} fontType="medium" numberOfLines={1} ellipsizeMode="tail">{item.full_name}</Text>
+            {/* Workers are the normal case: only managers and owners get a role tag. */}
+            {item.role !== 'worker' && (
+              <View style={[styles.statusBadge, styles.roleBadge]}>
+                <Text style={[styles.statusText, { color: theme.statusColors.neutralText }]} fontType="regular">{getRoleLabel(item.role)}</Text>
+              </View>
+            )}
             {/* Only unusual states get a badge; active is the normal case. */}
             {item.status !== 'active' && (
               <View style={[styles.statusBadge, { backgroundColor: statusStyle.color }]}>
-                <Text style={styles.statusText} fontType="regular">{statusStyle.text}</Text>
+                <Text style={[styles.statusText, { color: statusStyle.textColor }]} fontType="regular">{statusStyle.text}</Text>
               </View>
             )}
           </View>
@@ -367,11 +379,12 @@ export default function ManagerEmployees() {
             </Text>
           ) : null}
         </View>
-        <Text style={[styles.tableCellText, { width: fixedColumnWidths.role }]} numberOfLines={1} ellipsizeMode="tail">{getRoleLabel(item.role)}</Text>
         <Text style={[styles.tableCellText, { width: fixedColumnWidths.joined }]} numberOfLines={1} ellipsizeMode="tail">{moment(item.created_at).format("MMM D, YYYY")}</Text>
-        <Text style={[styles.tableCellText, { flex: 1, minWidth: flexibleColumnMinLengths.reportingTo }]} numberOfLines={1} ellipsizeMode="tail">
-            {item.role === 'manager' ? t('manager.employees.notAvailable') : (item.reporting_to ? (getEmployeeById(item.reporting_to)?.full_name || t('manager.employees.notAvailable')) : t('manager.employees.notAvailable'))}
-        </Text>
+        {isOwner && (
+          <Text style={[styles.tableCellText, { flex: 1, minWidth: flexibleColumnMinLengths.reportingTo }, !reportingToName && styles.tableCellEmpty]} numberOfLines={1} ellipsizeMode="tail">
+            {reportingToName || '—'}
+          </Text>
+        )}
         <View style={[styles.tableCellActions, { width: fixedColumnWidths.actions }]}>
           <RowActionsMenu
             accessibilityLabel={t('manager.employees.moreActions')}
@@ -379,19 +392,46 @@ export default function ManagerEmployees() {
             actions={getRowActions(item, isPendingInvite, isCurrentUser)}
           />
         </View>
-      </View>
+      </Pressable>
     );
   };
 
   const TableHeader = () => (
     <View style={styles.tableHeaderRow}>
       <View style={[styles.tableHeaderSpacer, { width: fixedColumnWidths.avatar }]} />
-      <Text style={[styles.tableHeaderCell, styles.tableHeaderCellLeft, { flex: 1, minWidth: flexibleColumnMinLengths.name }]} fontType="bold">{t('manager.employees.colName')}</Text>
-      <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.role }]} fontType="bold">{t('manager.employees.colRole')}</Text>
+      <Text style={[styles.tableHeaderCell, { flex: 1, minWidth: flexibleColumnMinLengths.name }]} fontType="bold">{t('manager.employees.colName')}</Text>
       <Text style={[styles.tableHeaderCell, { width: fixedColumnWidths.joined }]} fontType="bold">{t('manager.employees.colJoined')}</Text>
-      <Text style={[styles.tableHeaderCell, { flex: 1, minWidth: flexibleColumnMinLengths.reportingTo }]} fontType="bold">{t('manager.employees.colReportingTo')}</Text>
+      {isOwner && (
+        <Text style={[styles.tableHeaderCell, { flex: 1, minWidth: flexibleColumnMinLengths.reportingTo }]} fontType="bold">{t('manager.employees.colReportingTo')}</Text>
+      )}
       <View style={[styles.tableHeaderSpacer, { width: fixedColumnWidths.actions }]} />
     </View>
+  );
+
+  // Placeholder rows while the team loads.
+  const SkeletonRows = () => (
+    <SkeletonGroup>
+      {[0, 1, 2, 3, 4].map(i => (
+        <View key={i} style={styles.tableRow}>
+          <View style={[styles.tableCell, { width: fixedColumnWidths.avatar }]}>
+            <SkeletonBlock width={40} height={40} radius={20} />
+          </View>
+          <View style={[styles.nameCell, { flex: 1, minWidth: flexibleColumnMinLengths.name, gap: 6 }]}>
+            <SkeletonBlock width={i % 2 === 0 ? '55%' : '40%'} height={13} />
+            <SkeletonBlock width={50} height={11} />
+          </View>
+          <View style={[styles.tableCell, { width: fixedColumnWidths.joined, alignItems: 'flex-start' }]}>
+            <SkeletonBlock width={90} height={12} />
+          </View>
+          {isOwner && (
+            <View style={[styles.tableCell, { flex: 1, minWidth: flexibleColumnMinLengths.reportingTo, alignItems: 'flex-start' }]}>
+              <SkeletonBlock width={110} height={12} />
+            </View>
+          )}
+          <View style={{ width: fixedColumnWidths.actions }} />
+        </View>
+      ))}
+    </SkeletonGroup>
   );
 
   return (
@@ -586,7 +626,7 @@ export default function ManagerEmployees() {
         >
           <View style={{ flexGrow: 1 }}>
             <TableHeader />
-            {filteredItems.map(renderEmployeeRow)}
+            {employeesContext.loading && employees.length === 0 ? <SkeletonRows /> : filteredItems.map(renderEmployeeRow)}
           </View>
         </ScrollView>
       </View>
@@ -653,9 +693,8 @@ export default function ManagerEmployees() {
             <Button
               onPress={() => setAccessLinkModalVisible(false)}
               title={t('manager.employees.done')}
-              type="secondary"
+              type="outline"
               style={styles.modalSecondaryButton}
-              textStyle={styles.modalSecondaryButtonText}
             />
           </View>
         </View>
@@ -672,14 +711,14 @@ const styles = StyleSheet.create({
     padding: theme.spacing(2),
   },
   downloadBanner: {
-    backgroundColor: theme.colors.primaryMuted,
+    backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.lg,
     padding: theme.spacing(2.5),
     marginTop: theme.spacing(2),
     marginHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(3),
     borderWidth: 1,
-    borderColor: theme.colors.primary + '20',
+    borderColor: theme.colors.cardBorder,
   },
   downloadBannerContent: {
     flexDirection: 'row',
@@ -761,22 +800,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    padding: theme.spacing(3), // Add padding within the card
+    borderColor: theme.colors.cardBorder,
+    padding: theme.spacing(3),
     marginHorizontal: theme.spacing(2), // Match dashboard's column margin
     marginBottom: theme.spacing(2),
     overflow: 'visible', // Allow dropdown to overflow
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-      },
-      native: {
-        elevation: 6,
-      },
-    }),
   },
   headerControls: {
     flexDirection: 'row',
@@ -793,7 +821,7 @@ const styles = StyleSheet.create({
     width: 250, // Adjusted width
     height: 40, // Adjusted height
     backgroundColor: theme.colors.pageBackground, // Lighter background for search input
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(2),
@@ -805,7 +833,7 @@ const styles = StyleSheet.create({
     width: 130, // Adjusted width
     height: 40, // Adjusted height
     backgroundColor: theme.colors.pageBackground, // Lighter background for dropdown
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(1),
@@ -848,7 +876,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     minWidth: 300,
     maxWidth: 380,
     ...Platform.select({
@@ -886,7 +914,7 @@ const styles = StyleSheet.create({
   },
   seatWarningDivider: {
     height: 1,
-    backgroundColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.divider,
   },
   seatWarningButton: {
     alignItems: 'center',
@@ -921,18 +949,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: theme.colors.cardBackground,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
   tableHeaderCell: {
     padding: theme.spacing(2),
     color: theme.colors.headingText,
-    textAlign: 'center',
+    textAlign: 'left',
   },
   tableHeaderSpacer: {
     padding: theme.spacing(2),
   },
-  tableHeaderCellLeft: {
-    textAlign: 'left',
+  tableRowHovered: {
+    backgroundColor: theme.colors.pageBackground,
+  },
+  tableCellEmpty: {
+    color: theme.colors.disabledText,
+  },
+  roleBadge: {
+    backgroundColor: theme.statusColors.neutralBackground,
   },
   nameCell: {
     paddingVertical: theme.spacing(1.5),
@@ -963,19 +997,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    backgroundColor: theme.colors.cardBackground,
+    borderBottomColor: theme.colors.divider,
+    backgroundColor: 'transparent',
   },
   tableCell: {
     padding: theme.spacing(2),
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   // tableCellAvatar removed
   tableCellText: {
     padding: theme.spacing(2),
     color: theme.colors.bodyText,
-    textAlign: 'center',
+    textAlign: 'left',
     fontSize: theme.fontSizes.md,
   },
   tableCellActions: {
@@ -997,7 +1031,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.pill,
   },
   statusText: {
-    color: 'white',
+    color: theme.statusColors.neutralText,
     fontSize: theme.fontSizes.xs,
     textTransform: 'capitalize',
   },
@@ -1006,7 +1040,7 @@ const styles = StyleSheet.create({
     height: 30,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     backgroundColor: theme.colors.cardBackground,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1041,7 +1075,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: theme.spacing(1),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
   inviteInfo: {
     flex: 1,
@@ -1066,7 +1100,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     padding: theme.spacing(4),
     alignItems: 'center',
   },
@@ -1091,7 +1125,7 @@ const styles = StyleSheet.create({
   codeCard: {
     width: '100%',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.lg,
     padding: theme.spacing(2),
     backgroundColor: theme.colors.pageBackground,
@@ -1112,7 +1146,7 @@ const styles = StyleSheet.create({
   },
   modalInput: {
     width: '100%',
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(2),
@@ -1137,12 +1171,5 @@ const styles = StyleSheet.create({
     width: '100%',
     minHeight: 52,
     borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.pageBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  modalSecondaryButtonText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSizes.md,
   },
 });

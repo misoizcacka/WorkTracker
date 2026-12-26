@@ -189,12 +189,12 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.xl,
     padding: theme.spacing(5),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     alignItems: 'center',
     marginBottom: theme.spacing(10),
     ...Platform.select({
       web: {
-        boxShadow: '0px 8px 24px rgba(0,0,0,0.08)',
+        boxShadow: '0px 8px 24px rgba(0,0,0,0.05)',
       } as any,
       native: { elevation: 8 },
     }),
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   divider: {
     width: '100%',
     height: 1,
-    backgroundColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.divider,
     marginBottom: theme.spacing(4),
   },
   calculatorLabel: {
@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
     flex: 1,
     maxWidth: 100,
     height: 48,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     paddingHorizontal: theme.spacing(2),
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: theme.radius.xl,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   faqQuestionButton: {
     flexDirection: 'row',
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing(3),
     paddingTop: theme.spacing(1),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
   },
   faqAnswerText: {
     fontSize: 14,

@@ -328,12 +328,12 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.xl,
     padding: theme.spacing(5),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     ...Platform.select({
       web: {
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.05,
         shadowRadius: 20,
       }
     }),
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
   },
   inviteCodeInput: {
     height: 54,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     paddingHorizontal: theme.spacing(2),
@@ -408,15 +408,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   successContainer: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: theme.statusColors.successBackground,
     borderRadius: theme.radius.md,
     padding: theme.spacing(2),
     marginBottom: theme.spacing(3),
     borderWidth: 1,
-    borderColor: '#059669',
+    borderColor: theme.colors.success + '40',
   },
   successText: {
-    color: '#059669',
+    color: theme.statusColors.successText,
     textAlign: 'center',
     fontSize: 14,
   },
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 52,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     paddingHorizontal: theme.spacing(2),
@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
   passwordInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.lg,
     backgroundColor: theme.colors.background,
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
   joinButton: {
     backgroundColor: theme.colors.cardBackground,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.lg,
     height: 52,
     justifyContent: 'center',
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   separatorLine: {
     flex: 1,
     height: 1,
-    backgroundColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.divider,
   },
   separatorText: {
     marginHorizontal: theme.spacing(2),

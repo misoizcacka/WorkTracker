@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     padding: theme.spacing(3),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
   modalTitle: {
     fontSize: theme.fontSizes.lg,
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(2),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     fontSize: 16,
     color: theme.colors.headingText,
   },
@@ -393,12 +393,12 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(2),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   footer: {
     padding: theme.spacing(3),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
   },
   saveButton: {
     backgroundColor: theme.colors.primary,

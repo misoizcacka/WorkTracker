@@ -6,7 +6,7 @@ const CONTACT_EMAIL = 'info@koordinate.app';
 /** Deutsche Fassung der Nutzungsbedingungen. Inhalt wie in app/(guest)/terms.tsx. */
 export default function TermsDe() {
   return (
-    <LegalPage title="Nutzungsbedingungen" updated="Stand: 24. Dezember 2026">
+    <LegalPage title="Nutzungsbedingungen" updated="Stand: 27. Dezember 2026">
       <P>
         Bitte lesen Sie diese Nutzungsbedingungen („Bedingungen“) sorgfältig, bevor Sie Koordinate („der Dienst“) unter koordinate.app nutzen. Mit der Erstellung eines Kontos oder der Nutzung des Dienstes erklären Sie sich an diese Bedingungen gebunden. Wenn Sie nicht einverstanden sind, nutzen Sie den Dienst nicht.
       </P>
@@ -97,6 +97,9 @@ export default function TermsDe() {
       <Section title="10. Gewährleistung">
         <P>
           Wir bemühen uns um eine hohe Verfügbarkeit des Dienstes. Wir können jedoch nicht garantieren, dass der Dienst ununterbrochen, fehlerfrei und frei von schädlichen Bestandteilen zur Verfügung steht. Gesetzliche Gewährleistungsrechte bleiben unberührt, soweit sie nicht wirksam beschränkt werden können.
+        </P>
+        <P>
+          Koordinate erfasst Arbeitszeiten, Abwesenheiten und die von Ihnen eingegebenen Stunden. Koordinate berechnet keine Löhne, Entgeltfortzahlung im Krankheitsfall, Urlaubsentgelte, Abzüge oder Steuern und prüft nicht, ob Ihre Arbeitszeit- und Abwesenheitsregeln rechtmäßig sind. Als Arbeitgeber bleiben Sie für die Lohnabrechnung und für die Einhaltung der für Sie geltenden arbeits-, arbeitszeit- und tarifrechtlichen Vorschriften verantwortlich, in Deutschland etwa des Arbeitszeitgesetzes (ArbZG), des Entgeltfortzahlungsgesetzes (EFZG) und des Bundesurlaubsgesetzes (BUrlG), in Schweden etwa des Arbeitszeitgesetzes (Arbetstidslag 1982:673), des Krankenlohngesetzes (Lag om sjuklön 1991:1047) und des Urlaubsgesetzes (Semesterlag 1977:480).
         </P>
       </Section>
 

@@ -24,8 +24,8 @@ export default function PaymentCancel() {
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.mainContent}>
             <Card style={isMobile ? [styles.statusCard, styles.mobileCard] : styles.statusCard}>
-                <View style={[styles.iconCircle, { backgroundColor: '#FEF3C7' }]}>
-                    <Ionicons name="warning-outline" size={40} color="#D97706" />
+                <View style={[styles.iconCircle, { backgroundColor: theme.statusColors.pendingBackground }]}>
+                    <Ionicons name="warning-outline" size={40} color={theme.statusColors.pendingText} />
                 </View>
                 <Text style={styles.title} fontType='bold'>{t('payment.cancelTitle')}</Text>
                 <Text style={styles.description} fontType='regular'>
@@ -68,13 +68,13 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.xl,
     padding: theme.spacing(5),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     alignItems: 'center',
     ...Platform.select({
         web: {
             shadowColor: '#000',
             shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: 0.1,
+            shadowOpacity: 0.05,
             shadowRadius: 20,
         },
         native: {

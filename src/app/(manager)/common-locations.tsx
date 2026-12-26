@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   cardTouchable: {
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     backgroundColor: theme.colors.cardBackground,
     overflow: 'hidden',
     ...Platform.select({

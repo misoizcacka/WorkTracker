@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Text } from './Themed';
 import { Draggable, DraggableProvided } from '@hello-pangea/dnd';
+import { DRAG_ITEM_CLASS, ensureDragItemStyles } from '../utils/dragItemStyles';
 import { CommonLocation } from '~/types';
 import { theme } from '~/theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +16,7 @@ const DraggableLocationItem: React.FC<DraggableLocationItemProps> = ({
   item,
   index,
 }) => {
+  ensureDragItemStyles();
   const itemContent = (
     <View style={styles.container}>
       <View style={[styles.colorBar, { backgroundColor: theme.colors.secondary }]} />
@@ -38,6 +40,7 @@ const DraggableLocationItem: React.FC<DraggableLocationItemProps> = ({
       {(provided: DraggableProvided) => (
         <div
           ref={provided.innerRef}
+          className={DRAG_ITEM_CLASS}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           style={{...provided.draggableProps.style, ...StyleSheet.flatten(styles.wrapper)}} // Use object spread instead of StyleSheet.flatten
@@ -59,7 +62,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     marginBottom: theme.spacing(1),
     overflow: 'hidden',
   },

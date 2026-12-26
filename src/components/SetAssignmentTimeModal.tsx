@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         fontSize: 22,
         borderWidth: 1,
-        borderColor: theme.colors.borderColor,
+        borderColor: theme.colors.cardBorder,
         color: theme.colors.headingText,
       },
       colon: {

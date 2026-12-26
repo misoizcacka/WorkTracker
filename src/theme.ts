@@ -1,8 +1,15 @@
 export const theme = {
   colors: {
     // User-defined colors
-    pageBackground: "#f3f2f2",
-    cardBackground: "#f3f2f2",
+    pageBackground: "#fafafb",
+    cardBackground: "#ffffff",
+    // Very light outline of cards and card-like panels (white cards on the light gray page).
+    // Dividers, inputs and table lines keep using borderColor.
+    cardBorder: "#ececef",
+    // Lines between rows inside a card (lists, tables). Lighter than borderColor.
+    divider: "#ececef",
+    // Placeholder blocks shown while a screen loads.
+    skeleton: "#ececef",
     headingText: "#1A1A1C",
     bodyText: "#3A3A3C",
     iconColor: "#5A5A5C",
@@ -22,7 +29,7 @@ export const theme = {
     danger: "#c00000", // standard red for errors
     errorBackground: "#FFEBEE", // light red for error backgrounds
     errorText: "#c00000", // dark red for error text
-    background: "#f3f2f2",
+    background: "#fafafb",
   },
 
   branding: {
@@ -55,6 +62,13 @@ export const theme = {
 
   spacing: (n: number) => n * 8,
 
+  /**
+   * Concentric corners: an element inside a rounded container, `gap` px from its edge, gets
+   * outer radius − gap, so both curves run parallel (like iOS). Never below 4.
+   * Example: card radius.lg (24) with spacing(2) (16) padding → 8 for a control in its corner.
+   */
+  nestedRadius: (outer: number, gap: number) => Math.max(outer - gap, 4),
+
   radius: {
     sm: 8,
     md: 12,
@@ -82,6 +96,14 @@ export const theme = {
   },
 
   shadow: {
+    // Very light lift for white cards on the gray page (cards have no outline).
+    card: {
+      shadowColor: "#000",
+      shadowOpacity: 0.04,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 1,
+    },
     soft: {
       shadowColor: "#000",
       shadowOpacity: 0.08,

@@ -53,7 +53,7 @@ export function GuestFooter() {
 const styles = StyleSheet.create({
   wrapper: {
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
     paddingHorizontal: theme.spacing(4),
   },
   inner: {
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   },
   bottom: {
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
     paddingTop: theme.spacing(3),
     flexDirection: 'row',
     alignItems: 'center',

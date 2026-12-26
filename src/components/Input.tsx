@@ -30,7 +30,12 @@ const SIZING_KEYS = [
   'lineHeight',
 ];
 
-const TextInputImpl = forwardRef<RNTextInput, TextInputProps>(({ style, multiline, ...rest }, ref) => {
+export interface InputProps extends TextInputProps {
+  /** Corner radius override, e.g. theme.nestedRadius(...) inside a card. Defaults to the control pill. */
+  radius?: number;
+}
+
+const TextInputImpl = forwardRef<RNTextInput, InputProps>(({ style, multiline, radius, ...rest }, ref) => {
   const scale = useControlScale();
   const flat = (StyleSheet.flatten(style as any) || {}) as Record<string, any>;
   const drawsOwnBox = (flat.borderWidth ?? 0) > 0 || flat.backgroundColor != null;
@@ -45,7 +50,7 @@ const TextInputImpl = forwardRef<RNTextInput, TextInputProps>(({ style, multilin
       <RNTextInput
         ref={ref}
         multiline
-        style={[style, { borderRadius: theme.radius.md }]}
+        style={[style, { borderRadius: radius ?? theme.radius.md }]}
         {...rest}
       />
     );
@@ -61,7 +66,7 @@ const TextInputImpl = forwardRef<RNTextInput, TextInputProps>(({ style, multilin
         cleaned,
         {
           height: scale.md.height,
-          borderRadius: scale.radius,
+          borderRadius: radius ?? scale.radius,
           paddingHorizontal: scale.md.paddingHorizontal,
           paddingVertical: 0,
           fontSize: scale.inputFontSize,

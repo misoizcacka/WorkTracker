@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: theme.colors.cardBackground,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
     zIndex: 100,
     ...Platform.select({ web: { position: 'sticky' as any, top: 0 } }),
   },
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing(4),
     paddingVertical: theme.spacing(2),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
     backgroundColor: theme.colors.cardBackground,
   },
   closeBtn: {
@@ -300,13 +300,13 @@ const styles = StyleSheet.create({
   },
   menuDivider: {
     height: 1,
-    backgroundColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.divider,
     marginHorizontal: theme.spacing(4),
   },
   menuFooter: {
     padding: theme.spacing(4),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
   },
   menuPrimaryBtn: {
     flexDirection: 'row',

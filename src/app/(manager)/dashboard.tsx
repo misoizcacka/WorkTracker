@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Platform, Pressable } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Platform, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSession } from '../../context/AuthContext';
 import { supabase } from '../../utils/supabase';
 import { theme } from '../../theme';
 import AnimatedScreen from '../../components/AnimatedScreen';
 import { Card } from '../../components/Card';
+import { SkeletonBlock, SkeletonGroup } from '../../components/Skeleton';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from '../../components/Themed';
 import { Button } from '../../components/Button';
@@ -483,12 +484,87 @@ export default function NewManagerDashboard() {
   ];
 
   if (isAuthLoading || isLoadingStats) {
+    // The real layout with gray placeholders, so the page appears at once instead of a spinner.
+    const rows = (count: number, withAvatar = false) =>
+      Array.from({ length: count }, (_, i) => (
+        <View key={i} style={styles.skeletonRow}>
+          {withAvatar && <SkeletonBlock width={32} height={32} radius={16} />}
+          <View style={{ flex: 1, gap: 6 }}>
+            <SkeletonBlock width={i % 2 === 0 ? '60%' : '45%'} height={13} />
+            <SkeletonBlock width={i % 2 === 0 ? '35%' : '50%'} height={11} />
+          </View>
+        </View>
+      ));
+    const sectionCard = (titleKey: string, body: React.ReactNode) => (
+      <Card style={styles.sectionCard}>
+        <Text style={styles.sectionTitle} fontType="bold">{t(titleKey)}</Text>
+        {body}
+      </Card>
+    );
+
     return (
       <AnimatedScreen>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={styles.loadingText}>{t('manager.dashboard.loading')}</Text>
-        </View>
+        <SkeletonGroup>
+          <ScrollView contentContainerStyle={styles.scrollContent}>
+            <View style={styles.pageHeader}>
+              <Text style={styles.pageTitle} fontType="bold">{t('manager.dashboard.title')}</Text>
+              {userCompanyName
+                ? <Text style={styles.pageSubtitle}>{userCompanyName}</Text>
+                : <SkeletonBlock width={160} height={18} />}
+            </View>
+
+            {sectionCard('manager.dashboard.quickActions', (
+              <View style={styles.quickActionsGrid}>
+                {[0, 1, 2, 3].map(i => (
+                  <View key={i} style={[styles.quickActionTile, { gap: 8 }]}>
+                    <SkeletonBlock width={36} height={36} radius={theme.radius.md} />
+                    <SkeletonBlock width="70%" height={13} />
+                    <SkeletonBlock width="50%" height={11} />
+                  </View>
+                ))}
+              </View>
+            ))}
+
+            <View style={styles.dashboardContent}>
+              <View style={styles.column}>
+                {sectionCard('manager.dashboard.overview', (
+                  <View style={styles.summaryCardsContainer}>
+                    {[0, 1, 2].map(i => (
+                      <View key={i} style={[styles.summaryCard, { gap: 8 }]}>
+                        <SkeletonBlock width={40} height={22} />
+                        <SkeletonBlock width="70%" height={11} />
+                      </View>
+                    ))}
+                  </View>
+                ))}
+                {sectionCard('manager.dashboard.todaySchedule', rows(3))}
+                {sectionCard('manager.dashboard.workersCurrentlyOnline', rows(4, true))}
+                {sectionCard('manager.dashboard.financialTitle', (
+                  <View style={styles.financialRow}>
+                    <View style={{ flex: 1, gap: 8 }}>
+                      <SkeletonBlock width="50%" height={11} />
+                      <SkeletonBlock width="40%" height={22} />
+                    </View>
+                    <View style={{ flex: 1, gap: 8, alignItems: 'flex-end' }}>
+                      <SkeletonBlock width="50%" height={11} />
+                      <SkeletonBlock width="40%" height={22} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.column}>
+                {sectionCard('manager.dashboard.notYetClockedIn', (
+                  <View style={styles.idleWorkersList}>
+                    {[90, 120, 80, 110].map((w, i) => <SkeletonBlock key={i} width={w} height={28} radius={theme.radius.pill} />)}
+                  </View>
+                ))}
+                {sectionCard('manager.dashboard.liveActivityFeed', rows(5, true))}
+                {sectionCard('manager.dashboard.topWorkers', rows(3))}
+              </View>
+            </View>
+          </ScrollView>
+        </SkeletonGroup>
       </AnimatedScreen>
     );
   }
@@ -841,16 +917,13 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  skeletonRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.background,
-  },
-  loadingText: {
-    marginTop: theme.spacing(2),
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
+    gap: theme.spacing(1.5),
+    paddingVertical: theme.spacing(1.5),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
   },
   pageHeader: {
     paddingVertical: theme.spacing(4),
@@ -887,7 +960,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     padding: theme.spacing(3),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   sectionTitle: {
     fontSize: theme.fontSizes.lg,
@@ -910,7 +983,7 @@ const styles = StyleSheet.create({
     padding: theme.spacing(2),
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.lg,
     backgroundColor: theme.colors.background,
   },
@@ -929,7 +1002,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: theme.spacing(1.5),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
     justifyContent: 'space-between',
   },
   workerInfo: {
@@ -951,7 +1024,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingVertical: theme.spacing(1.5),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
   activityIconContainer: {
     width: 32,
@@ -991,7 +1064,7 @@ const styles = StyleSheet.create({
   },
   progressBarBg: {
     height: 8,
-    backgroundColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.primaryMuted,
     borderRadius: 4,
     marginBottom: theme.spacing(2),
     overflow: 'hidden',
@@ -1022,12 +1095,12 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     padding: theme.spacing(2),
     alignItems: 'flex-start',
   },
   quickActionTileHovered: {
-    borderColor: theme.colors.headingText,
+    borderColor: theme.colors.borderColor,
   },
   quickActionIcon: {
     width: 40,
@@ -1060,13 +1133,13 @@ const styles = StyleSheet.create({
     gap: theme.spacing(1.5),
     backgroundColor: theme.colors.background,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.lg,
     paddingVertical: theme.spacing(1.5),
     paddingHorizontal: theme.spacing(2),
   },
   attentionRowHovered: {
-    borderColor: theme.colors.headingText,
+    borderColor: theme.colors.borderColor,
   },
   attentionIcon: {
     width: 36,
@@ -1111,7 +1184,7 @@ const styles = StyleSheet.create({
     padding: theme.spacing(2),
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   statValue: {
     fontSize: theme.fontSizes.lg,
@@ -1145,7 +1218,7 @@ const styles = StyleSheet.create({
   },
   mapPreviewPlaceholder: {
     height: 150,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: theme.colors.primaryMuted,
     borderRadius: theme.radius.lg,
     overflow: 'hidden',
     position: 'relative',
@@ -1204,7 +1277,7 @@ const styles = StyleSheet.create({
   },
   utilizationBarBg: {
     height: 6,
-    backgroundColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.primaryMuted,
     borderRadius: 3,
     marginTop: 4,
     overflow: 'hidden',
@@ -1228,7 +1301,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing(0.5),
     borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   idleBadgeText: {
     fontSize: theme.fontSizes.xs,
@@ -1237,7 +1310,7 @@ const styles = StyleSheet.create({
   projectListContainer: {
     marginTop: theme.spacing(2),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
     paddingTop: theme.spacing(2),
   },
   projectListTitle: {

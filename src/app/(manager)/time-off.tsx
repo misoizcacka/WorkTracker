@@ -1,5 +1,5 @@
 import React, { useState, useContext, useMemo, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ScrollView, Modal, ActivityIndicator, FlatList, TouchableOpacity, Platform, Alert } from 'react-native';
+import { View, StyleSheet, ScrollView, Modal, FlatList, TouchableOpacity, Platform, Pressable } from 'react-native';
 import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import moment from 'moment';
@@ -9,7 +9,7 @@ import { Card } from '../../components/Card';
 import { theme } from '../../theme';
 import { EmployeesContext } from '../../context/EmployeesContext';
 import { useTimeOff } from '../../context/TimeOffContext';
-import { Employee, TimeOffRecord, TimeOffType, TimeOffStatus } from '~/types';
+import { Employee, TimeOffRecord, TimeOffType } from '~/types';
 import ThemedInput from '~/components/ThemedInput';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '~/components/Button';
@@ -18,34 +18,87 @@ import CrossPlatformDatePicker from '../../components/CrossPlatformDatePicker';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '~/context/AuthContext';
 import Toast from 'react-native-toast-message';
-import { RowActionsMenu } from '../../components/RowActionsMenu';
+import { RowActionsMenu, RowAction } from '../../components/RowActionsMenu';
+import { SkeletonBlock, SkeletonGroup } from '../../components/Skeleton';
+import { useControlScale } from '../../components/controlScale';
+
+const PAID_TYPES: TimeOffType[] = ['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'other'];
+const ALL_TYPES: TimeOffType[] = [...PAID_TYPES, 'unpaid_leave'];
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7]; // ISO, Monday first
+const MAX_DAYS = 90;
+const DAY_FORMAT = 'YYYY-MM-DD';
+
+/** All days of one absence that fall into the shown month. */
+interface AbsenceGroup {
+  id: string;
+  days: TimeOffRecord[]; // sorted by date, ascending
+  type: TimeOffType;
+  totalHours: number;
+  uniformHours: number | null; // null when the days have different hours
+  reason: string | null;
+  notes: string | null;
+  isEditable: boolean; // every day is inside the editable window
+  hasEditableDay: boolean;
+}
+
+type DialogMode = 'create' | 'editGroup' | 'editDay';
+type DeleteTarget = { kind: 'group'; group: AbsenceGroup } | { kind: 'day'; record: TimeOffRecord };
+
+/** Every date from start to end, inclusive. */
+function datesInRange(start: Date, end: Date): string[] {
+  const out: string[] = [];
+  const cursor = moment(start).startOf('day');
+  const last = moment(end).startOf('day');
+  while (cursor.isSameOrBefore(last) && out.length <= MAX_DAYS) {
+    out.push(cursor.format(DAY_FORMAT));
+    cursor.add(1, 'day');
+  }
+  return out;
+}
+
+/** Weekdays are preselected. A range made only of weekend days keeps all of them. */
+function defaultSelection(dates: string[]): string[] {
+  const weekdays = dates.filter(d => moment(d).isoWeekday() <= 5);
+  return weekdays.length > 0 ? weekdays : dates;
+}
+
+const formatHours = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1));
 
 const TimeOffPage = () => {
   const { employees } = useContext(EmployeesContext)!;
-  const { timeOffRecords, isLoading, createTimeOffRecord, updateTimeOffRecord, deleteTimeOffRecord, fetchTimeOffRecords } = useTimeOff();
+  const {
+    timeOffRecords, isLoading, updateTimeOffRecord, deleteTimeOffRecord, fetchTimeOffRecords,
+    createTimeOffGroup, updateTimeOffGroup, deleteTimeOffGroup,
+  } = useTimeOff();
   const { user } = useSession();
   const { t } = useTranslation();
+  const controlScale = useControlScale();
 
   const [selectedWorker, setSelectedWorker] = useState<Employee | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedMonth, setSelectedMonth] = useState(moment().month() + 1);
   const [selectedYear, setSelectedYear] = useState(moment().year());
-  
-  const [isModalVisible, setModalVisible] = useState(false);
-  const [isDeleteModalVisible, setDeleteModalVisible] = useState(false);
-  const [recordToDelete, setRecordToDelete] = useState<TimeOffRecord | null>(null);
-  const [editingRecord, setEditingRecord] = useState<TimeOffRecord | null>(null);
-  const [isPaidLeave, setIsPaidLeave] = useState(true); // Track paid vs unpaid selection
-  const [formData, setFormData] = useState({
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+
+  const [dialogMode, setDialogMode] = useState<DialogMode | null>(null);
+  const [editingGroup, setEditingGroup] = useState<AbsenceGroup | null>(null);
+  const [editingDay, setEditingDay] = useState<TimeOffRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const [form, setForm] = useState({
     date: new Date(),
-    endDate: new Date(), // For range selection
-    isRange: false, // Toggle for single day vs range
+    endDate: new Date(),
+    selectedDates: [] as string[],
     type: 'sick_leave' as TimeOffType,
     hours: '8',
     reason: '',
     notes: '',
   });
-  const [isSaving, setIsSaving] = useState(false);
+  const isSickLeave = form.type === 'sick_leave';
+
+  // Records older than last month are locked.
+  const lockedBefore = moment().subtract(1, 'month').startOf('month').format(DAY_FORMAT);
 
   const handlePrevMonth = () => {
     const newDate = moment({ year: selectedYear, month: selectedMonth - 1 }).subtract(1, 'month');
@@ -68,8 +121,8 @@ const TimeOffPage = () => {
   }, [employees, searchTerm]);
 
   const fetchRecords = useCallback(async () => {
-    const startOfMonth = moment().year(selectedYear).month(selectedMonth - 1).startOf('month').format('YYYY-MM-DD');
-    const endOfMonth = moment().year(selectedYear).month(selectedMonth - 1).endOf('month').format('YYYY-MM-DD');
+    const startOfMonth = moment().year(selectedYear).month(selectedMonth - 1).startOf('month').format(DAY_FORMAT);
+    const endOfMonth = moment().year(selectedYear).month(selectedMonth - 1).endOf('month').format(DAY_FORMAT);
     await fetchTimeOffRecords(startOfMonth, endOfMonth);
   }, [selectedMonth, selectedYear, fetchTimeOffRecords]);
 
@@ -77,206 +130,226 @@ const TimeOffPage = () => {
     fetchRecords();
   }, [fetchRecords]);
 
-  const filteredRecords = useMemo(() => {
+  const groups = useMemo<AbsenceGroup[]>(() => {
     if (!selectedWorker) return [];
-    return timeOffRecords.filter(record => record.worker_id === selectedWorker.id);
-  }, [timeOffRecords, selectedWorker]);
+    const byId = new Map<string, TimeOffRecord[]>();
+    timeOffRecords
+      .filter(r => r.worker_id === selectedWorker.id)
+      .forEach(r => {
+        const key = r.group_id || r.id;
+        byId.set(key, [...(byId.get(key) || []), r]);
+      });
+    return Array.from(byId.entries())
+      .map(([id, records]) => {
+        const days = [...records].sort((a, b) => a.date.localeCompare(b.date));
+        const hours = days.map(d => Number(d.hours));
+        return {
+          id,
+          days,
+          type: days[0].time_off_type,
+          totalHours: hours.reduce((sum, h) => sum + h, 0),
+          uniformHours: hours.every(h => h === hours[0]) ? hours[0] : null,
+          reason: days[0].reason || null,
+          notes: days[0].notes || null,
+          isEditable: days.every(d => d.date >= lockedBefore),
+          hasEditableDay: days.some(d => d.date >= lockedBefore),
+        };
+      })
+      .sort((a, b) => b.days[0].date.localeCompare(a.days[0].date));
+  }, [timeOffRecords, selectedWorker, lockedBefore]);
 
-  const openCreateModal = () => {
-    setEditingRecord(null);
-    setIsPaidLeave(true); // Default to paid
-    setFormData({
-      date: new Date(),
-      endDate: new Date(), // Same as start date by default (1 day)
-      isRange: true, // Always true now, we just show both dates
-      type: 'sick_leave',
-      hours: '8',
-      reason: '',
-      notes: '',
-    });
-    setModalVisible(true);
+  const getTypeLabel = (type: TimeOffType) => t(`manager.timeOff.typeLabels.${type}`, { defaultValue: type });
+
+  const formatRange = (group: AbsenceGroup) => formatSpan(group.days[0].date, group.days[group.days.length - 1].date);
+
+  const formatSpan = (from: string | Date, to: string | Date) => {
+    const first = moment(from);
+    const last = moment(to);
+    if (first.isSame(last, 'day')) return first.format('ddd, D MMM');
+    if (first.isSame(last, 'month')) return `${first.format('D')}–${last.format('D MMM')}`;
+    return `${first.format('D MMM')} – ${last.format('D MMM')}`;
   };
 
-  const openEditModal = (record: TimeOffRecord) => {
-    setEditingRecord(record);
-    setIsPaidLeave(record.time_off_type !== 'unpaid_leave'); // Set based on record type
-    setFormData({
+  const toggleExpanded = (groupId: string) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(groupId)) next.delete(groupId); else next.add(groupId);
+      return next;
+    });
+  };
+
+  // ---------------------------------------------------------------- dialogs
+
+  const closeDialog = () => {
+    setDialogMode(null);
+    setEditingGroup(null);
+    setEditingDay(null);
+  };
+
+  const openCreateDialog = () => {
+    const today = new Date();
+    const dates = datesInRange(today, today);
+    setForm({ date: today, endDate: today, selectedDates: dates, type: 'sick_leave', hours: '8', reason: '', notes: '' });
+    setEditingGroup(null);
+    setEditingDay(null);
+    setDialogMode('create');
+  };
+
+  const openEditGroupDialog = (group: AbsenceGroup) => {
+    setForm({
+      date: new Date(group.days[0].date),
+      endDate: new Date(group.days[group.days.length - 1].date),
+      selectedDates: [],
+      type: group.type,
+      hours: group.uniformHours !== null ? formatHours(group.uniformHours) : '',
+      reason: group.reason || '',
+      notes: group.notes || '',
+    });
+    setEditingGroup(group);
+    setEditingDay(null);
+    setDialogMode('editGroup');
+  };
+
+  const openEditDayDialog = (record: TimeOffRecord) => {
+    setForm({
       date: new Date(record.date),
-      endDate: new Date(record.date), // Same as date for single record
-      isRange: true, // Always true
+      endDate: new Date(record.date),
+      selectedDates: [],
       type: record.time_off_type,
-      hours: record.hours.toString(),
+      hours: formatHours(Number(record.hours)),
       reason: record.reason || '',
       notes: record.notes || '',
     });
-    setModalVisible(true);
+    setEditingDay(record);
+    setEditingGroup(null);
+    setDialogMode('editDay');
   };
 
+  const changeRange = (start: Date, end: Date) => {
+    const safeEnd = moment(end).isBefore(start, 'day') ? start : end;
+    setForm(prev => ({ ...prev, date: start, endDate: safeEnd, selectedDates: defaultSelection(datesInRange(start, safeEnd)) }));
+  };
+
+  const toggleDate = (date: string) => {
+    setForm(prev => ({
+      ...prev,
+      selectedDates: prev.selectedDates.includes(date)
+        ? prev.selectedDates.filter(d => d !== date)
+        : [...prev.selectedDates, date].sort(),
+    }));
+  };
+
+  const rangeDates = dialogMode === 'create' ? datesInRange(form.date, form.endDate) : [];
+  const hoursValue = parseFloat(form.hours.replace(',', '.'));
+
+  const showError = (text1: string, text2?: string) => Toast.show({ type: 'error', text1, text2 });
+
   const handleSave = async () => {
-    if (!selectedWorker && !editingRecord) {
-      Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.selectWorkerError'));
+    const hoursGiven = form.hours.trim() !== '';
+    // Editing an absence with mixed hours: an empty field keeps each day's hours.
+    const hoursRequired = !(dialogMode === 'editGroup' && editingGroup?.uniformHours === null);
+    if ((hoursRequired || hoursGiven) && (isNaN(hoursValue) || hoursValue <= 0 || hoursValue > 24)) {
+      showError(t('manager.timeOff.errorTitle'), t('manager.timeOff.invalidHours'));
       return;
     }
 
-    const hours = parseFloat(formData.hours);
-    if (isNaN(hours) || hours <= 0 || hours > 24) {
-      Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.invalidHours'));
-      return;
-    }
+    // The dialog has no reason field any more. Existing reasons are kept, except for sick leave (health data).
+    const reasonUpdate = isSickLeave ? { reason: null } : {};
+    const notes = form.notes.trim() || null;
+    const review = { status: 'approved' as const, reviewed_by: user?.id || null, reviewed_at: new Date().toISOString() };
 
     setIsSaving(true);
     try {
-      if (editingRecord) {
-        // Update existing record (single day only)
-        const success = await updateTimeOffRecord(editingRecord.id, {
-          date: moment(formData.date).format('YYYY-MM-DD'),
-          time_off_type: formData.type,
-          hours: hours,
-          reason: formData.reason || null,
-          notes: formData.notes || null,
-          status: 'approved',
-          reviewed_by: user?.id || null,
-          reviewed_at: new Date().toISOString(),
+      if (dialogMode === 'create') {
+        if (!selectedWorker) {
+          showError(t('manager.timeOff.errorTitle'), t('manager.timeOff.selectWorkerError'));
+          return;
+        }
+        if (rangeDates.length > MAX_DAYS) {
+          showError(t('manager.timeOff.rangeTooLarge'), t('manager.timeOff.rangeTooLargeMessage', { max: MAX_DAYS }));
+          return;
+        }
+        if (form.selectedDates.length === 0) {
+          showError(t('manager.timeOff.errorTitle'), t('manager.timeOff.noDaysSelected'));
+          return;
+        }
+        const result = await createTimeOffGroup({
+          workerId: selectedWorker.id,
+          dates: form.selectedDates,
+          type: form.type,
+          hours: hoursValue,
+          reason: null,
+          notes,
         });
-
-        if (success) {
-          Alert.alert(t('manager.timeOff.successTitle'), t('manager.timeOff.recordUpdated'));
-          setModalVisible(false);
-          fetchRecords();
-        }
-      } else {
-        // Create new record(s) - always check date range
-        const startDate = moment(formData.date);
-        const endDate = moment(formData.endDate);
-        
-        if (endDate.isBefore(startDate)) {
-          Toast.show({
-            type: 'error',
-            text1: t('manager.timeOff.invalidDateRange'),
-            text2: t('manager.timeOff.endBeforeStart'),
-          });
-          setIsSaving(false);
+        if (result.created.length === 0) {
+          showError(t('manager.timeOff.createFailedTitle'), t('manager.timeOff.allDatesExist'));
           return;
         }
-
-        const daysCount = endDate.diff(startDate, 'days') + 1;
-        if (daysCount > 90) {
-          Toast.show({
-            type: 'error',
-            text1: t('manager.timeOff.rangeTooLarge'),
-            text2: t('manager.timeOff.rangeTooLargeMessage', { max: 90 }),
-          });
-          setIsSaving(false);
-          return;
-        }
-
-        // Create records for each day in range (even if it's just 1 day)
-        let successCount = 0;
-        let failCount = 0;
-        
-        for (let i = 0; i < daysCount; i++) {
-          const currentDate = moment(startDate).add(i, 'days');
-          const result = await createTimeOffRecord({
-            worker_id: selectedWorker!.id,
-            date: currentDate.format('YYYY-MM-DD'),
-            time_off_type: formData.type,
-            hours: hours,
-            reason: formData.reason || null,
-            notes: formData.notes || null,
-            status: 'approved',
-            reviewed_by: user?.id || null,
-            reviewed_at: new Date().toISOString(),
-          });
-          
-          if (result) {
-            successCount++;
-          } else {
-            failCount++;
-          }
-        }
-
-        if (successCount > 0) {
-          Toast.show({
-            type: 'success',
-            text1: t('manager.timeOff.timeOffCreated'),
-            text2: failCount > 0
-              ? t('manager.timeOff.daysCreatedWithSkipped', { created: successCount, skipped: failCount })
-              : t('manager.timeOff.daysCreated', { created: successCount }),
-          });
-        } else {
-          Toast.show({
-            type: 'error',
-            text1: t('manager.timeOff.createFailedTitle'),
-            text2: t('manager.timeOff.allDatesExist'),
-          });
-        }
-        
-        setModalVisible(false);
-        fetchRecords();
+        Toast.show({
+          type: 'success',
+          text1: t('manager.timeOff.timeOffCreated'),
+          text2: result.skipped.length > 0
+            ? t('manager.timeOff.daysCreatedWithSkipped', { created: result.created.length, skipped: result.skipped.length })
+            : t('manager.timeOff.daysCreated', { created: result.created.length }),
+        });
+      } else if (dialogMode === 'editGroup' && editingGroup) {
+        await updateTimeOffGroup(
+          editingGroup.id,
+          { time_off_type: form.type, ...(hoursGiven ? { hours: hoursValue } : {}), ...reasonUpdate, notes, ...review },
+          lockedBefore,
+        );
+        Toast.show({ type: 'success', text1: t('manager.timeOff.absenceUpdated') });
+      } else if (dialogMode === 'editDay' && editingDay) {
+        const ok = await updateTimeOffRecord(editingDay.id, {
+          date: moment(form.date).format(DAY_FORMAT),
+          time_off_type: form.type,
+          hours: hoursValue,
+          ...reasonUpdate,
+          notes,
+          ...review,
+        });
+        if (!ok) return;
+        Toast.show({ type: 'success', text1: t('manager.timeOff.recordUpdated') });
       }
+      closeDialog();
+      fetchRecords();
     } catch (error: any) {
-      Alert.alert(t('manager.timeOff.errorTitle'), error.message);
+      showError(t('manager.timeOff.errorTitle'), error?.message);
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleDelete = (record: TimeOffRecord) => {
-    setRecordToDelete(record);
-    setDeleteModalVisible(true);
-  };
-
   const confirmDelete = async () => {
-    if (!recordToDelete) return;
-    
+    if (!deleteTarget) return;
     setIsSaving(true);
-    const success = await deleteTimeOffRecord(recordToDelete.id);
-    setIsSaving(false);
-    
-    if (success) {
-      setDeleteModalVisible(false);
-      setRecordToDelete(null);
-      await fetchRecords();
-    } else {
-      Alert.alert(t('manager.timeOff.errorTitle'), t('manager.timeOff.failedToDelete'));
+    try {
+      if (deleteTarget.kind === 'group') {
+        await deleteTimeOffGroup(deleteTarget.group.id, lockedBefore);
+        Toast.show({ type: 'success', text1: t('manager.timeOff.absenceDeleted') });
+      } else {
+        const ok = await deleteTimeOffRecord(deleteTarget.record.id);
+        if (!ok) return;
+        Toast.show({ type: 'success', text1: t('manager.timeOff.recordDeleted') });
+      }
+      setDeleteTarget(null);
+      fetchRecords();
+    } catch (error: any) {
+      showError(t('manager.timeOff.errorTitle'), error?.message || t('manager.timeOff.failedToDelete'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const getTypeLabel = (type: TimeOffType) => {
-    const labels: Record<TimeOffType, string> = {
-      sick_leave: t('manager.timeOff.typeLabels.sick_leave'),
-      vacation: t('manager.timeOff.typeLabels.vacation'),
-      public_holiday: t('manager.timeOff.typeLabels.public_holiday'),
-      parental_leave: t('manager.timeOff.typeLabels.parental_leave'),
-      medical_appointment: t('manager.timeOff.typeLabels.medical_appointment'),
-      unpaid_leave: t('manager.timeOff.typeLabels.unpaid_leave'),
-      other: t('manager.timeOff.typeLabels.other'),
-    };
-    return labels[type] || type;
-  };
-
-  const getStatusBadge = (status: TimeOffStatus) => {
-    const styles: Record<TimeOffStatus, { bg: string; text: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = {
-      approved: { bg: '#10B981', text: '#fff', icon: 'checkmark-circle' },
-      pending: { bg: '#F59E0B', text: '#fff', icon: 'time' },
-      rejected: { bg: '#EF4444', text: '#fff', icon: 'close-circle' },
-      cancelled: { bg: '#6B7280', text: '#fff', icon: 'ban' },
-    };
-    const style = styles[status];
-    return (
-      <View style={[localStyles.statusBadge, { backgroundColor: style.bg }]}>
-        <Ionicons name={style.icon} size={14} color={style.text} />
-        <Text style={[localStyles.statusBadgeText, { color: style.text }]} fontType="medium">
-          {status.charAt(0).toUpperCase() + status.slice(1)}
-        </Text>
-      </View>
-    );
-  };
+  // ---------------------------------------------------------------- rows
 
   const _renderWorkerItem = ({ item }: { item: Employee }) => {
     const isSelected = selectedWorker?.id === item.id;
     return (
-      <TouchableOpacity onPress={() => setSelectedWorker(item)} style={[localStyles.workerItem, isSelected && localStyles.selectedWorkerItem]}>
+      <Pressable
+        onPress={() => setSelectedWorker(item)}
+        style={(state: any) => [localStyles.workerItem, state.hovered && !isSelected && localStyles.workerItemHovered, isSelected && localStyles.selectedWorkerItem]}
+      >
         <Ionicons
           name={isSelected ? 'checkbox' : 'square-outline'}
           size={20}
@@ -291,9 +364,174 @@ const TimeOffPage = () => {
           )}
         </View>
         {isSelected && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
-      </TouchableOpacity>
+      </Pressable>
     );
   };
+
+  const typePill = (type: TimeOffType) => {
+    const isUnpaid = type === 'unpaid_leave';
+    return (
+      <View style={[localStyles.typePill, isUnpaid ? localStyles.typePillUnpaid : localStyles.typePillPaid]}>
+        <Text style={[localStyles.typePillText, { color: isUnpaid ? theme.statusColors.pendingText : theme.statusColors.neutralText }]} fontType="medium">
+          {getTypeLabel(type)}
+        </Text>
+      </View>
+    );
+  };
+
+  const dash = <Text style={[localStyles.tableCellText, localStyles.tableCellEmpty]} fontType="regular">—</Text>;
+  const lockIcon = <Ionicons name="lock-closed-outline" size={16} color={theme.colors.disabledText} />;
+
+  const renderGroupRow = (group: AbsenceGroup) => {
+    const isMultiDay = group.days.length > 1;
+    const isExpanded = expandedGroups.has(group.id);
+    const onPress = group.isEditable
+      ? () => openEditGroupDialog(group)
+      : isMultiDay ? () => toggleExpanded(group.id) : undefined;
+
+    const actions: RowAction[] = [];
+    if (group.isEditable) {
+      actions.push({ key: 'edit', label: t('manager.employees.actionEdit'), icon: 'pencil-outline', onPress: () => openEditGroupDialog(group) });
+    }
+    if (isMultiDay) {
+      actions.push({
+        key: 'days',
+        label: isExpanded ? t('manager.timeOff.hideDays') : t('manager.timeOff.showDays'),
+        icon: isExpanded ? 'chevron-up-outline' : 'list-outline',
+        onPress: () => toggleExpanded(group.id),
+      });
+    }
+    if (group.hasEditableDay) {
+      actions.push({
+        key: 'delete',
+        label: isMultiDay ? t('manager.timeOff.deleteAbsence') : t('manager.employees.actionDelete'),
+        icon: 'trash-outline',
+        tone: 'danger',
+        onPress: () => setDeleteTarget(isMultiDay ? { kind: 'group', group } : { kind: 'day', record: group.days[0] }),
+      });
+    }
+
+    return (
+      <View key={group.id}>
+        <Pressable
+          onPress={onPress}
+          disabled={!onPress}
+          style={(state: any) => [localStyles.tableRow, state.hovered && onPress && localStyles.tableRowHovered]}
+        >
+          <View style={localStyles.tableCell}>
+            <View style={localStyles.dateCellLine}>
+              {isMultiDay && (
+                <Ionicons name={isExpanded ? 'chevron-down' : 'chevron-forward'} size={14} color={theme.colors.bodyText} />
+              )}
+              <Text style={localStyles.tableCellText} fontType="regular">{formatRange(group)}</Text>
+            </View>
+          </View>
+          <View style={[localStyles.tableCell, localStyles.typeCol]}>{typePill(group.type)}</View>
+          <View style={localStyles.tableCell}>
+            <Text style={localStyles.tableCellText} fontType="regular">{formatHours(group.totalHours)}h</Text>
+            {isMultiDay && (
+              <Text style={localStyles.tableCellSubtext}>{t('manager.timeOff.daysCount', { count: group.days.length })}</Text>
+            )}
+          </View>
+          <View style={[localStyles.tableCell, localStyles.textCol]}>
+            {group.notes || group.reason
+              ? <Text style={localStyles.tableCellText} fontType="regular" numberOfLines={1}>{group.notes || group.reason}</Text>
+              : dash}
+          </View>
+          <View style={localStyles.tableCellActions}>
+            {actions.length > 0 ? (
+              <RowActionsMenu accessibilityLabel={t('manager.employees.moreActions')} actions={actions} />
+            ) : lockIcon}
+          </View>
+        </Pressable>
+        {isMultiDay && isExpanded && group.days.map(renderDayRow)}
+      </View>
+    );
+  };
+
+  const renderDayRow = (record: TimeOffRecord) => {
+    const isEditable = record.date >= lockedBefore;
+    return (
+      <Pressable
+        key={record.id}
+        onPress={isEditable ? () => openEditDayDialog(record) : undefined}
+        disabled={!isEditable}
+        style={(state: any) => [localStyles.tableRow, localStyles.dayRow, state.hovered && isEditable && localStyles.tableRowHovered]}
+      >
+        <View style={[localStyles.tableCell, localStyles.dayCellIndent]}>
+          <Text style={localStyles.dayCellText} fontType="regular">{moment(record.date).format('ddd, D MMM')}</Text>
+        </View>
+        <View style={[localStyles.tableCell, localStyles.typeCol]}>{typePill(record.time_off_type)}</View>
+        <View style={localStyles.tableCell}>
+          <Text style={localStyles.dayCellText} fontType="regular">{formatHours(Number(record.hours))}h</Text>
+        </View>
+        <View style={[localStyles.tableCell, localStyles.textCol]} />
+        <View style={localStyles.tableCellActions}>
+          {isEditable ? (
+            <RowActionsMenu
+              accessibilityLabel={t('manager.employees.moreActions')}
+              actions={[
+                { key: 'edit', label: t('manager.timeOff.editDay'), icon: 'pencil-outline', onPress: () => openEditDayDialog(record) },
+                { key: 'delete', label: t('manager.timeOff.deleteDay'), icon: 'trash-outline', tone: 'danger', onPress: () => setDeleteTarget({ kind: 'day', record }) },
+              ]}
+            />
+          ) : lockIcon}
+        </View>
+      </Pressable>
+    );
+  };
+
+  const RecordTableHeader = () => (
+    <View style={localStyles.tableHeaderRow}>
+      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colDate')}</Text>
+      <Text style={[localStyles.tableHeaderCell, localStyles.typeCol]} fontType="bold">{t('manager.timeOff.colType')}</Text>
+      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colHours')}</Text>
+      <Text style={[localStyles.tableHeaderCell, localStyles.textCol]} fontType="bold">{t('manager.timeOff.colNotes')}</Text>
+      <Text style={localStyles.tableHeaderCellActions}></Text>
+    </View>
+  );
+
+  const choiceChip = (key: string, label: string, isActive: boolean, onPress: () => void, extraStyle?: any) => (
+    <Pressable
+      key={key}
+      style={(state: any) => [localStyles.chip, extraStyle, state.hovered && !isActive && localStyles.chipHovered, isActive && localStyles.chipActive]}
+      onPress={onPress}
+    >
+      <Text style={[localStyles.chipText, isActive && localStyles.chipActiveText]} fontType="medium">{label}</Text>
+    </Pressable>
+  );
+
+  const dialogTitle = dialogMode === 'create'
+    ? t('manager.timeOff.addTimeOff')
+    : dialogMode === 'editDay' ? t('manager.timeOff.editDay') : t('manager.timeOff.editTimeOff');
+
+  const selectedHoursTotal = !isNaN(hoursValue) ? form.selectedDates.length * hoursValue : 0;
+
+  const summary = dialogMode === 'editGroup' && editingGroup
+    ? {
+        period: formatRange(editingGroup),
+        days: String(editingGroup.days.length),
+        hours: `${formatHours(!isNaN(hoursValue) ? editingGroup.days.length * hoursValue : editingGroup.totalHours)}h`,
+      }
+    : {
+        period: formatSpan(form.date, form.endDate),
+        days: String(form.selectedDates.length),
+        hours: `${formatHours(selectedHoursTotal)}h`,
+      };
+
+  // The range as calendar weeks (Monday first); empty cells pad the first and last week.
+  const calendarWeeks: (string | null)[][] = [];
+  if (rangeDates.length > 1 && rangeDates.length <= MAX_DAYS) {
+    let week: (string | null)[] = Array(moment(rangeDates[0]).isoWeekday() - 1).fill(null);
+    rangeDates.forEach(date => {
+      week.push(date);
+      if (week.length === 7) {
+        calendarWeeks.push(week);
+        week = [];
+      }
+    });
+    if (week.length > 0) calendarWeeks.push([...week, ...Array(7 - week.length).fill(null)]);
+  }
 
   return (
     <View style={{ flex: 1 }}>
@@ -314,10 +552,11 @@ const TimeOffPage = () => {
               <Text style={localStyles.panelTitle} fontType="medium">{t('manager.timeOff.workers')}</Text>
               <TextInput
                 style={localStyles.searchInput}
+                radius={PANEL_INNER_RADIUS}
                 placeholder={t('manager.timeOff.searchWorkers')}
                 value={searchTerm}
                 onChangeText={setSearchTerm}
-                placeholderTextColor="#999"
+                placeholderTextColor={theme.colors.disabledText}
               />
               <FlatList
                 data={filteredWorkers}
@@ -331,136 +570,109 @@ const TimeOffPage = () => {
               <View style={localStyles.sessionHeaderControls}>
                 <View style={localStyles.monthNavigator}>
                   <TouchableOpacity style={localStyles.monthNavButton} onPress={handlePrevMonth}>
-                    <Ionicons name="chevron-back" size={24} color={theme.colors.primary} />
+                    <Ionicons name="chevron-back" size={18} color={theme.colors.headingText} />
                   </TouchableOpacity>
                   <Text style={localStyles.monthDisplayText} fontType="bold">
                     {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
                   </Text>
                   <TouchableOpacity style={localStyles.monthNavButton} onPress={handleNextMonth}>
-                    <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
+                    <Ionicons name="chevron-forward" size={18} color={theme.colors.headingText} />
                   </TouchableOpacity>
                 </View>
                 {selectedWorker && (
                   <Button
                     title={t('manager.timeOff.addTimeOff')}
-                    onPress={openCreateModal}
-                    style={localStyles.addButton}
+                    onPress={openCreateDialog}
+                    radius={PANEL_INNER_RADIUS}
+                    icon={<Ionicons name="add" size={18} color={theme.colors.pageBackground} />}
                   />
                 )}
               </View>
 
-              <Card style={localStyles.tableWrapperCard}>
+              <View style={localStyles.tableWrapper}>
                 {selectedWorker === null ? (
                   <View style={localStyles.noRecordsContainer}>
-                    <Ionicons name="calendar-outline" size={48} color={theme.colors.disabledText} />
                     <Text style={localStyles.noRecordsText} fontType="regular">{t('manager.timeOff.selectWorker')}</Text>
                   </View>
                 ) : isLoading ? (
-                  <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 50 }}/>
-                ) : filteredRecords.length === 0 ? (
+                  <SkeletonGroup>
+                    <RecordTableHeader />
+                    {[0, 1, 2, 3, 4].map(i => (
+                      <View key={i} style={localStyles.tableRow}>
+                        {[0, 1, 2, 3].map(col => (
+                          <View key={col} style={[localStyles.tableCell, col === 1 && localStyles.typeCol, col === 3 && localStyles.textCol]}>
+                            <SkeletonBlock width={col === 1 ? 70 : 45} height={12} />
+                          </View>
+                        ))}
+                        <View style={localStyles.tableCellActions} />
+                      </View>
+                    ))}
+                  </SkeletonGroup>
+                ) : groups.length === 0 ? (
                   <View style={localStyles.noRecordsContainer}>
-                    <Ionicons name="calendar-clear-outline" size={48} color={theme.colors.disabledText} />
                     <Text style={localStyles.noRecordsText} fontType="regular">{t('manager.timeOff.noRecords')}</Text>
                   </View>
                 ) : (
                   <>
-                    <View style={localStyles.tableHeaderRow}>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colDate')}</Text>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colType')}</Text>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colHours')}</Text>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colReason')}</Text>
-                      <Text style={localStyles.tableHeaderCell} fontType="bold">{t('manager.timeOff.colNotes')}</Text>
-                      <Text style={localStyles.tableHeaderCellActions}></Text>
-                    </View>
+                    <RecordTableHeader />
                     <ScrollView contentContainerStyle={localStyles.recordsListContent}>
-                      {filteredRecords.map((record: TimeOffRecord) => {
-                        const recordDate = moment(record.date);
-                        const startOfLastMonth = moment().subtract(1, 'month').startOf('month');
-                        const isEditable = recordDate.isSameOrAfter(startOfLastMonth);
-                        
-                        return (
-                        <View key={record.id} style={localStyles.tableRow}>
-                          <View style={localStyles.tableCell}>
-                            <Text style={localStyles.tableCellText} fontType="regular">{moment(record.date).format('MMM D, YYYY')}</Text>
-                          </View>
-                          <View style={localStyles.tableCell}>
-                            <Text style={localStyles.tableCellText} fontType="regular">{getTypeLabel(record.time_off_type)}</Text>
-                          </View>
-                          <View style={localStyles.tableCell}>
-                            <Text style={localStyles.tableCellText} fontType="medium">{record.hours}h</Text>
-                          </View>
-                          <View style={localStyles.tableCell}>
-                            <Text style={localStyles.tableCellText} fontType="regular" numberOfLines={1}>
-                              {record.reason || '—'}
-                            </Text>
-                          </View>
-                          <View style={localStyles.tableCell}>
-                            <Text style={localStyles.tableCellText} fontType="regular" numberOfLines={1}>
-                              {record.notes || '—'}
-                            </Text>
-                          </View>
-                          <View style={localStyles.tableCellActions}>
-                            {isEditable ? (
-                              <RowActionsMenu
-                                accessibilityLabel={t('manager.employees.moreActions')}
-                                actions={[
-                                  { key: 'edit', label: t('manager.employees.actionEdit'), icon: 'pencil-outline', onPress: () => openEditModal(record) },
-                                  { key: 'delete', label: t('manager.employees.actionDelete'), icon: 'trash-outline', tone: 'danger', onPress: () => handleDelete(record) },
-                                ]}
-                              />
-                            ) : (
-                              <Ionicons name="lock-closed" size={16} color={theme.colors.disabledText} />
-                            )}
-                          </View>
-                        </View>
-                        );
-                      })}
+                      {groups.map(renderGroupRow)}
                     </ScrollView>
                   </>
                 )}
-              </Card>
+              </View>
             </View>
           </View>
 
-          {/* Delete Confirmation Modal */}
+          {/* Delete confirmation */}
           <Modal
             animationType="fade"
             transparent={true}
-            visible={isDeleteModalVisible}
-            onRequestClose={() => setDeleteModalVisible(false)}
+            visible={deleteTarget !== null}
+            onRequestClose={() => setDeleteTarget(null)}
           >
             <View style={localStyles.overlay}>
               <View style={localStyles.deleteModalContainer}>
-                <Card style={localStyles.deleteModalCard}>
-                  <View style={localStyles.deleteModalHeader}>
-                    <View>
-                      <Text style={localStyles.deleteModalTitle} fontType="bold">
-                        {t('manager.timeOff.deleteTitle')}
-                      </Text>
+                <Card style={localStyles.modalCard}>
+                  <View style={localStyles.modalHeader}>
+                    <View style={localStyles.modalHeaderText}>
+                      <Text style={localStyles.modalTitle} fontType="bold">{t('manager.timeOff.deleteTitle')}</Text>
+                      {deleteTarget && (
+                        <Text style={localStyles.modalSubtitle}>
+                          {deleteTarget.kind === 'group'
+                            ? `${getTypeLabel(deleteTarget.group.type)} · ${formatRange(deleteTarget.group)}`
+                            : `${getTypeLabel(deleteTarget.record.time_off_type)} · ${moment(deleteTarget.record.date).format('MMM D, YYYY')}`}
+                        </Text>
+                      )}
                     </View>
-                    <TouchableOpacity 
-                      style={localStyles.closeButton} 
-                      onPress={() => setDeleteModalVisible(false)}
-                      disabled={isSaving}
-                    >
+                    <TouchableOpacity style={localStyles.closeButton} onPress={() => setDeleteTarget(null)} disabled={isSaving}>
                       <Ionicons name="close" size={24} color={theme.colors.bodyText} />
                     </TouchableOpacity>
                   </View>
-                  
+
                   <View style={localStyles.deleteModalContent}>
                     <Text style={localStyles.deleteModalText} fontType="regular">
-                      {t('manager.timeOff.deleteConfirm')}
+                      {deleteTarget?.kind === 'group' ? t('manager.timeOff.deleteGroupConfirm') : t('manager.timeOff.deleteConfirm')}
                     </Text>
                   </View>
 
-                  <View style={localStyles.deleteModalFooter}>
+                  <View style={localStyles.modalFooter}>
+                    <Button
+                      type="outline"
+                      title={t('common.cancel')}
+                      onPress={() => setDeleteTarget(null)}
+                      disabled={isSaving}
+                      radius={MODAL_INNER_RADIUS}
+                      style={localStyles.footerButton}
+                    />
                     <Button
                       title={t('manager.timeOff.delete')}
                       onPress={confirmDelete}
                       type="danger"
                       loading={isSaving}
                       disabled={isSaving}
-                      style={localStyles.saveButton}
+                      radius={MODAL_INNER_RADIUS}
+                      style={localStyles.footerButton}
                     />
                   </View>
                 </Card>
@@ -468,201 +680,194 @@ const TimeOffPage = () => {
             </View>
           </Modal>
 
-          {/* Modal for creating/editing time off */}
+          {/* Create / edit */}
           <Modal
             animationType="fade"
             transparent={true}
-            visible={isModalVisible}
-            onRequestClose={() => setModalVisible(false)}
+            visible={dialogMode !== null}
+            onRequestClose={closeDialog}
           >
             <View style={localStyles.overlay}>
               <View style={localStyles.modalContainer}>
                 <Card style={localStyles.modalCard}>
                   <View style={localStyles.modalHeader}>
-                    <View>
-                      <Text style={localStyles.modalTitle} fontType="bold">
-                        {editingRecord ? t('manager.timeOff.editTimeOff') : t('manager.timeOff.addTimeOff')}
-                      </Text>
+                    <View style={localStyles.modalHeaderText}>
+                      <Text style={localStyles.modalTitle} fontType="bold">{dialogTitle}</Text>
+                      {selectedWorker && <Text style={localStyles.modalSubtitle}>{selectedWorker.full_name}</Text>}
                     </View>
-                    <TouchableOpacity style={localStyles.closeButton} onPress={() => setModalVisible(false)}>
+                    <TouchableOpacity style={localStyles.closeButton} onPress={closeDialog}>
                       <Ionicons name="close" size={24} color={theme.colors.bodyText} />
                     </TouchableOpacity>
                   </View>
 
-                <ScrollView 
-                  style={localStyles.modalContent}
-                  contentContainerStyle={localStyles.modalContentContainer}
-                  showsVerticalScrollIndicator={false}
-                >
-                  {!editingRecord && selectedWorker && (
-                    <View style={localStyles.workerInfoBox}>
-                      <UserAvatar avatarUrl={selectedWorker.avatar_url} size={40} />
-                      <View style={{ marginLeft: 12 }}>
-                        <Text style={localStyles.workerInfoName} fontType="bold">{selectedWorker.full_name}</Text>
-                        {selectedWorker.employee_number && (
-                          <Text style={localStyles.workerInfoSubtext} fontType="regular">#{selectedWorker.employee_number}</Text>
-                        )}
+                  {dialogMode !== 'editDay' && (
+                    <View style={localStyles.summaryBand}>
+                      <View style={localStyles.summaryItem}>
+                        <Text style={localStyles.summaryLabel}>{t('manager.timeOff.colDate')}</Text>
+                        <Text style={localStyles.summaryValue} fontType="medium">{summary.period}</Text>
+                      </View>
+                      <View style={localStyles.summaryItem}>
+                        <Text style={localStyles.summaryLabel}>{t('manager.timeOff.days')}</Text>
+                        <Text style={localStyles.summaryValue} fontType="medium">{summary.days}</Text>
+                      </View>
+                      <View style={localStyles.summaryItem}>
+                        <Text style={localStyles.summaryLabel}>{t('manager.timeOff.colHours')}</Text>
+                        <Text style={localStyles.summaryValue} fontType="medium">{summary.hours}</Text>
                       </View>
                     </View>
                   )}
 
-                  {/* Date Row - both dates side by side */}
-                  <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">
-                      {t('manager.timeOff.dateRange')}
-                    </Text>
-                    <View style={localStyles.dateRow}>
-                      <View style={localStyles.dateInputHalf}>
-                        <Text style={localStyles.dateLabel} fontType="medium">
-                          {t('manager.timeOff.startDate')}
-                        </Text>
-                        <CrossPlatformDatePicker
-                          date={formData.date}
-                          onDateChange={(date) => setFormData({ ...formData, date })}
-                          mode="date"
-                        />
-                      </View>
-                      
-                      <View style={localStyles.dateInputHalf}>
-                        <Text style={localStyles.dateLabel} fontType="medium">
-                          {t('manager.timeOff.endDate')}
-                        </Text>
-                        <CrossPlatformDatePicker
-                          date={formData.endDate}
-                          onDateChange={(date) => setFormData({ ...formData, endDate: date })}
-                          mode="date"
-                          minDate={formData.date}
-                        />
-                      </View>
-                    </View>
-                  </View>
+                  <ScrollView
+                    style={localStyles.modalContent}
+                    contentContainerStyle={localStyles.modalContentContainer}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    {dialogMode === 'create' && (
+                      <>
+                        <Text style={localStyles.sectionLabel} fontType="bold">{t('manager.timeOff.dateRange')}</Text>
+                        <View style={localStyles.dateRow}>
+                          <View style={localStyles.dateInputHalf}>
+                            <Text style={localStyles.dateLabel}>{t('manager.timeOff.startDate')}</Text>
+                            <CrossPlatformDatePicker
+                              date={form.date}
+                              onDateChange={(date) => changeRange(date, form.endDate)}
+                              mode="date"
+                              radius={MODAL_INNER_RADIUS}
+                              fullWidth
+                            />
+                          </View>
+                          <View style={localStyles.dateInputHalf}>
+                            <Text style={localStyles.dateLabel}>{t('manager.timeOff.endDate')}</Text>
+                            <CrossPlatformDatePicker
+                              date={form.endDate}
+                              onDateChange={(date) => changeRange(form.date, date)}
+                              mode="date"
+                              minDate={form.date}
+                              radius={MODAL_INNER_RADIUS}
+                              fullWidth
+                            />
+                          </View>
+                        </View>
 
-                  {/* Paid/Unpaid Radio Selection */}
-                  <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.leaveCategory')}</Text>
-                    <View style={localStyles.radioGroup}>
-                      <TouchableOpacity
-                        style={localStyles.radioOption}
-                        onPress={() => {
-                          setIsPaidLeave(true);
-                          setFormData({ ...formData, type: 'sick_leave' }); // Reset to first paid option
-                        }}
-                      >
-                        <Ionicons
-                          name={isPaidLeave ? "radio-button-on" : "radio-button-off"}
-                          size={24}
-                          color={isPaidLeave ? theme.colors.primary : theme.colors.bodyText}
-                        />
-                        <Text style={localStyles.radioLabel} fontType="medium">
-                          {t('manager.timeOff.paidTimeOff')}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={localStyles.radioOption}
-                        onPress={() => {
-                          setIsPaidLeave(false);
-                          setFormData({ ...formData, type: 'unpaid_leave' }); // Set to unpaid option
-                        }}
-                      >
-                        <Ionicons
-                          name={!isPaidLeave ? "radio-button-on" : "radio-button-off"}
-                          size={24}
-                          color={!isPaidLeave ? theme.colors.primary : theme.colors.bodyText}
-                        />
-                        <Text style={localStyles.radioLabel} fontType="medium">
-                          {t('manager.timeOff.unpaidTimeOff')}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  {/* Type Selection - filtered by paid/unpaid */}
-                  <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.type')}</Text>
-                    <View style={localStyles.typeSelector}>
-                      {isPaidLeave ? (
-                        // Paid types
-                        (['sick_leave', 'vacation', 'public_holiday', 'medical_appointment', 'other'] as TimeOffType[]).map((type) => (
-                          <TouchableOpacity
-                            key={type}
-                            style={[localStyles.typeOption, formData.type === type && localStyles.typeOptionSelected]}
-                            onPress={() => setFormData({ ...formData, type })}
-                          >
-                            <Text style={[localStyles.typeOptionText, formData.type === type && localStyles.typeOptionTextSelected]} fontType="medium">
-                              {getTypeLabel(type)}
-                            </Text>
-                          </TouchableOpacity>
-                        ))
-                      ) : (
-                        // Unpaid type
-                        <TouchableOpacity
-                          style={[localStyles.typeOption, localStyles.typeOptionSelected]}
-                          disabled
-                        >
-                          <Text style={[localStyles.typeOptionText, localStyles.typeOptionTextSelected]} fontType="medium">
-                            {getTypeLabel('unpaid_leave')}
+                        {rangeDates.length > 1 && rangeDates.length <= MAX_DAYS && (
+                          <>
+                            <Text style={localStyles.sectionLabel} fontType="bold">{t('manager.timeOff.days')}</Text>
+                            <View style={localStyles.calendar}>
+                              <View style={localStyles.calendarRow}>
+                                {WEEKDAYS.map(i => (
+                                  <Text key={i} style={[localStyles.calendarHead, i >= 6 && localStyles.calendarWeekend]} fontType="medium">
+                                    {moment().isoWeekday(i).format('dd')}
+                                  </Text>
+                                ))}
+                              </View>
+                              {calendarWeeks.map((week, w) => (
+                                <View key={w} style={localStyles.calendarRow}>
+                                  {week.map((date, i) => {
+                                    if (!date) return <View key={i} style={localStyles.calendarCell} />;
+                                    const d = moment(date);
+                                    const isActive = form.selectedDates.includes(date);
+                                    const isWeekend = d.isoWeekday() >= 6;
+                                    return (
+                                      <Pressable
+                                        key={date}
+                                        onPress={() => toggleDate(date)}
+                                        style={(state: any) => [
+                                          localStyles.calendarCell,
+                                          localStyles.calendarDay,
+                                          state.hovered && !isActive && localStyles.chipHovered,
+                                          isActive && localStyles.chipActive,
+                                        ]}
+                                      >
+                                        <Text
+                                          style={[localStyles.chipText, isWeekend && !isActive && localStyles.calendarWeekend, isActive && localStyles.chipActiveText]}
+                                          fontType="medium"
+                                        >
+                                          {d.date() === 1 || date === rangeDates[0] ? d.format('D MMM') : d.format('D')}
+                                        </Text>
+                                      </Pressable>
+                                    );
+                                  })}
+                                </View>
+                              ))}
+                            </View>
+                            <Text style={localStyles.fieldHint}>{t('manager.timeOff.pickDaysHint')}</Text>
+                          </>
+                        )}
+                        {rangeDates.length > MAX_DAYS && (
+                          <Text style={[localStyles.fieldHint, localStyles.fieldError]}>
+                            {t('manager.timeOff.rangeTooLargeMessage', { max: MAX_DAYS })}
                           </Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
+                        )}
+                      </>
+                    )}
 
-                  <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.hours')}</Text>
+                    {dialogMode === 'editDay' && (
+                      <>
+                        <Text style={localStyles.sectionLabel} fontType="bold">{t('manager.timeOff.date')}</Text>
+                        <CrossPlatformDatePicker
+                          date={form.date}
+                          onDateChange={(date) => setForm(prev => ({ ...prev, date }))}
+                          mode="date"
+                          minDate={moment(lockedBefore).toDate()}
+                          radius={MODAL_INNER_RADIUS}
+                          fullWidth
+                        />
+                      </>
+                    )}
+
+                    <Text style={localStyles.sectionLabel} fontType="bold">{t('manager.timeOff.type')}</Text>
+                    <View style={localStyles.chipRowWrap}>
+                      {ALL_TYPES.map(type => choiceChip(type, getTypeLabel(type), form.type === type, () => setForm(prev => ({ ...prev, type }))))}
+                    </View>
+
+                    <Text style={localStyles.sectionLabel} fontType="bold">{t('manager.timeOff.hoursPerDay')}</Text>
                     <View style={localStyles.hoursRow}>
                       <ThemedInput
-                        style={localStyles.hoursInput}
-                        value={formData.hours}
-                        onChangeText={(text) => setFormData({ ...formData, hours: text })}
+                        style={localStyles.modalInput}
+                        radius={MODAL_INNER_RADIUS}
+                        value={form.hours}
+                        onChangeText={(text) => setForm(prev => ({ ...prev, hours: text }))}
                         keyboardType="numeric"
-                        placeholder="8"
+                        placeholder={dialogMode === 'editGroup' && editingGroup?.uniformHours === null ? t('manager.timeOff.mixedHours') : '8'}
                       />
-                      <TouchableOpacity style={localStyles.presetButton} onPress={() => setFormData({ ...formData, hours: '4' })}>
-                        <Text style={localStyles.presetButtonText} fontType="medium">4h</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={localStyles.presetButton} onPress={() => setFormData({ ...formData, hours: '8' })}>
-                        <Text style={localStyles.presetButtonText} fontType="medium">8h</Text>
-                      </TouchableOpacity>
+                      {[4, 8].map(h => choiceChip(String(h), `${h}h`, hoursValue === h,
+                        () => setForm(prev => ({ ...prev, hours: String(h) })),
+                        [localStyles.hoursPreset, { height: controlScale.md.height }]))}
                     </View>
-                  </View>
 
-                  <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.reason')}</Text>
+                    <Text style={localStyles.sectionLabel} fontType="bold">{t('manager.timeOff.notes')}</Text>
                     <ThemedInput
-                      style={localStyles.textArea}
-                      value={formData.reason}
-                      onChangeText={(text) => setFormData({ ...formData, reason: text })}
-                      placeholder={t('manager.timeOff.reasonPlaceholder')}
-                      multiline
-                      numberOfLines={2}
-                    />
-                  </View>
-
-                  <View style={localStyles.fieldRow}>
-                    <Text style={localStyles.label} fontType="bold">{t('manager.timeOff.notes')}</Text>
-                    <ThemedInput
-                      style={localStyles.textArea}
-                      value={formData.notes}
-                      onChangeText={(text) => setFormData({ ...formData, notes: text })}
+                      style={[localStyles.modalInput, localStyles.textArea]}
+                      radius={MODAL_INNER_RADIUS}
+                      value={form.notes}
+                      onChangeText={(text) => setForm(prev => ({ ...prev, notes: text }))}
                       placeholder={t('manager.timeOff.notesPlaceholder')}
                       multiline
                       numberOfLines={2}
                     />
-                  </View>
-                </ScrollView>
+                    {isSickLeave && <Text style={localStyles.fieldHint}>{t('manager.timeOff.sickNoDiagnosisHint')}</Text>}
+                  </ScrollView>
 
-                <View style={localStyles.modalFooter}>
-                  <Button
-                    title={editingRecord ? t('common.save', { defaultValue: 'Save' }) : t('common.create', { defaultValue: 'Create' })}
-                    onPress={handleSave}
-                    style={localStyles.saveButton}
-                    disabled={isSaving}
-                    loading={isSaving}
-                  />
-                </View>
-              </Card>
+                  <View style={localStyles.modalFooter}>
+                    <Button
+                      type="outline"
+                      title={t('common.cancel')}
+                      onPress={closeDialog}
+                      radius={MODAL_INNER_RADIUS}
+                      style={localStyles.footerButton}
+                    />
+                    <Button
+                      title={dialogMode === 'create' ? t('common.create', { defaultValue: 'Create' }) : t('common.save', { defaultValue: 'Save' })}
+                      onPress={handleSave}
+                      radius={MODAL_INNER_RADIUS}
+                      style={localStyles.footerButtonPrimary}
+                      disabled={isSaving}
+                      loading={isSaving}
+                    />
+                  </View>
+                </Card>
+              </View>
             </View>
-          </View>
           </Modal>
         </View>
       </AnimatedScreen>
@@ -670,25 +875,16 @@ const TimeOffPage = () => {
   );
 };
 
+// Concentric corners: inner radius = outer radius - gap to the outer edge.
+// Panels are radius.lg with spacing(2) padding; dialogs are radius.xl with spacing(3) padding.
+const PANEL_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
+const MODAL_INNER_RADIUS = theme.nestedRadius(theme.radius.xl, theme.spacing(3));
+
 const localStyles = StyleSheet.create({
   mainContentCard: {
     flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    overflow: 'hidden',
     marginHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-      },
-      native: { elevation: 6 },
-    }),
   },
   pageHeader: {
     paddingVertical: theme.spacing(4),
@@ -705,210 +901,155 @@ const localStyles = StyleSheet.create({
     fontSize: theme.fontSizes.lg,
     color: theme.colors.bodyText,
   },
-  mainLayout: { flex: 1, flexDirection: 'row' },
+  mainLayout: { flex: 1, flexDirection: 'row', gap: theme.spacing(2) },
   leftPanel: {
-    width: 300,
-    borderRightWidth: 1,
-    borderRightColor: theme.colors.borderColor,
+    width: 280,
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
+    padding: theme.spacing(2),
+  },
+  rightPanel: {
+    flex: 1,
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
     padding: theme.spacing(2),
   },
   panelTitle: {
     fontSize: theme.fontSizes.lg,
     color: theme.colors.headingText,
-    marginBottom: theme.spacing(1.5),
+    marginBottom: theme.spacing(2),
   },
   searchInput: {
-    marginBottom: theme.spacing(2),
-    backgroundColor: theme.colors.background,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing(1.5),
-    fontSize: theme.fontSizes.md,
+    marginBottom: theme.spacing(2),
+    backgroundColor: theme.colors.pageBackground,
+    color: theme.colors.headingText,
   },
   workerListContent: { paddingBottom: theme.spacing(2) },
   workerItem: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: theme.spacing(1.5),
-    borderRadius: theme.radius.md,
-    marginBottom: theme.spacing(1),
-    backgroundColor: theme.colors.background,
+    borderRadius: PANEL_INNER_RADIUS,
+    marginBottom: theme.spacing(0.5),
+    backgroundColor: 'transparent',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  selectedWorkerItem: {
-    backgroundColor: theme.colors.primaryMuted,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-  },
+  workerItemHovered: { backgroundColor: theme.colors.pageBackground },
+  selectedWorkerItem: { backgroundColor: theme.colors.primaryMuted },
   workerIcon: { marginRight: theme.spacing(1.5) },
   avatar: { marginRight: theme.spacing(1.5) },
   itemInfo: { flex: 1 },
-  itemName: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText },
+  itemName: { color: theme.colors.headingText },
   selectedWorkerText: { color: theme.colors.primary },
-  itemSubtext: { fontSize: theme.fontSizes.sm, color: theme.colors.disabledText, marginTop: 2 },
-  rightPanel: { flex: 1, padding: theme.spacing(2) },
+  itemSubtext: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
   sessionHeaderControls: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(2),
     marginBottom: theme.spacing(2),
   },
   monthNavigator: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.lg,
-    paddingVertical: theme.spacing(0.5),
-    paddingHorizontal: theme.spacing(1.5),
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: PANEL_INNER_RADIUS,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
+    height: 40,
+    paddingHorizontal: theme.spacing(0.5),
   },
-  monthNavButton: {
-    padding: theme.spacing(1),
-  },
+  monthNavButton: { padding: theme.spacing(1), borderRadius: theme.nestedRadius(PANEL_INNER_RADIUS, theme.spacing(0.5)) },
   monthDisplayText: {
     fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
-    marginHorizontal: theme.spacing(1.5),
+    marginHorizontal: theme.spacing(1),
+    width: 140,
+    textAlign: 'center',
   },
-  addButton: {
-    paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1),
-  },
-  tableWrapperCard: {
-    flex: 1,
-    padding: theme.spacing(2),
-  },
+  tableWrapper: { flex: 1, overflow: 'hidden' },
   noRecordsContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: theme.spacing(8),
+    padding: theme.spacing(2),
   },
-  noRecordsText: {
-    marginTop: theme.spacing(2),
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.disabledText,
-    textAlign: 'center',
-  },
+  noRecordsText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, textAlign: 'center' },
   tableHeaderRow: {
     flexDirection: 'row',
-    paddingVertical: theme.spacing(1.5),
-    borderBottomWidth: 2,
-    borderBottomColor: theme.colors.borderColor,
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.cardBackground,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
+    paddingVertical: theme.spacing(2),
   },
   tableHeaderCell: {
     flex: 1,
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
     paddingHorizontal: theme.spacing(1),
+    color: theme.colors.bodyText,
+    fontSize: theme.fontSizes.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
-  tableHeaderCellActions: {
-    width: 60,
-  },
-  recordsListContent: { paddingBottom: theme.spacing(2) },
+  tableHeaderCellActions: { width: 60 },
+  recordsListContent: { paddingBottom: 0 },
   tableRow: {
     flexDirection: 'row',
-    paddingVertical: theme.spacing(1.5),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
     alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
+    backgroundColor: 'transparent',
+    paddingVertical: theme.spacing(2),
   },
+  tableRowHovered: { backgroundColor: theme.colors.pageBackground },
+  dayRow: { paddingVertical: theme.spacing(1.25), backgroundColor: theme.colors.pageBackground },
+  dayCellIndent: { paddingLeft: theme.spacing(4) },
+  dayCellText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
   tableCell: {
     flex: 1,
     paddingHorizontal: theme.spacing(1),
     justifyContent: 'center',
+    alignItems: 'flex-start',
   },
-  tableCellText: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-  },
+  dateCellLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  typeCol: { flex: 1.4 },
+  textCol: { flex: 2.5 },
+  tableCellText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText },
+  tableCellSubtext: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, marginTop: 2 },
+  tableCellEmpty: { color: theme.colors.disabledText },
   tableCellActions: {
     width: 60,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: theme.spacing(1),
-    paddingVertical: 4,
-    borderRadius: theme.radius.pill,
-    gap: 4,
-    alignSelf: 'flex-start',
-  },
-  statusBadgeText: {
-    fontSize: theme.fontSizes.xs,
-  },
-  centeredView: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    padding: theme.spacing(2),
-  },
+  typePill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: theme.radius.pill },
+  typePillPaid: { backgroundColor: theme.statusColors.neutralBackground },
+  typePillUnpaid: { backgroundColor: theme.statusColors.pendingBackground },
+  typePillText: { fontSize: theme.fontSizes.sm },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  modalContainer: {
-    width: '90%',
-    maxWidth: 650, // Increased from 600 to accommodate all fields
-    maxHeight: '95%', // Increased from implicit to allow taller modal
-  },
-  deleteModalContainer: {
-    width: '90%',
-    maxWidth: 400,
-  },
-  deleteModalCard: {
-    padding: 0,
-    borderRadius: theme.radius.xl,
-    backgroundColor: theme.colors.cardBackground,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  deleteModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    padding: theme.spacing(3),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-  },
-  deleteModalTitle: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.headingText,
-  },
-  deleteModalContent: {
-    padding: theme.spacing(3),
-  },
-  deleteModalText: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-    lineHeight: 22,
-  },
-  deleteModalFooter: {
-    padding: theme.spacing(3),
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
-  },
-  deleteFooterButton: {
-    flex: 1,
-  },
+  modalContainer: { width: '90%', maxWidth: 500, maxHeight: '95%' },
+  deleteModalContainer: { width: '90%', maxWidth: 400 },
   modalCard: {
     padding: 0,
     borderRadius: theme.radius.xl,
     backgroundColor: theme.colors.cardBackground,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    maxHeight: '100%', // Let container control height
+    borderColor: theme.colors.cardBorder,
+    maxHeight: '100%',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -916,12 +1057,11 @@ const localStyles = StyleSheet.create({
     alignItems: 'flex-start',
     padding: theme.spacing(3),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
-  modalTitle: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.headingText,
-  },
+  modalHeaderText: { flex: 1, marginRight: theme.spacing(2) },
+  modalTitle: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+  modalSubtitle: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, marginTop: 2 },
   closeButton: {
     backgroundColor: theme.colors.pageBackground,
     width: 36,
@@ -930,141 +1070,99 @@ const localStyles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  modalContent: {
-    flex: 1, // Allow to grow
-  },
-  modalContentContainer: {
-    padding: theme.spacing(3),
-  },
-  workerInfoBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: theme.spacing(2),
-    backgroundColor: theme.colors.primaryMuted,
-    borderRadius: theme.radius.md,
-    marginBottom: theme.spacing(2),
-  },
-  workerInfoName: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-  },
-  workerInfoSubtext: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    marginTop: 2,
-  },
-  fieldRow: {
-    marginBottom: theme.spacing(2),
-  },
-  dateRow: {
-    flexDirection: 'row',
-    gap: theme.spacing(2),
-  },
-  dateInputHalf: {
-    flex: 1,
-  },
-  dateLabel: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    marginBottom: theme.spacing(0.5),
-  },
-  radioGroup: {
+  // Full-width info band under the header, same as in the corrections dialog.
+  summaryBand: {
     flexDirection: 'row',
     gap: theme.spacing(3),
+    paddingHorizontal: theme.spacing(3),
+    paddingVertical: theme.spacing(2),
+    backgroundColor: theme.colors.pageBackground,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
   },
-  radioOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(1),
+  summaryItem: { flex: 1 },
+  summaryLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText },
+  summaryValue: { fontSize: theme.fontSizes.md, color: theme.colors.headingText, marginTop: 2 },
+  deleteModalContent: { padding: theme.spacing(3) },
+  deleteModalText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, lineHeight: 22 },
+  modalContent: { flexGrow: 0 },
+  modalContentContainer: {
+    paddingHorizontal: theme.spacing(3),
+    paddingBottom: theme.spacing(3),
   },
-  radioLabel: {
-    fontSize: theme.fontSizes.md,
+  sectionLabel: {
+    fontSize: theme.fontSizes.xs,
     color: theme.colors.bodyText,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    paddingTop: theme.spacing(2),
+    paddingBottom: theme.spacing(1),
   },
-  label: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(1),
-  },
-  typeSelector: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing(1),
-  },
-  typeOption: {
-    paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1.5),
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.background,
+  dateRow: { flexDirection: 'row', gap: theme.spacing(1.5) },
+  dateInputHalf: { flex: 1 },
+  dateLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginBottom: 4 },
+  // Choices are white with a gray outline; the chosen one is primaryMuted, like selected rows.
+  chipRowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing(1) },
+  chip: {
+    paddingHorizontal: theme.spacing(1.5),
+    paddingVertical: theme.spacing(1),
+    borderRadius: MODAL_INNER_RADIUS,
+    backgroundColor: theme.colors.cardBackground,
     borderWidth: 1,
     borderColor: theme.colors.borderColor,
-  },
-  typeOptionSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  typeOptionText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-  },
-  typeOptionTextSelected: {
-    color: '#fff',
-  },
-  hoursRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing(1),
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  hoursInput: {
+  chipHovered: { backgroundColor: theme.colors.pageBackground },
+  chipActive: { backgroundColor: theme.colors.primaryMuted, borderColor: theme.colors.primaryMuted },
+  chipText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  chipActiveText: { color: theme.colors.primary },
+  hoursRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1) },
+  hoursPreset: { width: 56, paddingVertical: 0 },
+  // Day picker laid out as calendar weeks.
+  calendar: { gap: 4 },
+  calendarRow: { flexDirection: 'row', gap: 4 },
+  calendarHead: {
     flex: 1,
+    textAlign: 'center',
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    paddingVertical: 4,
   },
-  presetButton: {
-    paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1),
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primaryMuted,
+  calendarWeekend: { color: theme.colors.disabledText },
+  calendarCell: { flex: 1, height: 36 },
+  calendarDay: {
+    borderRadius: theme.nestedRadius(MODAL_INNER_RADIUS, 4),
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  presetButtonText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.primary,
+  modalInput: {
+    flex: 1,
+    backgroundColor: theme.colors.pageBackground,
+    borderColor: theme.colors.cardBorder,
   },
   textArea: {
-    minHeight: 60,
+    flex: undefined,
+    minHeight: 64,
+    paddingTop: theme.spacing(1.5),
     textAlignVertical: 'top',
   },
-  statusSelector: {
-    flexDirection: 'row',
-    gap: theme.spacing(1),
-  },
-  statusOption: {
-    flex: 1,
-    paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1.5),
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    alignItems: 'center',
-  },
-  statusOptionSelected: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  statusOptionText: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-  },
-  statusOptionTextSelected: {
-    color: '#fff',
-  },
+  fieldHint: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, marginTop: 6, lineHeight: 16 },
+  fieldError: { color: theme.colors.errorText },
   modalFooter: {
+    flexDirection: 'row',
+    gap: theme.spacing(1.5),
     padding: theme.spacing(3),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
   },
-  saveButton: {
-    width: '100%',
-  },
+  footerButton: { flex: 1 },
+  footerButtonPrimary: { flex: 2 },
 });
 
 export default TimeOffPage;

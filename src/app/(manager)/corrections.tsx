@@ -1,4 +1,4 @@
-import { View, StyleSheet, ScrollView, Modal, Alert, ActivityIndicator, FlatList, Image, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, Modal, Alert, ActivityIndicator, FlatList, Image, TouchableOpacity, useWindowDimensions, Platform, Pressable } from 'react-native';
 import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import moment from 'moment';
@@ -15,7 +15,10 @@ import { WorkSession, Employee } from '~/types';
 import ThemedInput from '~/components/ThemedInput';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '~/components/Button';
+import { useControlScale } from '~/components/controlScale';
 import UserAvatar from '~/components/UserAvatar';
+import { RowActionsMenu } from '~/components/RowActionsMenu';
+import { SkeletonBlock, SkeletonGroup } from '~/components/Skeleton';
 import CrossPlatformDatePicker from '../../components/CrossPlatformDatePicker';
 import { useTranslation } from 'react-i18next';
 
@@ -31,6 +34,7 @@ const CorrectionsPage = () => {
     const [sessions, setSessions] = useState<WorkSession[]>([]);
     const [loading, setLoading] = useState(false);
     
+    const controlScale = useControlScale();
     const [isModalVisible, setModalVisible] = useState(false);
     const [editingSession, setEditingSession] = useState<WorkSession | null>(null);
     const [editBreak, setEditBreak] = useState('');
@@ -200,7 +204,10 @@ const CorrectionsPage = () => {
         const isSelected = selectedWorker?.id === item.id;
 
         return (
-            <TouchableOpacity onPress={() => setSelectedWorker(item)} style={[styles.workerItem, isSelected && styles.selectedWorkerItem]}>
+            <Pressable
+                onPress={() => setSelectedWorker(item)}
+                style={(state: any) => [styles.workerItem, state.hovered && !isSelected && styles.workerItemHovered, isSelected && styles.selectedWorkerItem]}
+            >
                     <Ionicons
                         name={isSelected ? "checkbox" : "square-outline"}
                         size={20}
@@ -215,15 +222,101 @@ const CorrectionsPage = () => {
                         )}
                     </View>
                     {isSelected && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
-            </TouchableOpacity>
+            </Pressable>
+        );
+    };
+
+    // Month totals for the selected worker (finished sessions only).
+    const monthTotals = sessions.reduce((acc, s) => {
+        if (!s.end_time) return acc;
+        const worked = moment(s.end_time).diff(moment(s.start_time), 'minutes') - (s.total_break_minutes || 0);
+        acc.workedHours += Math.max(0, worked + (s.correction_minutes || 0)) / 60;
+        acc.breakMinutes += s.total_break_minutes || 0;
+        acc.correctionMinutes += s.correction_minutes || 0;
+        return acc;
+    }, { workedHours: 0, breakMinutes: 0, correctionMinutes: 0 });
+
+    const renderSessionRow = (session: WorkSession) => {
+        const isActive = !session.end_time;
+        const start = moment(session.start_time);
+        const dash = <Text style={[styles.tableCellText, styles.tableCellEmpty]} fontType="regular">—</Text>;
+        const autoTag = <View style={styles.autoBadge}><Text style={styles.autoBadgeText} fontType="bold">{t('manager.corrections.autoCheckInBadge')}</Text></View>;
+        return (
+            <Pressable
+                key={session.id}
+                // Finished sessions open the correction dialog; open ones are ended with the button only.
+                onPress={isActive ? undefined : () => openEditModal(session)}
+                disabled={isActive}
+                style={(state: any) => [styles.tableRow, state.hovered && !isActive && styles.tableRowHovered]}
+            >
+                <View style={styles.tableCell}>
+                    <Text style={styles.tableCellText} fontType="regular">{start.format('ddd, D MMM')}</Text>
+                </View>
+                <View style={[styles.tableCell, styles.timeCol]}>
+                    <View style={styles.timeLine}>
+                        <Text style={styles.tableCellText} fontType="regular">{start.format('HH:mm')}</Text>
+                        {session.check_in_method === 'auto' && autoTag}
+                        <Text style={styles.tableCellText} fontType="regular">–</Text>
+                        {isActive ? (
+                            <View style={styles.activeBadge}><Text style={styles.activeBadgeText} fontType="bold">{t('manager.corrections.activeBadge')}</Text></View>
+                        ) : (
+                            <>
+                                <Text style={styles.tableCellText} fontType="regular">{moment(session.end_time).format('HH:mm')}</Text>
+                                {session.check_out_method === 'auto' && autoTag}
+                            </>
+                        )}
+                    </View>
+                </View>
+                <View style={styles.tableCell}>
+                    {isActive ? dash : (
+                        <Text style={styles.tableCellText} fontType="regular">
+                            {t('manager.corrections.hoursShort', { value: ((moment(session.end_time).diff(start, 'minutes') - session.total_break_minutes) / 60).toFixed(1) })}
+                        </Text>
+                    )}
+                </View>
+                <View style={styles.tableCell}>
+                    {session.total_break_minutes ? (
+                        <Text style={styles.tableCellText} fontType="regular">{t('manager.corrections.minutesShort', { value: session.total_break_minutes })}</Text>
+                    ) : dash}
+                </View>
+                <View style={styles.tableCell}>
+                    {session.correction_minutes ? (
+                        <View style={[styles.correctionPill, session.correction_minutes > 0 ? styles.correctionPlus : styles.correctionMinus]}>
+                            <Text style={[styles.correctionPillText, { color: session.correction_minutes > 0 ? theme.statusColors.successText : theme.colors.errorText }]} fontType="bold">
+                                {t('manager.corrections.minutesShort', { value: `${session.correction_minutes > 0 ? '+' : ''}${session.correction_minutes}` })}
+                            </Text>
+                        </View>
+                    ) : dash}
+                </View>
+                <View style={styles.tableCellActions}>
+                    {isActive ? (
+                        <TouchableOpacity onPress={() => handleCheckOut(session)} disabled={!!checkOutLoading}>
+                            {checkOutLoading === session.id ? (
+                                <ActivityIndicator size="small" color={theme.colors.danger} />
+                            ) : (
+                                <View style={styles.checkOutButton}>
+                                    <Ionicons name="log-out-outline" size={20} color="white" />
+                                    <Text style={styles.checkOutButtonText} fontType="bold">{t('manager.corrections.endButton')}</Text>
+                                </View>
+                            )}
+                        </TouchableOpacity>
+                    ) : (
+                        <RowActionsMenu
+                            accessibilityLabel={t('manager.employees.moreActions')}
+                            actions={[
+                                { key: 'edit', label: t('manager.corrections.editCorrection'), icon: 'pencil-outline', onPress: () => openEditModal(session) },
+                            ]}
+                        />
+                    )}
+                </View>
+            </Pressable>
         );
     };
 
     const SessionTableHeader = () => (
         <View style={styles.tableHeaderRow}>
             <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.colDate')}</Text>
-            <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.startTime')}</Text>
-            <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.endTime')}</Text>
+            <Text style={[styles.tableHeaderCell, styles.timeCol]} fontType="bold">{t('manager.corrections.colTime')}</Text>
             <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.colDuration')}</Text>
             <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.colBreak')}</Text>
             <Text style={styles.tableHeaderCell} fontType="bold">{t('manager.corrections.colCorrection')}</Text>
@@ -251,10 +344,11 @@ const CorrectionsPage = () => {
                         <Text style={styles.panelTitle} fontType="medium">{t('manager.corrections.workers')}</Text>
                         <TextInput
                             style={styles.searchInput}
+                            radius={PANEL_INNER_RADIUS}
                             placeholder={t('manager.corrections.searchWorkers')}
                             value={searchTerm}
                             onChangeText={setSearchTerm}
-                            placeholderTextColor="#999"
+                            placeholderTextColor={theme.colors.disabledText}
                         />
                         <FlatList
                             data={filteredWorkers}
@@ -268,15 +362,33 @@ const CorrectionsPage = () => {
                         <View style={styles.sessionHeaderControls}>
                             <View style={styles.monthNavigator}>
                                 <TouchableOpacity style={styles.monthNavButton} onPress={handlePrevMonth}>
-                                    <Ionicons name="chevron-back" size={24} color={theme.colors.primary} />
+                                    <Ionicons name="chevron-back" size={18} color={theme.colors.headingText} />
                                 </TouchableOpacity>
                                 <Text style={styles.monthDisplayText} fontType="bold">
                                     {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
                                 </Text>
                                 <TouchableOpacity style={styles.monthNavButton} onPress={handleNextMonth}>
-                                    <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
+                                    <Ionicons name="chevron-forward" size={18} color={theme.colors.headingText} />
                                 </TouchableOpacity>
                             </View>
+                            {selectedWorker !== null && !loading && sessions.length > 0 && (
+                                <View style={styles.statsRow}>
+                                    <View style={styles.statItem}>
+                                        <Text style={styles.statValue} fontType="bold">{t('manager.corrections.hoursShort', { value: monthTotals.workedHours.toFixed(1) })}</Text>
+                                        <Text style={styles.statLabel}>{t('manager.corrections.statWorked')}</Text>
+                                    </View>
+                                    <View style={styles.statItem}>
+                                        <Text style={styles.statValue} fontType="bold">{t('manager.corrections.minutesShort', { value: monthTotals.breakMinutes })}</Text>
+                                        <Text style={styles.statLabel}>{t('manager.corrections.statBreaks')}</Text>
+                                    </View>
+                                    <View style={styles.statItem}>
+                                        <Text style={[styles.statValue, monthTotals.correctionMinutes !== 0 && { color: monthTotals.correctionMinutes > 0 ? theme.statusColors.successText : theme.colors.errorText }]} fontType="bold">
+                                            {t('manager.corrections.minutesShort', { value: `${monthTotals.correctionMinutes > 0 ? '+' : ''}${monthTotals.correctionMinutes}` })}
+                                        </Text>
+                                        <Text style={styles.statLabel}>{t('manager.corrections.statCorrections')}</Text>
+                                    </View>
+                                </View>
+                        )}
                         </View>
 
                         <Card style={styles.tableWrapperCard}>
@@ -285,7 +397,19 @@ const CorrectionsPage = () => {
                                     <Text style={styles.noSessionsText} fontType="regular">{t('manager.corrections.selectWorker')}</Text>
                                 </View>
                             ) : loading ? (
-                                <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 50 }}/>
+                                <SkeletonGroup>
+                                    <SessionTableHeader />
+                                    {[0, 1, 2, 3, 4].map(i => (
+                                        <View key={i} style={styles.tableRow}>
+                                            {[0, 1, 2, 3, 4].map(c => (
+                                                <View key={c} style={[styles.tableCell, c === 1 && styles.timeCol]}>
+                                                    <SkeletonBlock width={c === 0 ? 50 : 40} height={12} />
+                                                </View>
+                                            ))}
+                                            <View style={styles.tableCellActions} />
+                                        </View>
+                                    ))}
+                                </SkeletonGroup>
                             ) : sessions.length === 0 ? (
                                 <View style={styles.noSessionsContainer}>
                                     <Text style={styles.noSessionsText} fontType="regular">{t('manager.corrections.noSessions')}</Text>
@@ -294,76 +418,9 @@ const CorrectionsPage = () => {
                                 <>
                                     <SessionTableHeader />
                                     <ScrollView contentContainerStyle={styles.sessionsListContent}>
-                                        {sessions.map((session: WorkSession) => {
-                                            const isActive = !session.end_time;
-                                            return (
-                                                <View key={session.id} style={styles.tableRow}>
-                                                    <View style={styles.tableCell}>
-                                                        <Text style={styles.tableCellText} fontType="regular">{moment(session.start_time).format('MMM D')}</Text>
-                                                    </View>
-                                                    <View style={styles.tableCell}>
-                                                        <Text style={styles.tableCellText} fontType="regular">
-                                                            {moment(session.start_time).format('HH:mm')}
-                                                        </Text>
-                                                        {session.check_in_method === 'auto' && (
-                                                            <View style={styles.autoBadge}>
-                                                                <Text style={styles.autoBadgeText} fontType="bold">{t('manager.corrections.autoCheckInBadge')}</Text>
-                                                            </View>
-                                                        )}
-                                                    </View>
-                                                    <View style={styles.tableCell}>
-                                                        <Text style={styles.tableCellText} fontType="regular">
-                                                            {session.end_time ? moment(session.end_time).format('HH:mm') : '—'}
-                                                        </Text>
-                                                        {!!session.end_time && session.check_out_method === 'auto' && (
-                                                            <View style={styles.autoBadge}>
-                                                                <Text style={styles.autoBadgeText} fontType="bold">{t('manager.corrections.autoCheckInBadge')}</Text>
-                                                            </View>
-                                                        )}
-                                                        {isActive && (
-                                                            <View style={styles.activeBadge}>
-                                                                <Text style={styles.activeBadgeText} fontType="bold">{t('manager.corrections.activeBadge')}</Text>
-                                                            </View>
-                                                        )}
-                                                    </View>
-                                                    <View style={styles.tableCell}>
-                                                        <Text style={styles.tableCellText} fontType="regular">
-                                                            {session.end_time 
-                                                                ? t('manager.corrections.hoursShort', { value: ((moment(session.end_time).diff(moment(session.start_time), 'minutes') - session.total_break_minutes) / 60).toFixed(1) })
-                                                                : '—'
-                                                            }
-                                                        </Text>
-                                                    </View>
-                                                    <View style={styles.tableCell}>
-                                                        <Text style={styles.tableCellText} fontType="regular">{t('manager.corrections.minutesShort', { value: session.total_break_minutes })}</Text>
-                                                    </View>
-                                                    <View style={styles.tableCell}>
-                                                        <Text style={[styles.tableCellText, { color: session.correction_minutes >= 0 ? theme.colors.success : theme.colors.danger }]} fontType="medium">
-                                                            {t('manager.corrections.minutesShort', { value: `${session.correction_minutes >= 0 ? '+' : ''}${session.correction_minutes}` })}
-                                                        </Text>
-                                                    </View>
-                                                    <View style={styles.tableCellActions}>
-                                                        {isActive ? (
-                                                            <TouchableOpacity onPress={() => handleCheckOut(session)} disabled={!!checkOutLoading}>
-                                                                {checkOutLoading === session.id ? (
-                                                                    <ActivityIndicator size="small" color={theme.colors.danger} />
-                                                                ) : (
-                                                                    <View style={styles.checkOutButton}>
-                                                                        <Ionicons name="log-out-outline" size={20} color="white" />
-                                                                        <Text style={styles.checkOutButtonText} fontType="bold">{t('manager.corrections.endButton')}</Text>
-                                                                    </View>
-                                                                )}
-                                                            </TouchableOpacity>
-                                                        ) : (
-                                                            <TouchableOpacity onPress={() => openEditModal(session)} style={styles.actionButton}>
-                                                                <Ionicons name="pencil-outline" size={16} color={theme.colors.iconColor} />
-                                                            </TouchableOpacity>
-                                                        )}
-                                                    </View>
-                                                </View>
-                                            );
-                                        })}
+                                        {sessions.map((session: WorkSession) => renderSessionRow(session))}
                                     </ScrollView>
+                                
                                 </>
                             )}
                         </Card>
@@ -380,107 +437,102 @@ const CorrectionsPage = () => {
                     <View style={styles.centeredView}>
                         <Card style={styles.modalCard}>
                             <View style={styles.modalHeader}>
-                                <Text style={styles.modalTitle} fontType="bold">{t('manager.corrections.adjustSession')}</Text>
-                                <TouchableOpacity onPress={() => setModalVisible(false)}>
+                                <View>
+                                    <Text style={styles.modalTitle} fontType="bold">{t('manager.corrections.adjustSession')}</Text>
+                                    {selectedWorker && <Text style={styles.modalSubtitle}>{selectedWorker.full_name}</Text>}
+                                </View>
+                                <TouchableOpacity style={styles.closeButton} onPress={() => setModalVisible(false)}>
                                     <Ionicons name="close" size={24} color={theme.colors.bodyText} />
                                 </TouchableOpacity>
                             </View>
 
                             <View style={styles.sessionSummary}>
-                                <View style={styles.summaryRow}>
-                                    <View style={styles.summaryItem}>
-                                        <Text style={styles.summaryLabel} fontType="medium">{t('manager.corrections.colDate')}</Text>
-                                        <Text style={styles.summaryValue} fontType="bold">
-                                            {moment(editingSession?.start_time).format('MMM D, YYYY')}
-                                        </Text>
-                                    </View>
-                                    <View style={styles.summaryItem}>
-                                        <Text style={styles.summaryLabel} fontType="medium">{t('manager.corrections.colTime')}</Text>
-                                        <Text style={styles.summaryValue} fontType="bold">
-                                            {moment(editingSession?.start_time).format('HH:mm')} - {editingSession?.end_time ? moment(editingSession?.end_time).format('HH:mm') : t('manager.corrections.active')}
-                                        </Text>
-                                    </View>
+                                <View style={styles.summaryItem}>
+                                    <Text style={styles.summaryLabel}>{t('manager.corrections.colDate')}</Text>
+                                    <Text style={styles.summaryValue} fontType="medium">
+                                        {moment(editingSession?.start_time).format('MMM D, YYYY')}
+                                    </Text>
                                 </View>
-                            </View>
-                            
-                            <View style={styles.fieldRow}>
-                                <View style={styles.fieldContainer}>
-                                    <Text style={styles.label} fontType="bold">{t('manager.corrections.breakMinutes')}</Text>
-                                    <ThemedInput
-                                        style={styles.modalInput}
-                                        value={editBreak}
-                                        onChangeText={setEditBreak}
-                                        keyboardType="numeric"
-                                        placeholder={t('manager.corrections.breakPlaceholder')}
-                                    />
-                                    <Text style={styles.fieldHint}>{t('manager.corrections.breakMinutesHint')}</Text>
+                                <View style={styles.summaryItem}>
+                                    <Text style={styles.summaryLabel}>{t('manager.corrections.colTime')}</Text>
+                                    <Text style={styles.summaryValue} fontType="medium">
+                                        {moment(editingSession?.start_time).format('HH:mm')} – {editingSession?.end_time ? moment(editingSession?.end_time).format('HH:mm') : t('manager.corrections.active')}
+                                    </Text>
                                 </View>
                             </View>
 
+                            <Text style={styles.sectionLabel} fontType="bold">{t('manager.corrections.breakMinutes')}</Text>
                             <View style={styles.fieldRow}>
-                                <View style={styles.fieldContainer}>
-                                    <Text style={styles.label} fontType="bold">{t('manager.corrections.correctionMinutes')}</Text>
-                                    <View style={styles.stepperContainer}>
-                                        <TouchableOpacity 
-                                            style={styles.stepperButton}
-                                            onPress={() => setEditCorrection(((parseInt(editCorrection) || 0) - 5).toString())}
-                                        >
-                                            <Ionicons name="remove" size={20} color={theme.colors.primary} />
-                                        </TouchableOpacity>
-                                        <ThemedInput
-                                            style={styles.stepperInput}
-                                            value={editCorrection}
-                                            onChangeText={setEditCorrection}
-                                            keyboardType="numbers-and-punctuation"
-                                            placeholder="0"
-                                        />
-                                        <TouchableOpacity 
-                                            style={styles.stepperButton}
-                                            onPress={() => setEditCorrection(((parseInt(editCorrection) || 0) + 5).toString())}
-                                        >
-                                            <Ionicons name="add" size={20} color={theme.colors.primary} />
-                                        </TouchableOpacity>
-                                    </View>
-                                    <View style={styles.presetButtons}>
-                                        <TouchableOpacity 
-                                            style={styles.presetButton}
-                                            onPress={() => setEditCorrection('-15')}
-                                        >
-                                            <Text style={styles.presetButtonText} fontType="medium">-15</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity 
-                                            style={styles.presetButton}
-                                            onPress={() => setEditCorrection('-5')}
-                                        >
-                                            <Text style={styles.presetButtonText} fontType="medium">-5</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity 
-                                            style={[styles.presetButton, styles.presetButtonZero]}
-                                            onPress={() => setEditCorrection('0')}
-                                        >
-                                            <Text style={[styles.presetButtonText, styles.presetButtonZeroText]} fontType="medium">0</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity 
-                                            style={styles.presetButton}
-                                            onPress={() => setEditCorrection('5')}
-                                        >
-                                            <Text style={styles.presetButtonText} fontType="medium">+5</Text>
-                                        </TouchableOpacity>
-                                        <TouchableOpacity 
-                                            style={styles.presetButton}
-                                            onPress={() => setEditCorrection('15')}
-                                        >
-                                            <Text style={styles.presetButtonText} fontType="medium">+15</Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                    <Text style={styles.fieldHint}>{t('manager.corrections.correctionStepperHint')}</Text>
+                                <ThemedInput
+                                    style={styles.modalInput}
+                                    radius={MODAL_INNER_RADIUS}
+                                    value={editBreak}
+                                    onChangeText={setEditBreak}
+                                    keyboardType="numeric"
+                                    placeholder={t('manager.corrections.breakPlaceholder')}
+                                />
+                                <Text style={styles.fieldHint}>{t('manager.corrections.breakMinutesHint')}</Text>
+                            </View>
+
+                            <Text style={styles.sectionLabel} fontType="bold">{t('manager.corrections.correctionMinutes')}</Text>
+                            <View style={styles.fieldRow}>
+                                <View style={styles.stepperContainer}>
+                                    <TouchableOpacity
+                                        style={[styles.stepperButton, { height: controlScale.md.height }]}
+                                        onPress={() => setEditCorrection(((parseInt(editCorrection) || 0) - 5).toString())}
+                                    >
+                                        <Ionicons name="remove" size={20} color={theme.colors.headingText} />
+                                    </TouchableOpacity>
+                                    <ThemedInput
+                                        style={styles.stepperInput}
+                                        radius={MODAL_INNER_RADIUS}
+                                        value={editCorrection}
+                                        onChangeText={setEditCorrection}
+                                        keyboardType="numbers-and-punctuation"
+                                        placeholder="0"
+                                    />
+                                    <TouchableOpacity
+                                        style={[styles.stepperButton, { height: controlScale.md.height }]}
+                                        onPress={() => setEditCorrection(((parseInt(editCorrection) || 0) + 5).toString())}
+                                    >
+                                        <Ionicons name="add" size={20} color={theme.colors.headingText} />
+                                    </TouchableOpacity>
                                 </View>
+                                <View style={styles.presetButtons}>
+                                    {[-15, -5, 0, 5, 15].map((value) => {
+                                        const isActive = (parseInt(editCorrection) || 0) === value;
+                                        return (
+                                            <Pressable
+                                                key={value}
+                                                style={(state: any) => [
+                                                    styles.presetButton,
+                                                    state.hovered && !isActive && styles.presetButtonHovered,
+                                                    isActive && styles.presetButtonActive,
+                                                ]}
+                                                onPress={() => setEditCorrection(value.toString())}
+                                            >
+                                                <Text style={[styles.presetButtonText, isActive && styles.presetButtonActiveText]} fontType="medium">
+                                                    {value > 0 ? `+${value}` : value}
+                                                </Text>
+                                            </Pressable>
+                                        );
+                                    })}
+                                </View>
+                                <Text style={styles.fieldHint}>{t('manager.corrections.correctionStepperHint')}</Text>
                             </View>
 
                             <View style={styles.modalFooter}>
-                                <Button 
-                                    onPress={handleSaveChanges} 
+                                <Button
+                                    type="outline"
+                                    title={t('common.cancel')}
+                                    onPress={() => setModalVisible(false)}
+                                    style={styles.footerCancelButton}
+                                    radius={MODAL_INNER_RADIUS}
+                                />
+                                <Button
+                                    onPress={handleSaveChanges}
                                     style={styles.saveButton}
+                                    radius={MODAL_INNER_RADIUS}
                                     disabled={isSaving}
                                     loading={isSaving}
                                     title={t('manager.corrections.saveAdjustments')}
@@ -501,7 +553,7 @@ const CorrectionsPage = () => {
                         <Card style={styles.checkoutModalCard}>
                             <View style={styles.modalHeader}>
                                 <Text style={styles.modalTitle} fontType="bold">{t('manager.corrections.remoteCheckout')}</Text>
-                                <TouchableOpacity onPress={() => setCheckOutModalVisible(false)}>
+                                <TouchableOpacity style={styles.closeButton} onPress={() => setCheckOutModalVisible(false)}>
                                     <Ionicons name="close" size={24} color={theme.colors.bodyText} />
                                 </TouchableOpacity>
                             </View>
@@ -523,12 +575,14 @@ const CorrectionsPage = () => {
                                     title={t('common.cancel')}
                                     onPress={() => setCheckOutModalVisible(false)}
                                     style={styles.cancelButton}
+                                    radius={MODAL_INNER_RADIUS}
                                     textStyle={styles.cancelButtonText}
                                 />
                                 <Button
                                     title={t('manager.corrections.checkOut')}
                                     onPress={confirmCheckOut}
                                     style={styles.confirmCheckOutButton}
+                                    radius={MODAL_INNER_RADIUS}
                                     textStyle={styles.confirmCheckOutButtonText}
                                 />
                             </View>
@@ -541,25 +595,16 @@ const CorrectionsPage = () => {
     );
 };
 
+// Concentric corners: inner radius = outer radius - gap to the outer edge.
+// Panels are radius.lg with spacing(2) padding; dialogs are radius.xl with spacing(3) padding.
+const PANEL_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
+const MODAL_INNER_RADIUS = theme.nestedRadius(theme.radius.xl, theme.spacing(3));
+
 const styles = StyleSheet.create({
     mainContentCard: {
         flex: 1,
-        backgroundColor: theme.colors.cardBackground,
-        borderRadius: theme.radius.lg,
-        borderWidth: 1,
-        borderColor: theme.colors.borderColor,
-        overflow: 'hidden',
         marginHorizontal: theme.spacing(2),
         marginBottom: theme.spacing(2),
-        ...Platform.select({
-          web: {
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.05,
-            shadowRadius: 10,
-          },
-          native: { elevation: 6 },
-        }),
     },
     pageHeader: {
         paddingVertical: theme.spacing(4),
@@ -576,17 +621,27 @@ const styles = StyleSheet.create({
         fontSize: theme.fontSizes.lg,
         color: theme.colors.bodyText,
     },
-    mainLayout: { flex: 1, flexDirection: 'row' },
+    mainLayout: {
+        flex: 1,
+        flexDirection: 'row',
+        gap: theme.spacing(2),
+    },
     leftPanel: {
         width: 280,
         backgroundColor: theme.colors.cardBackground,
-        borderRightWidth: StyleSheet.hairlineWidth,
-        borderColor: theme.colors.borderColor,
+        borderRadius: theme.radius.lg,
+        borderWidth: 1,
+        borderColor: theme.colors.cardBorder,
+        overflow: 'hidden',
         padding: theme.spacing(2),
     },
     rightPanel: {
         flex: 1,
         backgroundColor: theme.colors.cardBackground,
+        borderRadius: theme.radius.lg,
+        borderWidth: 1,
+        borderColor: theme.colors.cardBorder,
+        overflow: 'hidden',
         padding: theme.spacing(2),
     },
     panelTitle: {
@@ -596,9 +651,9 @@ const styles = StyleSheet.create({
     },
     searchInput: {
         height: theme.spacing(5),
-        borderColor: theme.colors.borderColor,
+        borderColor: theme.colors.cardBorder,
         borderWidth: 1,
-        borderRadius: theme.radius.md,
+        borderRadius: PANEL_INNER_RADIUS,
         paddingHorizontal: theme.spacing(2),
         marginBottom: theme.spacing(2),
         backgroundColor: theme.colors.pageBackground,
@@ -609,14 +664,16 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         padding: theme.spacing(1.5),
-        borderRadius: theme.radius.md,
-        marginBottom: theme.spacing(1),
+        borderRadius: PANEL_INNER_RADIUS,
+        marginBottom: theme.spacing(0.5),
+        backgroundColor: 'transparent',
+        ...Platform.select({ web: { cursor: 'pointer' } as any }),
+    },
+    workerItemHovered: {
         backgroundColor: theme.colors.pageBackground,
     },
     selectedWorkerItem: {
         backgroundColor: theme.colors.primaryMuted,
-        borderColor: theme.colors.primary,
-        borderWidth: 1,
     },
     workerIcon: {
         marginRight: theme.spacing(1.5),
@@ -632,29 +689,36 @@ const styles = StyleSheet.create({
     sessionHeaderControls: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: theme.spacing(2),
         marginBottom: theme.spacing(2),
     },
     monthNavigator: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.lg,
-        paddingVertical: theme.spacing(0.5),
-        paddingHorizontal: theme.spacing(1.5),
+        backgroundColor: theme.colors.cardBackground,
+        borderRadius: PANEL_INNER_RADIUS,
         borderWidth: 1,
-        borderColor: theme.colors.borderColor,
+        borderColor: theme.colors.cardBorder,
+        height: 40,
+        paddingHorizontal: theme.spacing(0.5),
     },
-    monthNavButton: { padding: theme.spacing(1) },
+    monthNavButton: { padding: theme.spacing(1), borderRadius: theme.nestedRadius(PANEL_INNER_RADIUS, theme.spacing(0.5)) },
     monthDisplayText: {
         fontSize: theme.fontSizes.md,
         color: theme.colors.headingText,
-        marginHorizontal: theme.spacing(1.5),
-        width: 160,
+        marginHorizontal: theme.spacing(1),
+        width: 140,
         textAlign: 'center',
     },
-    tableWrapperCard: { flex: 1, overflow: 'hidden' },
+    tableWrapperCard: {
+        flex: 1,
+        overflow: 'hidden',
+        padding: 0,
+        borderWidth: 0,
+        borderRadius: 0,
+    },
     noSessionsContainer: {
         flex: 1,
         justifyContent: 'center',
@@ -666,64 +730,74 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         backgroundColor: theme.colors.cardBackground,
         borderBottomWidth: 1,
-        borderBottomColor: theme.colors.borderColor,
+        borderBottomColor: theme.colors.divider,
         paddingVertical: theme.spacing(2),
     },
     tableHeaderCell: {
         paddingHorizontal: theme.spacing(2),
         color: theme.colors.bodyText,
-        textAlign: 'center',
+        textAlign: 'left',
         flex: 1,
         fontSize: theme.fontSizes.xs,
         textTransform: 'uppercase',
         letterSpacing: 0.5,
     },
     tableHeaderCellActions: { 
-        width: 100, 
+        width: 110, 
         paddingHorizontal: theme.spacing(2),
     },
     tableRow: {
         flexDirection: 'row',
         alignItems: 'center',
         borderBottomWidth: 1,
-        borderBottomColor: theme.colors.borderColor,
-        backgroundColor: theme.colors.cardBackground,
+        borderBottomColor: theme.colors.divider,
+        backgroundColor: 'transparent',
         paddingVertical: theme.spacing(2),
     },
     tableCell: { 
         flex: 1, 
-        alignItems: 'center', 
+        alignItems: 'flex-start', 
         justifyContent: 'center',
         paddingHorizontal: theme.spacing(1),
     },
     tableCellText: { 
         color: theme.colors.bodyText, 
         fontSize: theme.fontSizes.md,
-        textAlign: 'center',
+        textAlign: 'left',
     },
+    timeCol: { flex: 1.8 },
+    timeLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+    tableCellEmpty: { color: theme.colors.disabledText },
+    tableRowHovered: { backgroundColor: theme.colors.pageBackground },
+    statsRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(3) },
+    statItem: { alignItems: 'flex-end' },
+    statValue: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+    statLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
+    correctionPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius.pill },
+    correctionPlus: { backgroundColor: theme.statusColors.successBackground },
+    correctionMinus: { backgroundColor: theme.colors.errorBackground },
+    correctionPillText: { fontSize: theme.fontSizes.sm },
     tableCellActions: { 
-        width: 100, 
+        width: 110, 
         alignItems: 'center', 
         justifyContent: 'center',
         paddingHorizontal: theme.spacing(2),
     },
-    sessionsListContent: { paddingBottom: theme.spacing(1) },
+    sessionsListContent: { paddingBottom: 0, },
     activeBadge: {
-        backgroundColor: theme.colors.success + '20',
+        backgroundColor: theme.statusColors.successBackground,
         paddingHorizontal: 8,
         paddingVertical: 2,
         borderRadius: 4,
-        marginTop: 4,
     },
-    activeBadgeText: { color: theme.colors.success, fontSize: 10, letterSpacing: 0.5 },
+    activeBadgeText: { color: theme.statusColors.successText, fontSize: 10, letterSpacing: 0.5 },
     autoBadge: {
-        backgroundColor: theme.colors.primary + '20',
+        backgroundColor: theme.statusColors.neutralBackground,
         paddingHorizontal: 8,
         paddingVertical: 2,
         borderRadius: 4,
-        marginTop: 4,
     },
-    autoBadgeText: { color: theme.colors.primary, fontSize: 10, letterSpacing: 0.5 },
+    autoBadgeText: { color: theme.statusColors.neutralText, fontSize: 10, letterSpacing: 0.5 },
     checkOutButton: {
         backgroundColor: theme.colors.danger,
         flexDirection: 'row',
@@ -738,21 +812,11 @@ const styles = StyleSheet.create({
         fontSize: 12, 
         letterSpacing: 0.5,
     },
-    actionButton: {
-        width: 30,
-        height: 30,
-        borderRadius: 6,
-        borderWidth: 1,
-        borderColor: theme.colors.borderColor,
-        backgroundColor: theme.colors.pageBackground,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
     centeredView: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+        backgroundColor: 'rgba(0, 0, 0, 0.6)',
     },
     modalCard: {
         width: '90%',
@@ -764,90 +828,101 @@ const styles = StyleSheet.create({
     modalHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         padding: theme.spacing(3),
         borderBottomWidth: 1,
-        borderBottomColor: theme.colors.borderColor,
+        borderBottomColor: theme.colors.divider,
     },
-    modalTitle: { fontSize: 18, color: theme.colors.headingText },
-    sessionSummary: {
+    modalTitle: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+    modalSubtitle: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, marginTop: 2 },
+    closeButton: {
         backgroundColor: theme.colors.pageBackground,
-        padding: theme.spacing(2),
-        margin: theme.spacing(3),
-        borderRadius: theme.radius.lg,
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
-    summaryRow: {
+    // Full-width info band under the header, same as the current-rate row in HourlyRateModal.
+    sessionSummary: {
         flexDirection: 'row',
         gap: theme.spacing(3),
+        paddingHorizontal: theme.spacing(3),
+        paddingVertical: theme.spacing(2),
+        backgroundColor: theme.colors.pageBackground,
+        borderBottomWidth: 1,
+        borderBottomColor: theme.colors.divider,
     },
-    summaryItem: {
-        flex: 1,
+    summaryItem: { flex: 1 },
+    summaryLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText },
+    summaryValue: { fontSize: theme.fontSizes.md, color: theme.colors.headingText, marginTop: 2 },
+    sectionLabel: {
+        fontSize: theme.fontSizes.xs,
+        color: theme.colors.bodyText,
+        textTransform: 'uppercase',
+        letterSpacing: 0.6,
+        paddingHorizontal: theme.spacing(3),
+        paddingTop: theme.spacing(2),
+        paddingBottom: theme.spacing(1),
     },
-    summaryLabel: { fontSize: 12, color: theme.colors.bodyText, textTransform: 'uppercase' },
-    summaryValue: { fontSize: 16, color: theme.colors.headingText, marginTop: 4 },
-    fieldRow: { paddingHorizontal: theme.spacing(3), marginBottom: theme.spacing(3) },
-    fieldContainer: { width: '100%' },
-    label: { fontSize: 14, color: theme.colors.bodyText, marginBottom: 8 },
-    modalInput: { height: 50, backgroundColor: theme.colors.pageBackground, borderRadius: theme.radius.md },
+    fieldRow: { paddingHorizontal: theme.spacing(3), paddingBottom: theme.spacing(1) },
+    modalInput: { backgroundColor: theme.colors.pageBackground, borderColor: theme.colors.cardBorder },
     stepperContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: theme.spacing(2),
-        marginBottom: theme.spacing(2),
+        gap: theme.spacing(1),
+        marginBottom: theme.spacing(1),
     },
+    // Buttons are white with a gray outline (like Button type="outline"); inputs are light gray.
     stepperButton: {
         width: 44,
-        height: 50,
-        backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.md,
+        backgroundColor: theme.colors.cardBackground,
+        borderRadius: MODAL_INNER_RADIUS,
         borderWidth: 1,
         borderColor: theme.colors.borderColor,
         justifyContent: 'center',
         alignItems: 'center',
+        ...Platform.select({ web: { cursor: 'pointer' } as any }),
     },
     stepperInput: {
         flex: 1,
-        height: 50,
         backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.md,
+        borderColor: theme.colors.cardBorder,
         textAlign: 'center',
-        fontSize: 18,
-        fontWeight: '600',
     },
     presetButtons: {
         flexDirection: 'row',
         gap: theme.spacing(1),
-        marginBottom: theme.spacing(1),
     },
     presetButton: {
         flex: 1,
-        height: 36,
-        backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.md,
+        height: 32,
+        backgroundColor: theme.colors.cardBackground,
+        borderRadius: MODAL_INNER_RADIUS,
         borderWidth: 1,
         borderColor: theme.colors.borderColor,
         justifyContent: 'center',
         alignItems: 'center',
+        ...Platform.select({ web: { cursor: 'pointer' } as any }),
     },
-    presetButtonZero: {
-        backgroundColor: theme.colors.primary + '10',
-        borderColor: theme.colors.primary,
+    presetButtonHovered: { backgroundColor: theme.colors.pageBackground },
+    presetButtonActive: {
+        backgroundColor: theme.colors.primaryMuted,
+        borderColor: theme.colors.primaryMuted,
     },
-    presetButtonText: {
-        fontSize: 13,
-        color: theme.colors.bodyText,
-    },
-    presetButtonZeroText: {
-        color: theme.colors.primary,
-    },
-    fieldHint: { fontSize: 12, color: theme.colors.disabledText, marginTop: 6 },
+    presetButtonText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+    presetButtonActiveText: { color: theme.colors.primary },
+    fieldHint: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, marginTop: 6, lineHeight: 16 },
     modalFooter: {
+        flexDirection: 'row',
+        gap: theme.spacing(1.5),
         padding: theme.spacing(3),
+        marginTop: theme.spacing(2),
         borderTopWidth: 1,
-        borderTopColor: theme.colors.borderColor,
+        borderTopColor: theme.colors.divider,
     },
-    saveButton: { height: 52, backgroundColor: theme.colors.primary },
-    checkoutModalCard: {
+    footerCancelButton: { flex: 1 },
+    saveButton: { flex: 2 },    checkoutModalCard: {
         width: '90%',
         maxWidth: 400,
         padding: 0,
@@ -862,7 +937,7 @@ const styles = StyleSheet.create({
         width: 80,
         height: 80,
         borderRadius: 40,
-        backgroundColor: theme.colors.warning + '15',
+        backgroundColor: theme.colors.warningMuted,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: theme.spacing(2),
@@ -883,12 +958,12 @@ const styles = StyleSheet.create({
         padding: theme.spacing(3),
         gap: theme.spacing(2),
         borderTopWidth: 1,
-        borderTopColor: theme.colors.borderColor,
+        borderTopColor: theme.colors.divider,
     },
     cancelButton: {
         flex: 1,
         height: 48,
-        backgroundColor: theme.colors.pageBackground,
+        backgroundColor: theme.colors.cardBackground,
         borderWidth: 1,
         borderColor: theme.colors.borderColor,
     },

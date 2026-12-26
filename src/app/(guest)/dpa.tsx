@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
   // Table styles
   table: {
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.md,
     overflow: 'hidden',
     marginBottom: theme.spacing(3),
@@ -441,12 +441,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: theme.colors.primaryMuted,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
   tableRow: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
   tableRowAlt: {
     backgroundColor: theme.colors.pageBackground,
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
   // Notice box
   noticeBox: {
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderRadius: theme.radius.md,
     padding: theme.spacing(3),
     backgroundColor: theme.colors.pageBackground,

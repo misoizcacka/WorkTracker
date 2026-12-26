@@ -1,5 +1,5 @@
 import React, { useState, useContext, useEffect, useRef, useCallback } from 'react';
-import { Modal, View, StyleSheet, TouchableOpacity, ScrollView, Animated, Platform, Dimensions, Easing, ActivityIndicator } from 'react-native';
+import { Modal, View, StyleSheet, TouchableOpacity, ScrollView, Animated, Platform, Dimensions, Easing, ActivityIndicator, Pressable } from 'react-native';
 import { Image } from './SecureImage';
 import { TextInput } from './Input';
 import Slider from '@react-native-community/slider';
@@ -8,7 +8,6 @@ import { Button } from './Button';
 import { theme } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import ThemedInput from './ThemedInput';
-import CustomDropdown from './CustomDropdown';
 import { debounce, fetchGeoapifySuggestions, GeoapifyFeature } from '~/utils/geocoding';
 import * as ImagePicker from 'expo-image-picker';
 import { MediaType } from 'expo-image-picker';
@@ -24,11 +23,6 @@ interface CreateProjectModalProps {
   project?: Project | null;
 }
 
-interface DropdownOption {
-  label: string;
-  value: string;
-}
-
 const PREDEFINED_COLORS = ['#FF6347', '#4682B4', '#32CD32', '#DAA520', '#6A5ACD', '#FF69B4', '#FFD700', '#ADFF2F', '#87CEEB', '#FF69B4'];
 const MAX_MODAL_WIDTH = 500;
 const MOBILE_MAX_WIDTH = 420;
@@ -37,11 +31,6 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
   const { width } = Dimensions.get('window');
   const isMobile = width < MOBILE_MAX_WIDTH;
   const { t } = useTranslation();
-
-  const projectStatusOptions: DropdownOption[] = [
-    { label: t('manager.projects.statusActive'), value: 'active' },
-    { label: t('manager.projects.statusClosed'), value: 'closed' },
-  ];
 
   const { createProject, updateProject, isLoading, error: contextError } = useContext(ProjectsContext) as ProjectsContextType;
 
@@ -274,6 +263,12 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
   // Only show form validation errors inline, not backend errors
   const displayError = formError;
 
+  const previewLocation = locationMode === 'address'
+    ? selectedAddressLocation
+    : coordsValid
+      ? { latitude: parseFloat(coordLat.trim()), longitude: parseFloat(coordLng.trim()) }
+      : null;
+
   return (
     <Modal
       animationType="none"
@@ -281,57 +276,74 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
       visible={visible}
       onRequestClose={onClose}
     >
-      <Animated.View style={[styles.centeredView, { opacity: modalAnimatedValue }]}>
+      <Animated.View style={[styles.overlay, { opacity: modalAnimatedValue }]}>
         <Animated.View style={[
-          styles.modalView,
+          styles.modalCard,
           isMobile ? styles.modalViewMobile : styles.modalViewDesktop,
           { transform: [{ translateY: modalTranslateY }], opacity: modalOpacity }
         ]}>
-          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-            <Ionicons name="close-circle-outline" size={24} color={theme.colors.bodyText} />
-          </TouchableOpacity>
-          <Text style={styles.modalTitle}>{isEditMode ? t('manager.projectModal.editTitle') : t('manager.projectModal.createTitle')}</Text>
+          <View style={styles.header}>
+            <View style={styles.headerText}>
+              <Text style={styles.title} fontType="bold">
+                {isEditMode ? t('manager.projectModal.editTitle') : t('manager.projectModal.createTitle')}
+              </Text>
+              {isEditMode && project?.name ? <Text style={styles.subtitle} numberOfLines={1}>{project.name}</Text> : null}
+            </View>
+            <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+              <Ionicons name="close" size={24} color={theme.colors.bodyText} />
+            </TouchableOpacity>
+          </View>
+
           <ScrollView
             style={styles.scrollContainer}
             contentContainerStyle={styles.scrollContentContainer}
             keyboardShouldPersistTaps="handled"
           >
-            {!!displayError && <Text style={styles.errorText}>{displayError}</Text>}
+            {!!displayError && (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle-outline" size={16} color={theme.colors.errorText} />
+                <Text style={styles.errorText}>{displayError}</Text>
+              </View>
+            )}
 
+            <Text style={styles.sectionLabel} fontType="bold">{t('manager.projectModal.nameLabel')}</Text>
             <ThemedInput
-              style={styles.inputField}
+              style={styles.input}
+              radius={INNER_RADIUS}
               placeholder={t('manager.projectModal.namePlaceholder')}
               value={name}
               onChangeText={setName}
             />
-            
-            {/* Location mode toggle */}
-            <View style={styles.modeToggleContainer}>
-              <TouchableOpacity
-                style={[styles.modeToggleButton, locationMode === 'address' && styles.modeToggleButtonActive]}
-                onPress={() => setLocationMode('address')}
-              >
-                <Ionicons name="search-outline" size={14} color={locationMode === 'address' ? 'white' : theme.colors.bodyText} />
-                <Text style={[styles.modeToggleText, locationMode === 'address' && styles.modeToggleTextActive]} fontType="medium">
-                  {t('manager.projectModal.modeAddress')}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modeToggleButton, locationMode === 'coordinates' && styles.modeToggleButtonActive]}
-                onPress={() => setLocationMode('coordinates')}
-              >
-                <Ionicons name="locate-outline" size={14} color={locationMode === 'coordinates' ? 'white' : theme.colors.bodyText} />
-                <Text style={[styles.modeToggleText, locationMode === 'coordinates' && styles.modeToggleTextActive]} fontType="medium">
-                  {t('manager.projectModal.modeCoordinates')}
-                </Text>
-              </TouchableOpacity>
+
+            <Text style={styles.sectionLabel} fontType="bold">{t('manager.projectModal.locationLabel')}</Text>
+            <View style={styles.segmented}>
+              {(['address', 'coordinates'] as const).map(m => {
+                const isActive = locationMode === m;
+                return (
+                  <Pressable
+                    key={m}
+                    style={(state: any) => [styles.segment, state.hovered && !isActive && styles.segmentHovered, isActive && styles.segmentActive]}
+                    onPress={() => setLocationMode(m)}
+                  >
+                    <Ionicons
+                      name={m === 'address' ? 'search-outline' : 'locate-outline'}
+                      size={14}
+                      color={isActive ? theme.colors.primary : theme.colors.bodyText}
+                    />
+                    <Text style={[styles.segmentText, isActive && styles.segmentTextActive]} fontType="medium">
+                      {m === 'address' ? t('manager.projectModal.modeAddress') : t('manager.projectModal.modeCoordinates')}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             {locationMode === 'address' ? (
-              <View style={[styles.addressInputContainer, { zIndex: 20 }]}>
+              <View style={styles.addressInputContainer}>
                 <ThemedInput
                   ref={addressInputRef}
-                  style={styles.addressInput}
+                  style={[styles.input, styles.addressInput]}
+                  radius={INNER_RADIUS}
                   placeholder={t('manager.projectModal.addressPlaceholder')}
                   value={addressSearchTerm}
                   onChangeText={(text) => {
@@ -348,13 +360,18 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
                   <Animated.View style={[styles.suggestionsDropdown, { opacity: modalOpacity }]}>
                     <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
                       {suggestions.map((feature, index) => (
-                        <TouchableOpacity
+                        <Pressable
                           key={feature.properties.formatted + index}
-                          style={styles.suggestionItem}
+                          style={(state: any) => [
+                            styles.suggestionItem,
+                            index === suggestions.length - 1 && styles.suggestionItemLast,
+                            state.hovered && styles.suggestionItemHovered,
+                          ]}
                           onPress={() => handleSelectSuggestion(feature)}
                         >
-                          <Text style={styles.suggestionText}>{feature.properties.formatted}</Text>
-                        </TouchableOpacity>
+                          <Ionicons name="location-outline" size={16} color={theme.colors.bodyText} />
+                          <Text style={styles.suggestionText} numberOfLines={2}>{feature.properties.formatted}</Text>
+                        </Pressable>
                       ))}
                     </ScrollView>
                     {suggestionsLoading && (
@@ -368,9 +385,10 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
             ) : (
               <View style={styles.coordsRow}>
                 <View style={styles.coordField}>
-                  <Text style={styles.coordLabel} fontType="medium">{t('manager.projectModal.latitude')}</Text>
+                  <Text style={styles.fieldLabel}>{t('manager.projectModal.latitude')}</Text>
                   <ThemedInput
-                    style={styles.coordInput}
+                    style={styles.input}
+                    radius={INNER_RADIUS}
                     placeholder={t('manager.projectModal.latitudePlaceholder')}
                     value={coordLat}
                     onChangeText={setCoordLat}
@@ -378,9 +396,10 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
                   />
                 </View>
                 <View style={styles.coordField}>
-                  <Text style={styles.coordLabel} fontType="medium">{t('manager.projectModal.longitude')}</Text>
+                  <Text style={styles.fieldLabel}>{t('manager.projectModal.longitude')}</Text>
                   <ThemedInput
-                    style={styles.coordInput}
+                    style={styles.input}
+                    radius={INNER_RADIUS}
                     placeholder={t('manager.projectModal.longitudePlaceholder')}
                     value={coordLng}
                     onChangeText={setCoordLng}
@@ -389,229 +408,257 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
                 </View>
               </View>
             )}
-            
-            {(() => {
-              const previewLocation = locationMode === 'address'
-                ? selectedAddressLocation
-                : (coordsValid && coordLat.trim() && coordLng.trim())
-                  ? { latitude: parseFloat(coordLat.trim()), longitude: parseFloat(coordLng.trim()) }
-                  : null;
-              return previewLocation ? (
-                <View style={styles.mapPreviewContainer}>
-                  <Text style={styles.mapPreviewTitle}>{t('manager.projectModal.selectedLocation')}</Text>
-                  <MapPreview
-                    latitude={previewLocation.latitude}
-                    longitude={previewLocation.longitude}
-                    radius={checkInRadius}
-                    height={150}
-                  />
-                </View>
-              ) : null;
-            })()}
 
-            {/* Check-in radius slider — only relevant when a location is set */}
-            <View style={styles.radiusSection}>
-              <View style={styles.radiusTitleRow}>
-                <Text style={styles.inputLabel}>{t('manager.projectModal.checkInRadius')}</Text>
-                <View style={styles.radiusBadge}>
-                  <Text style={styles.radiusBadgeText} fontType="bold">{checkInRadius} m</Text>
-                </View>
+            {previewLocation && (
+              <View style={styles.mapPreview}>
+                <MapPreview
+                  latitude={previewLocation.latitude}
+                  longitude={previewLocation.longitude}
+                  radius={checkInRadius}
+                  height={160}
+                />
               </View>
-              <Slider
-                style={styles.slider}
-                minimumValue={50}
-                maximumValue={1000}
-                step={25}
-                value={checkInRadius}
-                onValueChange={(v) => setCheckInRadius(Math.round(v))}
-                minimumTrackTintColor={theme.colors.primary}
-                maximumTrackTintColor={theme.colors.borderColor}
-                thumbTintColor={theme.colors.primary}
-              />
-              <View style={styles.radiusHints}>
-                <Text style={styles.radiusHintText} fontType="regular">50 m</Text>
-                <Text style={styles.radiusHintText} fontType="regular">1000 m</Text>
+            )}
+
+            <View style={styles.radiusTitleRow}>
+              <Text style={[styles.sectionLabel, styles.sectionLabelInline]} fontType="bold">{t('manager.projectModal.checkInRadius')}</Text>
+              <View style={styles.radiusBadge}>
+                <Text style={styles.radiusBadgeText} fontType="medium">{checkInRadius} m</Text>
               </View>
-              <Text style={styles.radiusSubtitle} fontType="regular">
-                {t('manager.projectModal.checkInRadiusHint')}
-              </Text>
             </View>
+            <Slider
+              style={styles.slider}
+              minimumValue={50}
+              maximumValue={1000}
+              step={25}
+              value={checkInRadius}
+              onValueChange={(v) => setCheckInRadius(Math.round(v))}
+              minimumTrackTintColor={theme.colors.primary}
+              maximumTrackTintColor={theme.colors.cardBorder}
+              thumbTintColor={theme.colors.primary}
+            />
+            <View style={styles.radiusHints}>
+              <Text style={styles.hint} fontType="regular">50 m</Text>
+              <Text style={styles.hint} fontType="regular">1000 m</Text>
+            </View>
+            <Text style={styles.hint} fontType="regular">{t('manager.projectModal.checkInRadiusHint')}</Text>
 
+            <Text style={styles.sectionLabel} fontType="bold">{t('manager.projectModal.descriptionLabel')}</Text>
             <ThemedInput
-              style={[styles.inputField, styles.multilineInput]}
-              placeholder={t('manager.projectModal.explanationPlaceholder')}
+              style={[styles.input, styles.multilineInput]}
+              radius={INNER_RADIUS}
+              placeholder={t('manager.projectModal.descriptionPlaceholder')}
               value={explanation}
               onChangeText={setExplanation}
               multiline
             />
 
-            <View style={styles.statusField}>
-              <Text style={styles.inputLabel}>{t('manager.projectModal.status')}</Text>
-              <CustomDropdown
-                data={projectStatusOptions}
-                value={status}
-                onChange={(item: DropdownOption) => setStatus(item.value as 'active' | 'closed')}
-                placeholder={t('manager.projectModal.selectStatus')}
-              />
-            </View>
-            
-            <Text style={styles.inputLabel}>{t('manager.projectModal.uploadPhotos')}</Text>
-            <TouchableOpacity style={styles.uploadButton} onPress={handlePickImage}>
-              <Ionicons name="cloud-upload-outline" size={24} color={theme.colors.primary} />
-              <Text style={styles.uploadButtonText}>{t('manager.projectModal.chooseImages')}</Text>
-            </TouchableOpacity>
-
-            {selectedImages.length > 0 && (
-              <ScrollView horizontal style={styles.imagePreviewContainer}>
-                {selectedImages.map((image) => (
-                  <View key={image.uri} style={styles.imagePreviewWrapper}>
-                    <Image source={{ uri: image.uri }} style={styles.imagePreview} />
-                    <TouchableOpacity onPress={() => handleRemoveImage(image.uri)} style={styles.removeImageButton}>
-                      <Ionicons name="close-circle" size={20} color={theme.colors.danger} />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </ScrollView>
+            {/* A new project is always active; closing only makes sense for an existing one. */}
+            {isEditMode && (
+              <>
+                <Text style={styles.sectionLabel} fontType="bold">{t('manager.projectModal.status')}</Text>
+                <View style={styles.segmented}>
+                  {(['active', 'closed'] as const).map(s => {
+                    const isActive = status === s;
+                    return (
+                      <Pressable
+                        key={s}
+                        style={(state: any) => [styles.segment, state.hovered && !isActive && styles.segmentHovered, isActive && styles.segmentActive]}
+                        onPress={() => setStatus(s)}
+                      >
+                        <Text style={[styles.segmentText, isActive && styles.segmentTextActive]} fontType="medium">
+                          {s === 'active' ? t('manager.projects.statusActive') : t('manager.projects.statusClosed')}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
             )}
-            
-            <View style={styles.buttonContainer}>
-              <Button
-                onPress={handleSubmit}
-                disabled={isCreateButtonDisabled}
-                loading={isLoading}
-                title={isEditMode ? t('manager.account.saveChanges') : t('manager.projects.createProject')}
-                style={styles.createButton}
-                textStyle={styles.createButtonText}
-              />
+
+            <Text style={styles.sectionLabel} fontType="bold">{t('manager.projectModal.photosLabel')}</Text>
+            <View style={styles.photoRow}>
+              {selectedImages.map((image) => (
+                <View key={image.uri} style={styles.photoThumb}>
+                  <Image source={{ uri: image.uri }} style={styles.photoImage} />
+                  <TouchableOpacity onPress={() => handleRemoveImage(image.uri)} style={styles.removePhotoButton} hitSlop={6}>
+                    <Ionicons name="close" size={14} color="white" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {selectedImages.length < 10 && (
+                <Pressable
+                  style={(state: any) => [styles.addPhoto, state.hovered && styles.addPhotoHovered]}
+                  onPress={handlePickImage}
+                >
+                  <Ionicons name="add" size={22} color={theme.colors.bodyText} />
+                </Pressable>
+              )}
             </View>
+            <Text style={styles.hint} fontType="regular">{t('manager.projectModal.photosHint')}</Text>
           </ScrollView>
+
+          <View style={styles.footer}>
+            <Button
+              type="outline"
+              title={t('common.cancel')}
+              onPress={onClose}
+              radius={INNER_RADIUS}
+              style={styles.footerButton}
+            />
+            <Button
+              onPress={handleSubmit}
+              disabled={isCreateButtonDisabled}
+              loading={isLoading}
+              title={isEditMode ? t('manager.account.saveChanges') : t('manager.projects.createProject')}
+              radius={INNER_RADIUS}
+              style={styles.footerButtonPrimary}
+            />
+          </View>
         </Animated.View>
       </Animated.View>
     </Modal>
   );
 };
 
+// Concentric corners: the dialog is radius.xl with spacing(3) padding, so inner elements get 40 - 24 = 16.
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, theme.spacing(3));
+
 const styles = StyleSheet.create({
-  centeredView: {
+  overlay: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
-  modalView: {
+  modalCard: {
     backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing(4),
-    alignItems: 'center',
-    ...theme.shadow.soft,
-    maxHeight: '90%', // <-- REQUIREMENT MET
+    borderRadius: theme.radius.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
+    maxHeight: '90%',
   },
-  modalViewMobile: {
-    width: '90%',
+  modalViewMobile: { width: '90%' },
+  modalViewDesktop: { width: MAX_MODAL_WIDTH },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    padding: theme.spacing(3),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
   },
-  modalViewDesktop: {
-    width: MAX_MODAL_WIDTH,
-  },
-  scrollContainer: { // <-- NEW STYLE for ScrollView
-    width: '100%',
-  },
-  scrollContentContainer: { // <-- NEW STYLE for ScrollView content
-    paddingBottom: theme.spacing(2),
-  },
-  modalTitle: {
-    marginBottom: theme.spacing(3),
-    textAlign: 'center',
-    fontSize: 22,
-    fontWeight: '500',
-    color: theme.colors.headingText,
-  },
+  headerText: { flex: 1, marginRight: theme.spacing(2) },
+  title: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+  subtitle: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, marginTop: 2 },
   closeButton: {
-    position: 'absolute',
-    top: theme.spacing(2),
-    right: theme.spacing(2),
-    zIndex: 1,
+    backgroundColor: theme.colors.pageBackground,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  inputField: {
-    marginBottom: theme.spacing(2),
+  scrollContainer: { flexGrow: 0 },
+  scrollContentContainer: {
+    paddingHorizontal: theme.spacing(3),
+    paddingBottom: theme.spacing(3),
+  },
+  sectionLabel: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    paddingTop: theme.spacing(2),
+    paddingBottom: theme.spacing(1),
+  },
+  sectionLabelInline: { paddingBottom: 0 },
+  fieldLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginBottom: 4 },
+  hint: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, lineHeight: 16, marginTop: 4 },
+  input: {
+    backgroundColor: theme.colors.pageBackground,
+    borderColor: theme.colors.cardBorder,
   },
   multilineInput: {
-    height: 100,
+    height: 96,
     textAlignVertical: 'top',
     paddingTop: theme.spacing(1.5),
   },
-  inputLabel: {
-    alignSelf: 'flex-start',
-    marginBottom: theme.spacing(1),
-    fontSize: 15,
-    color: theme.colors.bodyText,
-    fontWeight: '500',
-  },
-  statusField: {
-    width: '100%',
-    marginBottom: theme.spacing(2),
-    zIndex: 10,
-  },
-  buttonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-    marginTop: theme.spacing(2),
-  },
-  createButton: {
-    flex: 1,
-    backgroundColor: theme.colors.primary,
-  },
-  createButtonText: {
-    fontSize: 16,
-  },
-  errorText: {
-    color: theme.colors.danger,
-    marginBottom: theme.spacing(2),
-    textAlign: 'center',
-    fontSize: 14,
-  },
-  addressInputContainer: {
+  errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: theme.spacing(1),
+    marginTop: theme.spacing(2),
+    padding: theme.spacing(1.5),
+    borderRadius: INNER_RADIUS,
+    backgroundColor: theme.colors.errorBackground,
+  },
+  errorText: { flex: 1, color: theme.colors.errorText, fontSize: theme.fontSizes.sm },
+  // Two options where one is chosen: white with an outline, chosen one primaryMuted.
+  segmented: {
+    flexDirection: 'row',
+    padding: 3,
+    gap: 2,
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: INNER_RADIUS,
+    marginBottom: theme.spacing(1.5),
+  },
+  segment: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: theme.spacing(1),
+    borderRadius: theme.nestedRadius(INNER_RADIUS, 3),
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
+  },
+  segmentHovered: { backgroundColor: theme.colors.pageBackground },
+  segmentActive: { backgroundColor: theme.colors.primaryMuted },
+  segmentText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  segmentTextActive: { color: theme.colors.primary },
+  addressInputContainer: {
     width: '100%',
     position: 'relative',
-    marginBottom: theme.spacing(2),
+    justifyContent: 'center',
     zIndex: 20,
   },
-  addressInput: {
-    flex: 1,
-    marginBottom: 0,
-    paddingRight: theme.spacing(5), // Space for checkmark icon
-  },
+  addressInput: { paddingRight: theme.spacing(5) },
   addressCheckmarkIcon: {
     position: 'absolute',
-    right: theme.spacing(2),
+    right: theme.spacing(1.5),
     zIndex: 1,
   },
   suggestionsDropdown: {
     position: 'absolute',
     top: '100%',
-    marginTop: theme.spacing(1),
+    marginTop: theme.spacing(0.5),
     width: '100%',
-    maxHeight: 200,
+    maxHeight: 220,
     backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.md,
+    borderRadius: INNER_RADIUS,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
     ...theme.shadow.soft,
     zIndex: 1000,
     overflow: 'hidden',
-    borderColor: theme.colors.borderColor,
-    borderWidth: 1,
-    paddingVertical: theme.spacing(1),
   },
   suggestionItem: {
-    padding: theme.spacing(2),
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.borderColor,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    paddingVertical: theme.spacing(1.5),
+    paddingHorizontal: theme.spacing(2),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  suggestionText: {
-    fontSize: 16,
-    color: theme.colors.headingText,
-  },
+  suggestionItemLast: { borderBottomWidth: 0 },
+  suggestionItemHovered: { backgroundColor: theme.colors.pageBackground },
+  suggestionText: { flex: 1, fontSize: theme.fontSizes.sm, color: theme.colors.headingText },
   suggestionsLoadingOverlay: {
     position: 'absolute',
     top: 0,
@@ -623,157 +670,82 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.7)',
     zIndex: 1001,
   },
-  uploadButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    borderColor: theme.colors.borderColor,
-    borderWidth: 1,
-    borderRadius: theme.radius.md,
-    paddingVertical: theme.spacing(1.5),
-    paddingHorizontal: theme.spacing(2),
-    marginBottom: theme.spacing(2),
-    width: '100%',
-    justifyContent: 'center',
-  },
-  uploadButtonText: {
-    marginLeft: theme.spacing(1),
-    fontSize: 16,
-    fontWeight: '500',
-    color: theme.colors.primary,
-  },
-  imagePreviewContainer: {
-    flexDirection: 'row',
-    marginBottom: theme.spacing(2),
-    width: '100%',
-  },
-  imagePreviewWrapper: {
-    position: 'relative',
-    marginRight: theme.spacing(1),
-    width: 80,
-    height: 80,
-    borderRadius: theme.radius.sm,
-    overflow: 'hidden',
-  },
-  imagePreview: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  removeImageButton: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 10,
-    padding: 2,
-  },
-  mapPreviewContainer: {
-    width: '100%',
-    marginBottom: theme.spacing(2),
-  },
-  mapPreviewTitle: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: theme.colors.bodyText,
-    marginBottom: theme.spacing(1),
-    alignSelf: 'flex-start',
-    marginLeft: theme.spacing(1),
-  },
-  mapWrapper: {
-    height: 150,
-    width: '100%',
-    borderRadius: theme.radius.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  // Location mode toggle
-  modeToggleContainer: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    padding: 3,
-    marginBottom: theme.spacing(2),
-    width: '100%',
-  },
-  modeToggleButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: theme.spacing(1),
-    borderRadius: theme.radius.sm,
-  },
-  modeToggleButtonActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  modeToggleText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-  },
-  modeToggleTextActive: {
-    color: 'white',
-  },
-  // Coordinates inputs
   coordsRow: {
     flexDirection: 'row',
     gap: theme.spacing(1.5),
-    marginBottom: theme.spacing(2),
-    width: '100%',
   },
-  coordField: {
-    flex: 1,
-  },
-  coordLabel: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    marginBottom: theme.spacing(0.75),
-  },
-  coordInput: {
-    marginBottom: 0,
-  },
-  // Radius slider
-  radiusSection: {
-    width: '100%',
-    marginBottom: theme.spacing(2),
+  coordField: { flex: 1 },
+  mapPreview: {
+    marginTop: theme.spacing(1.5),
+    borderRadius: INNER_RADIUS,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
   },
   radiusTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing(0.5),
+    paddingTop: theme.spacing(2),
   },
   radiusBadge: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: theme.colors.primaryMuted,
     paddingHorizontal: theme.spacing(1.5),
     paddingVertical: 3,
     borderRadius: theme.radius.pill,
   },
-  radiusBadgeText: {
-    color: 'white',
-    fontSize: theme.fontSizes.sm,
-  },
-  slider: {
-    width: '100%',
-    height: 40,
-  },
+  radiusBadgeText: { color: theme.colors.primary, fontSize: theme.fontSizes.sm },
+  slider: { width: '100%', height: 40 },
   radiusHints: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: -theme.spacing(0.5),
+    marginTop: -theme.spacing(1),
   },
-  radiusHintText: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.disabledText,
+  photoRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1),
   },
-  radiusSubtitle: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.disabledText,
-    marginTop: theme.spacing(0.5),
-    lineHeight: 16,
+  photoThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: INNER_RADIUS,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: theme.colors.pageBackground,
   },
+  photoImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  removePhotoButton: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addPhoto: {
+    width: 72,
+    height: 72,
+    borderRadius: INNER_RADIUS,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.cardBackground,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
+  },
+  addPhotoHovered: { backgroundColor: theme.colors.pageBackground },
+  footer: {
+    flexDirection: 'row',
+    gap: theme.spacing(1.5),
+    padding: theme.spacing(3),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.divider,
+  },
+  footerButton: { flex: 1 },
+  footerButtonPrimary: { flex: 2 },
 });

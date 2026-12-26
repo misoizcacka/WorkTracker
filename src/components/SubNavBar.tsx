@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: theme.colors.cardBackground,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.cardBorder,
   },
   row: {
     flexDirection: 'row',

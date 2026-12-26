@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
 
   // NAV
   scroll: { flexGrow: 1 },
-  divider: { height: 1, backgroundColor: theme.colors.borderColor },
+  divider: { height: 1, backgroundColor: theme.colors.divider },
 
   // HERO
   hero: {
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
     ...Platform.select({
       web: {
         backgroundImage: `radial-gradient(ellipse 80% 50% at 50% 0%, ${theme.colors.primaryMuted}CC 0%, ${theme.colors.pageBackground} 70%)`,
@@ -425,14 +425,14 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.xl,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     padding: theme.spacing(3),
     gap: theme.spacing(1.5),
     overflow: 'hidden',
   },
   hoverCardActive: {
-    borderColor: theme.colors.primary,
-    ...Platform.select({ web: { boxShadow: '0 0 0 1px ' + theme.colors.primary + '40, 0 8px 24px rgba(0,0,0,0.08)' } as any }),
+    borderColor: theme.colors.borderColor,
+    ...Platform.select({ web: { boxShadow: '0 8px 24px rgba(0,0,0,0.06)' } as any }),
   },
   cardIconRow: { marginBottom: theme.spacing(0.5) },
   cardIconWrap: { width: 40, height: 40, borderRadius: theme.radius.md, backgroundColor: theme.colors.primaryMuted, alignItems: 'center', justifyContent: 'center' },
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
   scheduleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1.5) },
   scheduleAvatar: { width: 28, height: 28, borderRadius: 14 },
   scheduleBar: { height: 8, backgroundColor: theme.colors.primary, borderRadius: 4, opacity: 0.3 },
-  scheduleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius.pill, backgroundColor: theme.colors.pageBackground, borderWidth: 1, borderColor: theme.colors.borderColor },
+  scheduleBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius.pill, backgroundColor: theme.colors.pageBackground, borderWidth: 1, borderColor: theme.colors.cardBorder },
   scheduleBadgeActive: { backgroundColor: theme.colors.primaryMuted, borderColor: theme.colors.primary },
   scheduleBadgeText: { fontSize: 10, color: theme.colors.disabledText },
 
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
   timerDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.success },
   timerLabel: { flex: 1, fontSize: 12, color: theme.colors.bodyText },
   timerValue: { fontSize: 18, color: theme.colors.headingText },
-  timerBar: { height: 6, backgroundColor: theme.colors.borderColor, borderRadius: 3, overflow: 'hidden' },
+  timerBar: { height: 6, backgroundColor: theme.colors.primaryMuted, borderRadius: 3, overflow: 'hidden' },
   timerBarFill: { height: '100%', backgroundColor: theme.colors.primary, borderRadius: 3 },
   timerSub: { fontSize: 11, color: theme.colors.disabledText },
 
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
 
   // REPLAY MOCK
   replayMockup: { marginTop: theme.spacing(2), backgroundColor: theme.colors.pageBackground, borderRadius: theme.radius.md, padding: theme.spacing(2), gap: theme.spacing(1.5) },
-  replayTrack: { height: 6, backgroundColor: theme.colors.borderColor, borderRadius: 3, overflow: 'hidden', position: 'relative' },
+  replayTrack: { height: 6, backgroundColor: theme.colors.primaryMuted, borderRadius: 3, overflow: 'hidden', position: 'relative' },
   replayFill: { position: 'absolute', left: 0, top: 0, bottom: 0, width: '55%', backgroundColor: theme.colors.primary, borderRadius: 3 },
   replayThumb: { position: 'absolute', top: -5, left: '54%', width: 16, height: 16, borderRadius: 8, backgroundColor: theme.colors.primary, borderWidth: 2, borderColor: '#fff' },
   replayLabels: { flexDirection: 'row', justifyContent: 'space-between' },

@@ -305,12 +305,12 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.xl,
     padding: theme.spacing(5),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     ...Platform.select({
       web: {
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.05,
         shadowRadius: 20,
       },
     }),
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     backgroundColor: theme.colors.pageBackground,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: theme.spacing(3),
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
 
   divider: {
     height: 1,
-    backgroundColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.divider,
     marginBottom: theme.spacing(3),
   },
 
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: theme.colors.pageBackground,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     justifyContent: 'center',
     alignItems: 'center',
   },

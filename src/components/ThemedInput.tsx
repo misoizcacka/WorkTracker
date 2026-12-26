@@ -1,10 +1,10 @@
 // frontend/src/components/ThemedInput.tsx
 import React, { useState, forwardRef } from 'react';
 import { StyleSheet, TextInputProps, Platform, ViewStyle } from 'react-native';
-import { TextInput } from './Input';
+import { TextInput, InputProps } from './Input';
 import { theme } from '../theme';
 
-interface ThemedInputProps extends TextInputProps {
+interface ThemedInputProps extends InputProps {
   style?: TextInputProps['style']; // Explicitly define style as TextInputProps['style']
 }
 
@@ -26,8 +26,9 @@ const ThemedInput = forwardRef<TextInput, ThemedInputProps>(({ style, onFocus, o
       ref={ref}
       style={[
         styles.input,
-        isFocused && styles.focusedInput,
         style,
+        // After the caller's style, so a custom border colour does not hide the focus state.
+        isFocused && styles.focusedInput,
       ]}
       onFocus={handleFocus}
       onBlur={handleBlur}

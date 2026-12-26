@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   divider: {
     width: 1,
     height: '100%',
-    backgroundColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.divider,
     ...(Platform.OS !== 'web' && {
       width: '100%',
       height: 1,
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   urlText: {
     fontSize: theme.fontSizes.md,

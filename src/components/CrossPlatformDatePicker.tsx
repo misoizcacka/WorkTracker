@@ -18,6 +18,10 @@ interface CrossPlatformDatePickerProps {
   filterDate?: (date: Date) => boolean; // Function to filter/disable dates (web)
   maxDate?: Date; // Maximum selectable date
   minDate?: Date; // Minimum selectable date
+  /** Corner radius override, e.g. theme.nestedRadius(...) inside a dialog. Defaults to the control pill. */
+  radius?: number;
+  /** Stretch to the full width of the parent, like a text input. */
+  fullWidth?: boolean;
 }
 
 const Portal = ({ children }: { children?: React.ReactNode }) => {
@@ -34,17 +38,21 @@ const Portal = ({ children }: { children?: React.ReactNode }) => {
 const datePickerStyles = `
   .react-datepicker {
     font-family: 'WorkSans-Regular', sans-serif;
-    border-color: ${theme.colors.borderColor};
+    border-color: ${theme.colors.cardBorder};
     border-radius: ${theme.radius.sm}px;
     background-color: ${theme.colors.cardBackground};
     z-index: 99999;
+  }
+  .kd-datepicker-full {
+    display: block;
+    width: 100%;
   }
   .react-datepicker-popper {
     z-index: 99999 !important;
   }
   .react-datepicker__header {
     background-color: ${theme.colors.cardBackground};
-    border-bottom-color: ${theme.colors.borderColor};
+    border-bottom-color: ${theme.colors.divider};
     border-top-left-radius: ${theme.radius.sm}px;
     border-top-right-radius: ${theme.radius.sm}px;
   }
@@ -80,7 +88,7 @@ const datePickerStyles = `
     color: ${theme.colors.bodyText};
   }
   .react-datepicker__day--disabled {
-    color: ${theme.colors.borderColor} !important;
+    color: ${theme.colors.disabledText} !important;
     opacity: 0.4;
     cursor: not-allowed !important;
     text-decoration: line-through;
@@ -90,16 +98,17 @@ const datePickerStyles = `
   }
 `;
 
-const CrossPlatformDatePicker: React.FC<CrossPlatformDatePickerProps> = ({ date, onDateChange, mode = "date", filterDate, maxDate, minDate }) => {
+const CrossPlatformDatePicker: React.FC<CrossPlatformDatePickerProps> = ({ date, onDateChange, mode = "date", filterDate, maxDate, minDate, radius, fullWidth }) => {
   const scale = useControlScale();
   const [isPickerVisible, setPickerVisible] = useState(false);
   // Same height and corner shape as buttons and inputs.
   const controlStyle = {
     height: scale.md.height,
-    borderRadius: scale.radius,
+    borderRadius: radius ?? scale.radius,
     paddingHorizontal: scale.md.paddingHorizontal,
     paddingVertical: 0,
     justifyContent: 'center' as const,
+    ...(fullWidth ? { width: '100%' as const, minWidth: 0 } : {}),
   };
   const controlText = { fontSize: scale.md.fontSize };
 
@@ -145,6 +154,7 @@ const CrossPlatformDatePicker: React.FC<CrossPlatformDatePickerProps> = ({ date,
             locale="en-US"
             popperPlacement="bottom-start"
             popperContainer={Portal}
+            wrapperClassName={fullWidth ? 'kd-datepicker-full' : undefined}
             filterDate={filterDate}
             minDate={minDate}
             maxDate={maxDate}
@@ -155,7 +165,7 @@ const CrossPlatformDatePicker: React.FC<CrossPlatformDatePickerProps> = ({ date,
 
   // Native implementation
   return (
-    <View>
+    <View style={fullWidth ? { width: '100%' } : undefined}>
       <TouchableOpacity style={[styles.button, controlStyle]} onPress={showPicker}>
         <View style={styles.buttonContent}>
           <Ionicons name="calendar-outline" size={16} color={theme.colors.primary} />
@@ -184,12 +194,13 @@ const CrossPlatformDatePicker: React.FC<CrossPlatformDatePickerProps> = ({ date,
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: theme.colors.cardBackground,
+    // Same look as text inputs: light gray fill, light outline.
+    backgroundColor: theme.colors.pageBackground,
     paddingVertical: theme.spacing(1.25),
     paddingHorizontal: theme.spacing(2),
     borderRadius: theme.radius.md,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     minWidth: 160,
     ...Platform.select({
       web: {

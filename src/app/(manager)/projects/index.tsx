@@ -1,9 +1,9 @@
 import React, { useState, useContext, useMemo, useEffect } from "react";
-import { View, StyleSheet, useWindowDimensions, TouchableOpacity, Platform, ActivityIndicator, ScrollView } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, Pressable, Platform, ScrollView } from 'react-native';
+import moment from "moment";
 import { Image } from '../../../components/SecureImage';
 import { TextInput } from '../../../components/Input';
 import { Text } from "~/components/Themed";
-import { Card } from "~/components/Card";
 import AnimatedScreen from "~/components/AnimatedScreen";
 import SubNavBar from "~/components/SubNavBar";
 import { theme } from "~/theme";
@@ -13,24 +13,36 @@ import { Ionicons } from "@expo/vector-icons";
 import { Button } from "~/components/Button";
 import { AssignmentsContext } from "~/context/AssignmentsContext";
 import { CreateProjectModal } from "~/components/CreateProjectModal";
-import CustomDropdown from "~/components/CustomDropdown";
+import { RowActionsMenu } from "~/components/RowActionsMenu";
+import { SkeletonBlock, SkeletonGroup } from "~/components/Skeleton";
 import { useTranslation } from "react-i18next";
 
-interface DropdownOption {
-  label: string;
-  value: string;
+type StatusFilter = 'active' | 'closed' | 'all';
+type SortBy = 'newest' | 'alphabetical';
+
+/** A row of options where exactly one is chosen (white with an outline, chosen one primaryMuted). */
+function Segmented<T extends string>({ options, value, onChange }: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.segmented}>
+      {options.map(option => {
+        const isActive = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            style={(state: any) => [styles.segment, state.hovered && !isActive && styles.segmentHovered, isActive && styles.segmentActive]}
+          >
+            <Text style={[styles.segmentText, isActive && styles.segmentTextActive]} fontType="medium">{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
-
-const sortOptions: DropdownOption[] = [
-  { label: 'Last Modified (Newest)', value: 'newest' },
-  { label: 'Alphabetical (A-Z)', value: 'alphabetical' },
-];
-
-const statusFilterOptions: DropdownOption[] = [
-  { label: 'Active', value: 'active' },
-  { label: 'All Projects', value: 'all' },
-  { label: 'Closed', value: 'closed' },
-];
 
 export default function ManagerProjects() {
   const { width } = useWindowDimensions();
@@ -38,10 +50,10 @@ export default function ManagerProjects() {
   const { t } = useTranslation();
   const { projects, loadInitialProjects, isLoading: projectsLoading } = useContext(ProjectsContext) as ProjectsContextType;
   const { assignments } = useContext(AssignmentsContext)!;
-  
+
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState('newest');
-  const [statusFilter, setStatusFilter] = useState<'active' | 'closed' | 'all'>('active');
+  const [sortBy, setSortBy] = useState<SortBy>('newest');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [isModalVisible, setModalVisible] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -59,7 +71,6 @@ export default function ManagerProjects() {
   };
 
   const numColumns = getNumColumns();
-  const gridGap = theme.spacing(2);
   const itemsPerPage = useMemo(() => {
     if (numColumns >= 4) return 20;
     if (numColumns === 3) return 15;
@@ -67,33 +78,36 @@ export default function ManagerProjects() {
     return 10;
   }, [numColumns]);
 
-
-  const getWorkerCountForProject = (projectId: string) => {
-    const workerIds = new Set();
-    assignments.forEach(assignment => {
-      if (assignment.ref_id === projectId) { // Check ref_id
-        workerIds.add(assignment.worker_id); // Use worker_id
-      }
+  // Distinct workers assigned to each project.
+  const workerCountByProject = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    assignments.forEach(a => {
+      if (!a.ref_id) return;
+      if (!map.has(a.ref_id)) map.set(a.ref_id, new Set());
+      map.get(a.ref_id)!.add(a.worker_id);
     });
-    return workerIds.size;
-  };
+    return map;
+  }, [assignments]);
 
   const sortedAndFilteredProjects = useMemo(() => {
     let currentProjects = [...projects];
 
     if (searchTerm) {
+      const term = searchTerm.toLowerCase();
       currentProjects = currentProjects.filter(project =>
-        project.name.toLowerCase().includes(searchTerm.toLowerCase())
+        project.name.toLowerCase().includes(term) || (project.address || '').toLowerCase().includes(term)
       );
     }
 
     if (statusFilter !== 'all') {
-      currentProjects = currentProjects.filter(project => project.status === statusFilter);
+      currentProjects = currentProjects.filter(project =>
+        statusFilter === 'closed' ? project.status === 'closed' : project.status !== 'closed'
+      );
     }
 
     if (sortBy === 'newest') {
       currentProjects.sort((a, b) => new Date(b.lastModified).getTime() - new Date(a.lastModified).getTime());
-    } else if (sortBy === 'alphabetical') {
+    } else {
       currentProjects.sort((a, b) => a.name.localeCompare(b.name));
     }
 
@@ -109,6 +123,7 @@ export default function ManagerProjects() {
     const startIndex = (currentPage - 1) * itemsPerPage;
     return sortedAndFilteredProjects.slice(startIndex, startIndex + itemsPerPage);
   }, [sortedAndFilteredProjects, currentPage, itemsPerPage]);
+
   const projectCardWidth = useMemo(() => {
     if (gridWidth <= 0) return undefined;
     return Math.max(0, (gridWidth - theme.spacing(2) * (numColumns - 1)) / numColumns);
@@ -125,9 +140,9 @@ export default function ManagerProjects() {
       : null
   ), [numColumns]);
 
-  const handleProjectPress = (projectId: string) => {
-    router.push(`/(manager)/projects/${projectId}`);
-  };
+  const cardWidthStyle = Platform.OS !== 'web' && projectCardWidth
+    ? { width: projectCardWidth }
+    : { width: '100%' as const };
 
   const handleCreateProject = () => {
     setEditingProject(null);
@@ -139,13 +154,10 @@ export default function ManagerProjects() {
     setModalVisible(true);
   };
 
-  const ProjectCardItem = ({ item }: { item: Project }) => {
-    const workerCount = getWorkerCountForProject(item.id as string);
-    const isActive = item.status !== 'closed';
-    const cardWidthStyle = Platform.OS !== 'web' && projectCardWidth
-      ? { width: projectCardWidth }
-      : { width: '100%' as const };
-
+  const renderProjectCard = (item: Project) => {
+    const workerCount = workerCountByProject.get(item.id as string)?.size ?? 0;
+    const isClosed = item.status === 'closed';
+    const hasPhoto = item.photos && item.photos.length > 0;
     // Initials fallback: first letters of up to 2 words
     const initials = item.name
       .split(' ')
@@ -154,77 +166,85 @@ export default function ManagerProjects() {
       .map((w: string) => w[0].toUpperCase())
       .join('');
 
-    const hasPhoto = item.photos && item.photos.length > 0;
-
     return (
-      <View style={[styles.cardOuter, cardWidthStyle]}>
-        <TouchableOpacity
-          onPress={() => handleProjectPress(item.id)}
-          activeOpacity={0.75}
-          style={styles.cardTouchable}
+      <View key={item.id} style={[styles.cardOuter, cardWidthStyle]}>
+        <Pressable
+          onPress={() => router.push(`/(manager)/projects/${item.id}`)}
+          style={(state: any) => [styles.card, state.hovered && styles.cardHovered]}
         >
-          {/* Banner: photo or coloured initials fallback */}
           <View style={styles.cardBanner}>
             {hasPhoto ? (
-              <Image
-                source={{ uri: item.photos[0] }}
-                style={styles.bannerImage}
-                resizeMode="cover"
-              />
+              <Image source={{ uri: item.photos[0] }} style={[styles.bannerImage, isClosed && styles.bannerClosed]} resizeMode="cover" />
             ) : (
-              <View style={[styles.bannerFallback, { backgroundColor: item.color || theme.colors.primary }]}>
+              <View style={[styles.bannerFallback, { backgroundColor: item.color || theme.colors.primary }, isClosed && styles.bannerClosed]}>
                 <Text style={styles.bannerInitials} fontType="bold">{initials}</Text>
               </View>
             )}
-
-            {/* Status pill — overlaid bottom-left on the banner */}
-            <View style={[styles.statusPill, isActive ? styles.statusPillActive : styles.statusPillClosed]}>
-              <Text style={[styles.statusPillText, isActive ? styles.statusPillTextActive : styles.statusPillTextClosed]} fontType="bold">
-                {isActive ? t('manager.projects.statusActive') : t('manager.projects.statusClosed')}
-              </Text>
-            </View>
-
-            {/* Edit button — overlaid top-right */}
-            <TouchableOpacity
-              onPress={(e) => { e.stopPropagation(); handleEditProject(item); }}
-              style={styles.editButton}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Ionicons name="pencil-outline" size={14} color="white" />
-            </TouchableOpacity>
+            {/* Only the unusual state gets a badge. */}
+            {isClosed && (
+              <View style={styles.closedPill}>
+                <Text style={styles.closedPillText} fontType="medium">{t('manager.projects.statusClosed')}</Text>
+              </View>
+            )}
           </View>
 
-          {/* Card body */}
           <View style={styles.cardBody}>
-            {/* Colour dot + name row */}
             <View style={styles.nameRow}>
               <View style={[styles.colorDot, { backgroundColor: item.color || theme.colors.primary }]} />
               <Text style={styles.projectName} fontType="bold" numberOfLines={1}>{item.name}</Text>
+              <RowActionsMenu
+                accessibilityLabel={t('manager.employees.moreActions')}
+                actions={[
+                  { key: 'edit', label: t('manager.employees.actionEdit'), icon: 'pencil-outline', onPress: () => handleEditProject(item) },
+                ]}
+              />
             </View>
 
-            {item.address ? (
-              <View style={styles.metaItem}>
-                <Ionicons name="location-outline" size={13} color={theme.colors.bodyText} />
-                <Text style={styles.metaText} fontType="regular" numberOfLines={1}>{item.address}</Text>
-              </View>
-            ) : null}
+            <View style={styles.metaItem}>
+              <Ionicons name="location-outline" size={14} color={item.address ? theme.colors.bodyText : theme.colors.disabledText} />
+              <Text style={[styles.metaText, !item.address && styles.metaEmpty]} fontType="regular" numberOfLines={1}>
+                {item.address || '—'}
+              </Text>
+            </View>
 
             <View style={styles.cardFooter}>
               <View style={styles.metaItem}>
-                <Ionicons name="people-outline" size={13} color={theme.colors.bodyText} />
+                <Ionicons name="people-outline" size={14} color={theme.colors.bodyText} />
                 <Text style={styles.metaText} fontType="regular">
                   {workerCount} {workerCount === 1 ? t('manager.projects.worker') : t('manager.projects.workers')}
                 </Text>
               </View>
               <Text style={styles.lastModified} fontType="regular">
-                {new Date(item.lastModified).toLocaleDateString()}
+                {t('manager.projects.updated', { date: moment(item.lastModified).format('D MMM YYYY') })}
               </Text>
             </View>
           </View>
-        </TouchableOpacity>
+        </Pressable>
       </View>
     );
   };
+
+  const skeletonCards = (
+    <SkeletonGroup>
+      <View style={[styles.grid, gridStyle as any]}>
+        {Array.from({ length: Math.min(itemsPerPage, numColumns * 2) }).map((_, i) => (
+          <View key={i} style={[styles.cardOuter, cardWidthStyle]}>
+            <View style={styles.card}>
+              <SkeletonBlock height={130} radius={0} />
+              <View style={styles.cardBody}>
+                <SkeletonBlock width="60%" height={14} />
+                <SkeletonBlock width="80%" height={12} />
+                <View style={styles.cardFooter}>
+                  <SkeletonBlock width={70} height={12} />
+                  <SkeletonBlock width={90} height={12} />
+                </View>
+              </View>
+            </View>
+          </View>
+        ))}
+      </View>
+    </SkeletonGroup>
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -235,94 +255,101 @@ export default function ManagerProjects() {
         { label: t('manager.navigation.locationReplay'), href: '/(manager)/location-replay' },
       ]} />
       <AnimatedScreen>
-      <View style={styles.pageHeader}>
-        <Text style={styles.pageTitle} fontType="bold">{t('manager.projects.title')}</Text>
-        <Text style={styles.pageSubtitle} fontType="regular">{t('manager.projects.subtitle')}</Text>
-      </View>
-      <View style={styles.mainContentCard}>
-        <View style={styles.headerControls}>
-          <View style={styles.filterSortRow}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder={t('manager.projects.searchPlaceholder') as string}
-              value={searchTerm}
-              onChangeText={setSearchTerm}
-              placeholderTextColor={theme.colors.bodyText}
-            />
-            <CustomDropdown
-              data={sortOptions}
-              value={sortBy}
-              onChange={(item: DropdownOption) => setSortBy(item.value)}
-              placeholder="Sort By"
-              style={styles.dropdownSort}
-            />
-            <CustomDropdown
-              data={statusFilterOptions}
-              value={statusFilter}
-              onChange={(item: DropdownOption) => setStatusFilter(item.value as 'active' | 'closed' | 'all')}
-              placeholder="Status"
-              style={styles.dropdownStatus}
+        <View style={styles.pageHeader}>
+          <Text style={styles.pageTitle} fontType="bold">{t('manager.projects.title')}</Text>
+          <Text style={styles.pageSubtitle} fontType="regular">{t('manager.projects.subtitle')}</Text>
+        </View>
+
+        {/* Project cards sit directly on the gray page, so the toolbar does too (no card around cards). */}
+        <View style={styles.page}>
+          <View style={styles.toolbar}>
+            <View style={styles.filters}>
+              <View style={styles.searchBox}>
+                <Ionicons name="search-outline" size={16} color={theme.colors.bodyText} />
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder={t('manager.projects.searchPlaceholder') as string}
+                  value={searchTerm}
+                  onChangeText={setSearchTerm}
+                  placeholderTextColor={theme.colors.disabledText}
+                />
+              </View>
+              <Segmented<StatusFilter>
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={[
+                  { value: 'active', label: t('manager.projects.filterActive') },
+                  { value: 'closed', label: t('manager.projects.filterClosed') },
+                  { value: 'all', label: t('manager.projects.filterAllShort') },
+                ]}
+              />
+              <Segmented<SortBy>
+                value={sortBy}
+                onChange={setSortBy}
+                options={[
+                  { value: 'newest', label: t('manager.projects.sortNewestShort') },
+                  { value: 'alphabetical', label: t('manager.projects.sortNameShort') },
+                ]}
+              />
+            </View>
+            <Button
+              title={t('manager.projects.createProject') as string}
+              onPress={handleCreateProject}
+              icon={<Ionicons name="add" size={18} color={theme.colors.pageBackground} />}
             />
           </View>
-          <Button title={t('manager.projects.createProject') as string} onPress={handleCreateProject} style={styles.createButton} textStyle={styles.createButtonText} />
-        </View>
 
-        <View style={styles.contentArea} onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
-          {projectsLoading && projects.length === 0 ? (
-            <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: theme.spacing(4) }} />
-          ) : sortedAndFilteredProjects.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="folder-open-outline" size={48} color={theme.colors.borderColor} />
-              <Text style={styles.emptyStateText} fontType="regular">{t('manager.projects.noProjects')}</Text>
-            </View>
-          ) : (
-            <>
-              <ScrollView style={styles.projectsScrollView} contentContainerStyle={styles.projectsScrollContent}>
-                <View style={[styles.grid, gridStyle as any]}>
-                  {paginatedProjects.map((item) => (
-                    <ProjectCardItem key={item.id} item={item} />
-                  ))}
-                </View>
-              </ScrollView>
-
-              {totalPages > 1 && (
-                <View style={styles.paginationBar}>
-                  <Text style={styles.paginationText} fontType="regular">
-                    {t('manager.projects.pageOf', { current: currentPage, total: totalPages })}
-                  </Text>
-                  <View style={styles.paginationActions}>
-                    <Button
-                      title={t('manager.projects.previous') as string}
-                      onPress={() => setCurrentPage(page => Math.max(1, page - 1))}
-                      disabled={currentPage === 1}
-                      type="secondary"
-                      style={styles.paginationButton}
-                      textStyle={styles.paginationButtonText}
-                    />
-                    <Button
-                      title={t('manager.projects.next') as string}
-                      onPress={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
-                      disabled={currentPage === totalPages}
-                      type="secondary"
-                      style={styles.paginationButton}
-                      textStyle={styles.paginationButtonText}
-                    />
+          <View style={styles.contentArea} onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
+            {projectsLoading && projects.length === 0 ? (
+              skeletonCards
+            ) : sortedAndFilteredProjects.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyStateText} fontType="regular">{t('manager.projects.noProjects')}</Text>
+              </View>
+            ) : (
+              <>
+                <ScrollView style={styles.projectsScrollView} contentContainerStyle={styles.projectsScrollContent}>
+                  <View style={[styles.grid, gridStyle as any]}>
+                    {paginatedProjects.map(renderProjectCard)}
                   </View>
-                </View>
-              )}
-            </>
-          )}
+                </ScrollView>
+
+                {totalPages > 1 && (
+                  <View style={styles.paginationBar}>
+                    <Text style={styles.paginationText} fontType="regular">
+                      {t('manager.projects.pageOf', { current: currentPage, total: totalPages })}
+                    </Text>
+                    <View style={styles.paginationActions}>
+                      <Button
+                        type="outline"
+                        size="sm"
+                        title={t('manager.projects.previous') as string}
+                        onPress={() => setCurrentPage(page => Math.max(1, page - 1))}
+                        disabled={currentPage === 1}
+                      />
+                      <Button
+                        type="outline"
+                        size="sm"
+                        title={t('manager.projects.next') as string}
+                        onPress={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
+                        disabled={currentPage === totalPages}
+                      />
+                    </View>
+                  </View>
+                )}
+              </>
+            )}
+          </View>
         </View>
-      </View>
-      <CreateProjectModal
-        visible={isModalVisible}
-        onClose={() => {
-          setModalVisible(false);
-          setEditingProject(null);
-        }}
-        mode={editingProject ? 'edit' : 'create'}
-        project={editingProject}
-      />
+        <CreateProjectModal
+          visible={isModalVisible}
+          onClose={() => {
+            setModalVisible(false);
+            setEditingProject(null);
+          }}
+          mode={editingProject ? 'edit' : 'create'}
+          project={editingProject}
+        />
       </AnimatedScreen>
     </View>
   );
@@ -344,77 +371,69 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.lg,
     color: theme.colors.bodyText,
   },
-  mainContentCard: {
+  page: {
     flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    padding: theme.spacing(3),
     marginHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
-    overflow: 'visible',
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-        zIndex: 1,
-      },
-    }),
   },
-  headerControls: {
-    marginBottom: theme.spacing(2),
+  toolbar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    zIndex: 20,
-    overflow: 'visible',
+    gap: theme.spacing(1.5),
+    marginBottom: theme.spacing(2),
   },
-  filterSortRow: {
+  filters: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    zIndex: 30,
-    overflow: 'visible',
     gap: theme.spacing(1.5),
   },
-  searchInput: {
-    width: 220,
-    backgroundColor: theme.colors.pageBackground,
-    borderColor: theme.colors.borderColor,
+  // On the gray page, controls are white with the light outline.
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 260,
+    height: 36,
+    paddingHorizontal: theme.spacing(1.5),
+    gap: theme.spacing(1),
+    backgroundColor: theme.colors.cardBackground,
     borderWidth: 1,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing(2),
-    fontSize: theme.fontSizes.md,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: theme.radius.pill,
+  },
+  // Borderless, so the Input component leaves its size alone and the box above draws the shape.
+  searchInput: {
+    flex: 1,
+    height: '100%',
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.headingText,
+    ...Platform.select({ web: { outlineWidth: 0 } as any }),
   },
-  dropdownSort: {
-    width: 210,
-    zIndex: 40,
-    paddingHorizontal: theme.spacing(1),
+  segmented: {
+    flexDirection: 'row',
+    height: 36,
+    padding: 3,
+    gap: 2,
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: theme.radius.pill,
   },
-  dropdownStatus: {
-    width: 160,
-    zIndex: 35,
-    paddingHorizontal: theme.spacing(1),
+  segment: {
+    paddingHorizontal: theme.spacing(1.5),
+    justifyContent: 'center',
+    borderRadius: theme.radius.pill,
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  createButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 15,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primary,
-  },
-  createButtonText: {
-    color: 'white',
-    fontSize: theme.fontSizes.md,
-  },
+  segmentHovered: { backgroundColor: theme.colors.pageBackground },
+  segmentActive: { backgroundColor: theme.colors.primaryMuted },
+  segmentText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  segmentTextActive: { color: theme.colors.primary },
   contentArea: {
     flex: 1,
     minHeight: 0,
-    zIndex: 1,
   },
   projectsScrollView: {
     flex: 1,
@@ -422,22 +441,35 @@ const styles = StyleSheet.create({
   projectsScrollContent: {
     paddingBottom: theme.spacing(1),
   },
-  // --- Project grid card ---
+  grid: {
+    width: '100%',
+    ...Platform.select({
+      native: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: theme.spacing(2),
+        alignContent: 'flex-start',
+      },
+    }),
+  },
+  // --- Project card ---
   cardOuter: {
     ...Platform.select({ native: { marginBottom: theme.spacing(2) } }),
   },
-  cardTouchable: {
+  card: {
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     backgroundColor: theme.colors.cardBackground,
     overflow: 'hidden',
     ...Platform.select({
-      web: { cursor: 'pointer' } as any,
-      native: { ...theme.shadow.soft },
+      web: { cursor: 'pointer', transition: 'border-color 0.15s ease, box-shadow 0.15s ease' } as any,
     }),
   },
-  // Banner area — photo or coloured fallback, fixed height
+  cardHovered: {
+    borderColor: theme.colors.borderColor,
+    ...Platform.select({ web: { boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)' } as any }),
+  },
   cardBanner: {
     width: '100%',
     height: 130,
@@ -453,57 +485,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  bannerClosed: { opacity: 0.5 },
   bannerInitials: {
     fontSize: 36,
     color: 'rgba(255,255,255,0.9)',
     letterSpacing: 2,
   },
-  // Status pill — bottom-left over banner
-  statusPill: {
+  closedPill: {
     position: 'absolute',
-    bottom: theme.spacing(1),
-    left: theme.spacing(1),
-    paddingHorizontal: theme.spacing(1),
+    top: theme.spacing(1.5),
+    left: theme.spacing(1.5),
+    paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: theme.radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  statusPillText: {
-    fontSize: theme.fontSizes.xs,
-  },
-  statusPillActive: {
-    backgroundColor: 'rgba(0,0,0,0.35)',
-  },
-  statusPillTextActive: {
-    color: 'white',
-  },
-  statusPillClosed: {
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  statusPillTextClosed: {
-    color: 'rgba(255,255,255,0.75)',
-  },
-  // Edit button — top-right over banner
-  editButton: {
-    position: 'absolute',
-    top: theme.spacing(1),
-    right: theme.spacing(1),
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Card body below banner
+  closedPillText: { fontSize: theme.fontSizes.xs, color: 'white' },
   cardBody: {
-    padding: theme.spacing(1.5),
-    gap: theme.spacing(0.75),
+    padding: theme.spacing(2),
+    gap: theme.spacing(1),
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing(1),
-    marginBottom: 2,
+    marginRight: -theme.spacing(1), // let the ⋮ button sit closer to the edge
   },
   colorDot: {
     width: 10,
@@ -520,34 +526,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.borderColor,
-    paddingTop: theme.spacing(0.75),
-    marginTop: theme.spacing(0.25),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.divider,
+    paddingTop: theme.spacing(1),
+    marginTop: theme.spacing(0.5),
   },
   metaItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
   metaText: {
     fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
+    flexShrink: 1,
   },
+  metaEmpty: { color: theme.colors.disabledText },
   lastModified: {
     fontSize: theme.fontSizes.xs,
     color: theme.colors.disabledText,
-  },
-  grid: {
-    width: '100%',
-    ...Platform.select({
-      native: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: theme.spacing(2),
-        alignContent: 'flex-start',
-      },
-    }),
   },
   // --- Empty state ---
   emptyState: {
@@ -555,7 +552,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: theme.spacing(6),
-    gap: theme.spacing(2),
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
   },
   emptyStateText: {
     fontSize: theme.fontSizes.md,
@@ -565,9 +565,6 @@ const styles = StyleSheet.create({
   // --- Pagination ---
   paginationBar: {
     marginTop: theme.spacing(2),
-    paddingTop: theme.spacing(2),
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -580,15 +577,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing(1),
-  },
-  paginationButton: {
-    minHeight: 40,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: theme.radius.md,
-  },
-  paginationButtonText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
   },
 });

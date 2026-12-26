@@ -129,7 +129,7 @@ export default function PaymentSuccess() {
         return (
           <>
             <View style={styles.iconCircle}>
-              <Ionicons name="checkmark" size={40} color="#059669" />
+              <Ionicons name="checkmark" size={40} color={theme.statusColors.successText} />
             </View>
             <Text style={styles.title} fontType='bold'>
                 {isUpdate ? t('payment.capacityUpdatedTitle') : t('payment.successTitle')}
@@ -223,13 +223,13 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.xl,
     padding: theme.spacing(5),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     alignItems: 'center',
     ...Platform.select({
         web: {
             shadowColor: '#000',
             shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: 0.1,
+            shadowOpacity: 0.05,
             shadowRadius: 20,
         },
         native: {
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#D1FAE5',
+    backgroundColor: theme.statusColors.successBackground,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: theme.spacing(3),

@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
 import { supabase } from '../utils/supabase';
-import { TimeOffRecord } from '../types';
+import { TimeOffRecord, TimeOffType } from '../types';
 import { useSession } from './AuthContext';
 import { Alert } from 'react-native';
 import Toast from 'react-native-toast-message';
@@ -12,7 +12,28 @@ interface TimeOffContextType {
   updateTimeOffRecord: (id: string, updates: Partial<TimeOffRecord>) => Promise<boolean>;
   deleteTimeOffRecord: (id: string) => Promise<boolean>;
   fetchTimeOffRecords: (startDate?: string, endDate?: string) => Promise<void>;
+  /** Creates one record per date in one transaction. Throws on error. */
+  createTimeOffGroup: (input: CreateTimeOffGroupInput) => Promise<CreateTimeOffGroupResult>;
+  /** Updates every day of an absence on or after fromDate (older days are locked). Throws on error. */
+  updateTimeOffGroup: (groupId: string, updates: Partial<TimeOffRecord>, fromDate: string) => Promise<void>;
+  /** Deletes every day of an absence on or after fromDate (older days are locked). Throws on error. */
+  deleteTimeOffGroup: (groupId: string, fromDate: string) => Promise<void>;
   fetchTimeOffForWorker: (workerId: string, startDate: string, endDate: string) => Promise<TimeOffRecord[]>;
+}
+
+export interface CreateTimeOffGroupInput {
+  workerId: string;
+  dates: string[]; // YYYY-MM-DD
+  type: TimeOffType;
+  hours: number;
+  reason?: string | null;
+  notes?: string | null;
+}
+
+export interface CreateTimeOffGroupResult {
+  groupId: string;
+  created: string[];
+  skipped: string[];
 }
 
 const TimeOffContext = createContext<TimeOffContextType | undefined>(undefined);
@@ -164,6 +185,45 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   }, []);
 
+  const createTimeOffGroup = React.useCallback(async (input: CreateTimeOffGroupInput): Promise<CreateTimeOffGroupResult> => {
+    const { data, error } = await supabase.rpc('create_time_off_group', {
+      p_worker_id: input.workerId,
+      p_dates: input.dates,
+      p_type: input.type,
+      p_hours: input.hours,
+      p_reason: input.reason ?? null,
+      p_notes: input.notes ?? null,
+    });
+    if (error) throw error;
+    return {
+      groupId: data.group_id,
+      created: data.created ?? [],
+      skipped: data.skipped ?? [],
+    };
+  }, []);
+
+  const updateTimeOffGroup = React.useCallback(async (groupId: string, updates: Partial<TimeOffRecord>, fromDate: string) => {
+    const { error } = await supabase
+      .from('time_off_records')
+      .update(updates)
+      .eq('group_id', groupId)
+      .gte('date', fromDate);
+    if (error) throw error;
+    setTimeOffRecords(prev =>
+      prev.map(r => (r.group_id === groupId && r.date >= fromDate ? { ...r, ...updates } : r))
+    );
+  }, []);
+
+  const deleteTimeOffGroup = React.useCallback(async (groupId: string, fromDate: string) => {
+    const { error } = await supabase
+      .from('time_off_records')
+      .delete()
+      .eq('group_id', groupId)
+      .gte('date', fromDate);
+    if (error) throw error;
+    setTimeOffRecords(prev => prev.filter(r => !(r.group_id === groupId && r.date >= fromDate)));
+  }, []);
+
   return (
     <TimeOffContext.Provider
       value={{
@@ -174,6 +234,9 @@ export const TimeOffProvider: React.FC<{ children: ReactNode }> = ({ children })
         deleteTimeOffRecord,
         fetchTimeOffRecords,
         fetchTimeOffForWorker,
+        createTimeOffGroup,
+        updateTimeOffGroup,
+        deleteTimeOffGroup,
       }}
     >
       {children}

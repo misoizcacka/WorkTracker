@@ -16,7 +16,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.xl, // Updated to xl
     padding: theme.spacing(4),     // Updated to spacing(4)
-    borderWidth: 1,                  // Added border
-    borderColor: theme.colors.borderColor, // Added border color
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
   },
 });

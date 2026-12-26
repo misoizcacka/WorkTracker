@@ -100,7 +100,9 @@ const styles = StyleSheet.create({
   content: {
     justifyContent: 'center',
     padding: theme.spacing(4),
-    backgroundColor: 'white',
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
     marginHorizontal: 'auto',
     maxWidth: 500,
     width: '100%',
@@ -109,7 +111,7 @@ const styles = StyleSheet.create({
       web: {
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.05,
         shadowRadius: 12,
       },
       native: {
@@ -132,18 +134,18 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 50,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
     borderRadius: theme.radius.md,
     paddingHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
     fontSize: 16,
     color: theme.colors.headingText,
-    backgroundColor: 'white',
+    backgroundColor: theme.colors.pageBackground,
   },
   readOnlyInput: {
-    backgroundColor: '#f0f0f0',
-    color: '#888',
+    backgroundColor: theme.colors.primaryMuted,
+    color: theme.colors.disabledText,
   },
   primaryButton: {
     backgroundColor: theme.colors.primary,

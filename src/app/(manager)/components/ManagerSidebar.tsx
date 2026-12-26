@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: theme.colors.cardBackground,
     borderRightWidth: 1,
-    borderRightColor: theme.colors.borderColor,
+    borderRightColor: theme.colors.cardBorder,
     justifyContent: 'space-between',
     paddingVertical: 16,
     zIndex: 100,
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   bottomSection: {
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
     marginTop: 16,
   },
 });
