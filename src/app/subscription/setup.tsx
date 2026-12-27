@@ -60,10 +60,10 @@ export default function SubscriptionSetupPage() {
       // Call the cleanup Edge Function to delete the user and company
       const { error: cleanupError } = await supabase.functions.invoke('cleanup-user-on-cancel');
       if (cleanupError) {
-        console.error('cleanup-user-on-cancel failed:', cleanupError);
+        console.warn('cleanup-user-on-cancel failed:', cleanupError);
       }
     } catch (err) {
-      console.error('cleanup-user-on-cancel threw unexpectedly:', err);
+      console.warn('cleanup-user-on-cancel threw unexpectedly:', err);
     } finally {
       await setStorageItemAsync('pendingSubscription', null);
       signOut();

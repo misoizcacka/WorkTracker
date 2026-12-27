@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Platform, ScrollView, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, Platform, ScrollView, TouchableOpacity, useWindowDimensions, Image } from 'react-native';
 import { Text } from '../../components/Themed';
 import { Link, useRouter } from 'expo-router';
 import { theme } from '../../theme';
@@ -8,9 +8,14 @@ import { GuestHeader } from '~/components/GuestHeader';
 import { GuestFooter } from '~/components/GuestFooter';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const MAX_W = 1160;
 const BREAKPOINT = 900;
+
+// Construction illustration behind the hero text (empty in the middle, buildings left and right).
+const HERO_IMAGE = require('../../../assets/hero.png');
+const HERO_IMAGE_RATIO = 1902 / 827;
 
 // ─── Hoverable card wrapper ───────────────────────────────────────────────────
 const HoverCard: React.FC<{ style?: any; children: React.ReactNode }> = ({ style, children }) => {
@@ -210,6 +215,18 @@ export default function LandingPage() {
 
         {/* HERO */}
         <View style={[styles.hero, { paddingHorizontal: pad }]}>
+          {/* Illustration: faded and grey so it stays behind the headline, then faded out into the page */}
+          <Image
+            source={HERO_IMAGE}
+            resizeMode="cover"
+            style={[lg ? styles.heroImageWide : styles.heroImageNarrow, styles.heroImageSoft]}
+            accessible={false}
+          />
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${theme.colors.pageBackground}00`, theme.colors.pageBackground]}
+            style={styles.heroFade}
+          />
           {/* Animated background — CSS orbs + grid, web only */}
           {Platform.OS === 'web' && (
             // @ts-ignore
@@ -296,8 +313,6 @@ export default function LandingPage() {
           </View>{/* end inner content View */}
         </View>
 
-        <View style={styles.divider} />
-
         {/* BENTO FEATURES */}
         <View style={[styles.section, { paddingHorizontal: pad }]}>
           <View style={styles.sectionHead}>
@@ -383,6 +398,13 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: theme.colors.divider },
 
   // HERO
+  heroImageWide: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
+  heroImageNarrow: { position: 'absolute', left: 0, right: 0, bottom: 0, width: '100%', aspectRatio: HERO_IMAGE_RATIO },
+  heroImageSoft: {
+    opacity: 0.4,
+    ...Platform.select({ web: { filter: 'grayscale(100%)' } as any }),
+  },
+  heroFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   hero: {
     paddingTop: theme.spacing(10),
     paddingBottom: theme.spacing(10),
@@ -391,8 +413,6 @@ const styles = StyleSheet.create({
     gap: theme.spacing(3),
     position: 'relative',
     overflow: 'hidden',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.divider,
     ...Platform.select({
       web: {
         backgroundImage: `radial-gradient(ellipse 80% 50% at 50% 0%, ${theme.colors.primaryMuted}CC 0%, ${theme.colors.pageBackground} 70%)`,
