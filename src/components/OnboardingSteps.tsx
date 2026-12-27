@@ -1,6 +1,5 @@
 import React from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { Text } from './Themed';
 import { theme } from '../theme';
@@ -12,21 +11,16 @@ import { theme } from '../theme';
  */
 export type OnboardingStep = 'account' | 'verify' | 'plan' | 'company';
 const STEPS: OnboardingStep[] = ['account', 'verify', 'plan', 'company'];
-const ICONS: Record<OnboardingStep, keyof typeof Ionicons.glyphMap> = {
-  account: 'person-outline',
-  verify: 'mail-outline',
-  plan: 'card-outline',
-  company: 'business-outline',
-};
 
-// The tracker card needs room next to the page's card; below this width a compact bar is shown.
+// The tracker needs room next to the page's card; below this width a one-line version is shown.
 const WIDE_BREAKPOINT = 900;
-const TRACKER_WIDTH = 240;
+const TRACKER_WIDTH = 200;
 
-// Tracker card: radius.xl with spacing(2) padding, so the step rows get the nested radius.
-const PANEL_PADDING = theme.spacing(2);
-const ROW_RADIUS = theme.nestedRadius(theme.radius.lg, PANEL_PADDING);
-const ICON_BOX = 32;
+const DOT = 10;
+const LINE = 2;
+const ROW_HEIGHT = 44;
+
+type StepState = 'done' | 'current' | 'upcoming';
 
 interface Props {
   step: OnboardingStep;
@@ -40,7 +34,7 @@ export function OnboardingLayout({ step, completed = false, children }: Props) {
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_BREAKPOINT;
   // Empty column on the right keeps the card centred on the page when there is room for it.
-  const balanced = width >= 1240;
+  const balanced = width >= 1200;
 
   if (!wide) {
     return (
@@ -54,7 +48,7 @@ export function OnboardingLayout({ step, completed = false, children }: Props) {
   return (
     <View style={styles.wideRow}>
       <View style={styles.trackerColumn}>
-        <StepsPanel step={step} completed={completed} />
+        <VerticalSteps step={step} completed={completed} />
       </View>
       <View style={styles.contentColumn}>{children}</View>
       {balanced ? <View style={styles.trackerColumn} /> : null}
@@ -62,78 +56,53 @@ export function OnboardingLayout({ step, completed = false, children }: Props) {
   );
 }
 
-function stateOf(index: number, currentIndex: number, completed: boolean): 'done' | 'current' | 'upcoming' {
+function stateOf(index: number, currentIndex: number, completed: boolean): StepState {
   if (index < currentIndex || (index === currentIndex && completed)) return 'done';
   if (index === currentIndex) return 'current';
   return 'upcoming';
 }
 
-function ProgressBar({ step, completed }: { step: OnboardingStep; completed: boolean }) {
+/** A thin vertical line with a dot and a label per step. */
+function VerticalSteps({ step, completed }: { step: OnboardingStep; completed: boolean }) {
+  const { t } = useTranslation();
   const currentIndex = STEPS.indexOf(step);
   return (
-    <View style={styles.segments}>
+    <View accessibilityRole="list">
       {STEPS.map((s, index) => {
         const state = stateOf(index, currentIndex, completed);
-        return <View key={s} style={[styles.segment, state === 'done' && styles.segmentDone, state === 'current' && styles.segmentCurrent]} />;
+        const isLast = index === STEPS.length - 1;
+        // The line below a dot is dark once that step is done.
+        const lineDone = state === 'done';
+        return (
+          <View key={s} style={styles.row} accessibilityState={{ selected: state === 'current' }}>
+            <View style={styles.rail}>
+              <View style={[styles.dot, state === 'done' && styles.dotDone, state === 'current' && styles.dotCurrent]} />
+              {!isLast ? <View style={[styles.line, lineDone && styles.lineDone]} /> : null}
+            </View>
+            <Text
+              style={[styles.label, state === 'done' && styles.labelDone, state === 'upcoming' && styles.labelUpcoming]}
+              fontType={state === 'current' ? 'bold' : 'regular'}
+              numberOfLines={1}
+            >
+              {t(`onboarding.steps.${s}`)}
+            </Text>
+          </View>
+        );
       })}
     </View>
   );
 }
 
-/** White card with the light outline: step count, progress bar, one row per step. */
-function StepsPanel({ step, completed }: { step: OnboardingStep; completed: boolean }) {
+/** Narrow screens: one line of text above the card. */
+function CompactSteps({ step }: { step: OnboardingStep; completed: boolean }) {
   const { t } = useTranslation();
   const currentIndex = STEPS.indexOf(step);
   return (
-    <View style={styles.panel}>
-      <Text style={styles.panelEyebrow} fontType="bold">{t('onboarding.stepOf', { current: currentIndex + 1, total: STEPS.length })}</Text>
-      <ProgressBar step={step} completed={completed} />
-
-      <View style={styles.rows} accessibilityRole="list">
-        {STEPS.map((s, index) => {
-          const state = stateOf(index, currentIndex, completed);
-          return (
-            <View
-              key={s}
-              style={[styles.row, state === 'current' && styles.rowCurrent]}
-              accessibilityState={{ selected: state === 'current' }}
-            >
-              <View style={[styles.iconBox, state === 'done' && styles.iconBoxDone, state === 'current' && styles.iconBoxCurrent]}>
-                <Ionicons
-                  name={state === 'done' ? 'checkmark' : ICONS[s]}
-                  size={16}
-                  color={state === 'upcoming' ? theme.colors.disabledText : state === 'done' ? theme.colors.cardBackground : theme.colors.headingText}
-                />
-              </View>
-              <Text
-                style={[styles.rowLabel, state === 'done' && styles.rowLabelDone, state === 'upcoming' && styles.rowLabelUpcoming]}
-                fontType={state === 'current' ? 'bold' : 'regular'}
-                numberOfLines={2}
-              >
-                {t(`onboarding.steps.${s}`)}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-function CompactSteps({ step, completed }: { step: OnboardingStep; completed: boolean }) {
-  const { t } = useTranslation();
-  const currentIndex = STEPS.indexOf(step);
-  return (
-    <View style={styles.compact}>
-      <View style={styles.compactHeader}>
-        <View style={styles.iconBoxCurrent}>
-          <Ionicons name={ICONS[step]} size={14} color={theme.colors.headingText} />
-        </View>
-        <Text style={styles.compactLabel} fontType="bold" numberOfLines={1}>{t(`onboarding.steps.${step}`)}</Text>
-        <Text style={styles.compactStepOf}>{t('onboarding.stepOf', { current: currentIndex + 1, total: STEPS.length })}</Text>
-      </View>
-      <ProgressBar step={step} completed={completed} />
-    </View>
+    <Text style={styles.compact} numberOfLines={1}>
+      {t('onboarding.stepOf', { current: currentIndex + 1, total: STEPS.length })}
+      {'  ·  '}
+      <Text style={styles.compactLabel} fontType="bold">{t(`onboarding.steps.${step}`)}</Text>
+    </Text>
   );
 }
 
@@ -158,112 +127,63 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
-  panel: {
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    padding: PANEL_PADDING,
-  },
-  panelEyebrow: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: theme.spacing(1),
-    paddingHorizontal: theme.spacing(0.5),
-  },
-  segments: {
-    flexDirection: 'row',
-    gap: 4,
-  },
-  segment: {
-    flex: 1,
-    height: 4,
-    borderRadius: theme.radius.pill,
-    backgroundColor: theme.colors.cardBorder,
-  },
-  segmentDone: {
-    backgroundColor: theme.colors.primary,
-  },
-  // Half-filled look for the step in progress.
-  segmentCurrent: {
-    backgroundColor: theme.colors.borderColor,
-  },
-  rows: {
-    marginTop: theme.spacing(2),
-    gap: 2,
-  },
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    height: ROW_HEIGHT,
     gap: theme.spacing(1.5),
-    paddingVertical: theme.spacing(1),
-    paddingHorizontal: theme.spacing(1),
-    borderRadius: ROW_RADIUS,
   },
-  // The step you are on: light gray row, like a selected item.
-  rowCurrent: {
-    backgroundColor: theme.colors.primaryMuted,
-  },
-  iconBox: {
-    width: ICON_BOX,
-    height: ICON_BOX,
-    borderRadius: ICON_BOX / 2,
+  // Dot at the top of each row, line from the dot down to the next one.
+  rail: {
+    width: DOT,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    paddingTop: 4,
   },
-  iconBoxDone: {
+  dot: {
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
+    backgroundColor: theme.colors.cardBorder,
+  },
+  dotDone: {
     backgroundColor: theme.colors.primary,
+  },
+  // Ring: the step you are on.
+  dotCurrent: {
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: LINE,
     borderColor: theme.colors.primary,
   },
-  iconBoxCurrent: {
-    width: ICON_BOX,
-    height: ICON_BOX,
-    borderRadius: ICON_BOX / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.cardBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-  },
-  rowLabel: {
+  line: {
     flex: 1,
-    fontSize: theme.fontSizes.md,
+    width: LINE,
+    marginTop: 4,
+    marginBottom: -4,
+    borderRadius: LINE / 2,
+    backgroundColor: theme.colors.cardBorder,
+  },
+  lineDone: {
+    backgroundColor: theme.colors.primary,
+  },
+  label: {
+    flex: 1,
+    fontSize: theme.fontSizes.sm,
+    lineHeight: 18,
     color: theme.colors.headingText,
   },
-  rowLabelDone: {
+  labelDone: {
     color: theme.colors.bodyText,
   },
-  rowLabelUpcoming: {
+  labelUpcoming: {
     color: theme.colors.disabledText,
   },
   compact: {
-    width: '100%',
-    maxWidth: 440,
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    padding: theme.spacing(1.5),
-    marginBottom: theme.spacing(2),
-    gap: theme.spacing(1.25),
-  },
-  compactHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-  },
-  compactLabel: {
-    flex: 1,
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-  },
-  compactStepOf: {
     fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
+    marginBottom: theme.spacing(2),
+    textAlign: 'center',
+  },
+  compactLabel: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.headingText,
   },
 });
