@@ -353,9 +353,9 @@ object AutoCheckInManager {
         // 10. Tell the app.
         AutoCheckInEvents.emit(sessionId, "checked_in")
 
-        // 11. Upload now; a retryable result schedules the background worker.
+        // 11. Upload now (shared flush, one lock for all queues); a retryable result schedules the background worker.
         try {
-            flushPending(context, SupabaseService(context, config.supabaseUrl, config.supabaseKey, DeviceAuthenticator(context)))
+            SupabaseService(context, config.supabaseUrl, config.supabaseKey, DeviceAuthenticator(context)).flushPendingEvents()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

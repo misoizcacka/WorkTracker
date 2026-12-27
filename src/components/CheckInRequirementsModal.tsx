@@ -7,6 +7,12 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as BackgroundLocation from '../../modules/background-location';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from './Button';
+
+// Bottom sheet: radius.xl with spacing(3) padding, so the items inside get the nested radius (16).
+const SHEET_PADDING = theme.spacing(3);
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, SHEET_PADDING);
 
 interface Requirement {
   id: string;
@@ -29,6 +35,7 @@ const CheckInRequirementsModal: React.FC<CheckInRequirementsModalProps> = ({
   onAllRequirementsMet
 }) => {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [requirements, setRequirements] = useState<Requirement[]>([]);
   const [checking, setChecking] = useState(false);
   const appState = useRef(AppState.currentState);
@@ -153,11 +160,11 @@ const CheckInRequirementsModal: React.FC<CheckInRequirementsModalProps> = ({
       case 'checking':
         return <ActivityIndicator size="small" color={theme.colors.primary} />;
       case 'granted':
-        return <Ionicons name="checkmark-circle" size={24} color={theme.colors.success} />;
+        return <Ionicons name="checkmark-circle" size={22} color={theme.colors.success} />;
       case 'denied':
-        return <Ionicons name="close-circle" size={24} color={theme.colors.danger} />;
+        return <Ionicons name="close-circle" size={22} color={theme.colors.danger} />;
       default:
-        return <Ionicons name="help-circle" size={24} color={theme.colors.bodyText} />;
+        return <Ionicons name="help-circle" size={22} color={theme.colors.bodyText} />;
     }
   };
 
@@ -172,97 +179,87 @@ const CheckInRequirementsModal: React.FC<CheckInRequirementsModalProps> = ({
       onRequestClose={onDismiss}
     >
       <View style={styles.overlay}>
-        <View style={styles.modal}>
+        <View style={styles.sheet}>
+          <View style={styles.handle} />
+
           <View style={styles.header}>
-            <View style={styles.iconContainer}>
-              <Ionicons name="shield-checkmark" size={32} color={theme.colors.primary} />
+            <View style={styles.headerIcon}>
+              <Ionicons name="shield-checkmark-outline" size={22} color={theme.colors.headingText} />
             </View>
-            <Text style={styles.title} fontType="bold">
-              {t('worker.permissions.setupRequired')}
-            </Text>
-            <Text style={styles.subtitle} fontType="regular">
-              {t('worker.permissions.setupSubtitle')}
-            </Text>
+            <View style={styles.flex}>
+              <Text style={styles.title} fontType="bold">{t('worker.permissions.setupRequired')}</Text>
+              <Text style={styles.subtitle}>{t('worker.permissions.setupSubtitle')}</Text>
+            </View>
           </View>
 
-          <ScrollView 
-            style={styles.content} 
+          <ScrollView
+            style={styles.content}
             contentContainerStyle={styles.contentContainer}
             showsVerticalScrollIndicator={false}
           >
             {requirements.map((req) => (
               <View key={req.id} style={styles.requirementItem}>
-                <View style={styles.requirementIconContainer}>
-                  <Ionicons name={req.icon} size={24} color={theme.colors.primary} />
+                <View style={styles.requirementIcon}>
+                  <Ionicons name={req.icon} size={18} color={theme.colors.headingText} />
                 </View>
-                <View style={styles.requirementTextContainer}>
-                  <Text style={styles.requirementTitle} fontType="medium">
-                    {req.title}
-                  </Text>
-                  <Text style={styles.requirementDescription} fontType="regular">
-                    {req.description}
-                  </Text>
+                <View style={styles.flex}>
+                  <Text style={styles.requirementTitle} fontType="bold">{req.title}</Text>
+                  <Text style={styles.requirementDescription}>{req.description}</Text>
+                  {req.status === 'denied' && req.action && (
+                    <Button
+                      title={t('worker.permissions.grant')}
+                      onPress={req.action}
+                      size="sm"
+                      style={styles.grantButton}
+                      icon={<Ionicons name="arrow-forward" size={14} color={theme.colors.pageBackground} />}
+                    />
+                  )}
                 </View>
                 <View style={styles.requirementStatus}>
                   {getStatusIcon(req.status)}
                 </View>
-                {req.status === 'denied' && req.action && (
-                  <TouchableOpacity
-                    style={styles.requirementAction}
-                    onPress={req.action}
-                  >
-                    <Text style={styles.requirementActionText} fontType="medium">{t('worker.permissions.grant')}</Text>
-                    <Ionicons name="arrow-forward" size={16} color="white" />
-                  </TouchableOpacity>
-                )}
               </View>
             ))}
 
             {allGranted && (
               <View style={styles.successBox}>
-                <Ionicons name="checkmark-circle" size={48} color={theme.colors.success} style={styles.successIcon} />
-                <Text style={styles.successTitle} fontType="bold">{t('worker.permissions.allSet')}</Text>
-                <Text style={styles.successText} fontType="regular">
-                  {t('worker.permissions.allSetDesc')}
-                </Text>
+                <Ionicons name="checkmark-circle" size={22} color={theme.statusColors.successText} />
+                <View style={styles.flex}>
+                  <Text style={styles.successTitle} fontType="bold">{t('worker.permissions.allSet')}</Text>
+                  <Text style={styles.successText}>{t('worker.permissions.allSetDesc')}</Text>
+                </View>
               </View>
             )}
 
             {hasAnyDenied && !checking && (
               <View style={styles.infoBox}>
-                <Ionicons name="information-circle" size={20} color={theme.colors.primary} style={styles.infoIcon} />
-                <Text style={styles.infoText} fontType="regular">
-                  <Text fontType="bold">{t('worker.permissions.whyNeeded')}</Text> {t('worker.permissions.whyNeededDesc')}
+                <Ionicons name="information-circle-outline" size={18} color={theme.colors.iconColor} />
+                <Text style={styles.infoText}>
+                  <Text fontType="bold" style={styles.infoTitle}>{t('worker.permissions.whyNeeded')}</Text> {t('worker.permissions.whyNeededDesc')}
                 </Text>
               </View>
             )}
           </ScrollView>
 
-          <View style={styles.actions}>
+          <View style={[styles.actions, { paddingBottom: SHEET_PADDING + insets.bottom }]}>
             {!allGranted && (
-              <TouchableOpacity
-                style={[styles.button, styles.buttonSecondary]}
+              <Button
+                type="outline"
+                title={t('common.cancel')}
                 onPress={onDismiss}
-              >
-                <Text style={styles.buttonTextSecondary} fontType="medium">{t('common.cancel')}</Text>
-              </TouchableOpacity>
+                size="lg"
+                radius={INNER_RADIUS}
+                style={styles.flex}
+              />
             )}
-            <TouchableOpacity
-              style={[styles.button, styles.buttonPrimary]}
+            <Button
+              title={allGranted ? t('worker.permissions.continueCheckIn') : t('worker.permissions.refreshStatus')}
               onPress={allGranted ? onAllRequirementsMet : checkAllRequirements}
-              disabled={checking}
-            >
-              {checking ? (
-                <ActivityIndicator size="small" color="white" />
-              ) : (
-                <>
-                  <Text style={styles.buttonTextPrimary} fontType="bold">
-                    {allGranted ? t('worker.permissions.continueCheckIn') : t('worker.permissions.refreshStatus')}
-                  </Text>
-                  {allGranted && <Ionicons name="arrow-forward" size={18} color="white" style={styles.buttonIcon} />}
-                </>
-              )}
-            </TouchableOpacity>
+              loading={checking}
+              size="lg"
+              radius={INNER_RADIUS}
+              style={styles.flex}
+            />
           </View>
         </View>
       </View>
@@ -276,132 +273,122 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'flex-end',
   },
-  modal: {
+  sheet: {
     backgroundColor: theme.colors.cardBackground,
     borderTopLeftRadius: theme.radius.xl,
     borderTopRightRadius: theme.radius.xl,
     maxHeight: '85%',
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 16,
-      },
-      native: {
-        elevation: 12,
-      },
-    }),
+    overflow: 'hidden',
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: theme.colors.divider,
+    marginTop: theme.spacing(1),
+  },
+  flex: {
+    flex: 1,
   },
   header: {
-    alignItems: 'center',
-    padding: theme.spacing(3),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-  },
-  iconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: theme.colors.primaryMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: theme.spacing(2),
-  },
-  title: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(0.5),
-  },
-  subtitle: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-    textAlign: 'center',
-  },
-  content: {
-    padding: theme.spacing(3),
-  },
-  contentContainer: {
-    paddingBottom: theme.spacing(6), // Ensure content doesn't overlap with action buttons
-  },
-  requirementItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    padding: theme.spacing(2),
-    borderRadius: theme.radius.lg,
-    marginBottom: theme.spacing(2),
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    gap: theme.spacing(1.5),
+    paddingHorizontal: SHEET_PADDING,
+    paddingTop: theme.spacing(2),
+    paddingBottom: theme.spacing(2),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
   },
-  requirementIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: theme.colors.primaryMuted,
+  headerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.pageBackground,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: theme.spacing(2),
   },
-  requirementTextContainer: {
-    flex: 1,
+  title: {
+    fontSize: theme.fontSizes.lg,
+    color: theme.colors.headingText,
+  },
+  subtitle: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+    marginTop: 2,
+  },
+  content: {
+    flexGrow: 0,
+  },
+  contentContainer: {
+    padding: SHEET_PADDING,
+    gap: theme.spacing(1.5),
+  },
+  // One white item per permission, with the light outline.
+  requirementItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing(1.5),
+    backgroundColor: theme.colors.cardBackground,
+    padding: theme.spacing(2),
+    borderRadius: INNER_RADIUS,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+  },
+  requirementIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.pageBackground,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   requirementTitle: {
     fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
-    marginBottom: theme.spacing(0.25),
   },
   requirementDescription: {
     fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
+    lineHeight: 18,
+    marginTop: 2,
+  },
+  grantButton: {
+    alignSelf: 'flex-start',
+    marginTop: theme.spacing(1.5),
   },
   requirementStatus: {
-    marginLeft: theme.spacing(1),
-  },
-  requirementAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primary, // Black like other buttons
-    paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1.25),
-    borderRadius: theme.radius.md,
-    marginLeft: theme.spacing(1.5),
-    gap: theme.spacing(0.5),
-  },
-  requirementActionText: {
-    color: 'white',
-    fontSize: theme.fontSizes.sm,
+    paddingTop: 6,
   },
   successBox: {
-    alignItems: 'center',
-    backgroundColor: '#E8F5E9',
-    padding: theme.spacing(3),
-    borderRadius: theme.radius.lg,
-    marginTop: theme.spacing(2),
-  },
-  successIcon: {
-    marginBottom: theme.spacing(1),
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing(1.5),
+    backgroundColor: theme.statusColors.successBackground,
+    padding: theme.spacing(2),
+    borderRadius: INNER_RADIUS,
   },
   successTitle: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.success,
-    marginBottom: theme.spacing(0.5),
+    fontSize: theme.fontSizes.md,
+    color: theme.statusColors.successText,
   },
   successText: {
-    fontSize: theme.fontSizes.md,
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
-    textAlign: 'center',
+    lineHeight: 18,
+    marginTop: 2,
   },
   infoBox: {
     flexDirection: 'row',
-    backgroundColor: theme.colors.primaryMuted,
+    alignItems: 'flex-start',
+    gap: theme.spacing(1),
+    backgroundColor: theme.colors.pageBackground,
     padding: theme.spacing(2),
-    borderRadius: theme.radius.md,
-    marginTop: theme.spacing(2),
-    gap: theme.spacing(1.5),
+    borderRadius: INNER_RADIUS,
   },
-  infoIcon: {
-    marginTop: 2,
+  infoTitle: {
+    color: theme.colors.headingText,
   },
   infoText: {
     flex: 1,
@@ -411,43 +398,11 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    padding: theme.spacing(3),
-    gap: theme.spacing(2),
+    gap: theme.spacing(1.5),
+    paddingHorizontal: SHEET_PADDING,
+    paddingTop: theme.spacing(2),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
-  },
-  button: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing(1.5),
-    paddingHorizontal: theme.spacing(2),
-    borderRadius: theme.radius.md,
-    minHeight: 48,
-  },
-  buttonPrimary: {
-    backgroundColor: theme.colors.primary,
-  },
-  buttonSecondary: {
-    backgroundColor: theme.colors.pageBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  buttonDisabled: {
-    backgroundColor: theme.colors.borderColor,
-    opacity: 0.5,
-  },
-  buttonIcon: {
-    marginLeft: theme.spacing(0.75),
-  },
-  buttonTextPrimary: {
-    color: 'white',
-    fontSize: theme.fontSizes.md,
-  },
-  buttonTextSecondary: {
-    color: theme.colors.headingText,
-    fontSize: theme.fontSizes.md,
+    borderTopColor: theme.colors.divider,
   },
 });
 

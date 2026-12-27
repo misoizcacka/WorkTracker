@@ -1,17 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, TouchableWithoutFeedback } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Modal, TouchableWithoutFeedback } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import moment from 'moment';
 import { theme } from '../../theme';
 import * as Haptics from 'expo-haptics';
-import { Card } from '../Card';
+import { Text } from '../Themed';
 
-const MONTHS = [
-  ['Jan', 'Feb', 'Mar'],
-  ['Apr', 'May', 'Jun'],
-  ['Jul', 'Aug', 'Sep'],
-  ['Oct', 'Nov', 'Dec'],
-];
+// Bottom sheet with radius.lg and spacing(2) padding: the month buttons follow its curve.
+const SHEET_PADDING = theme.spacing(2);
+const BUTTON_RADIUS = theme.nestedRadius(theme.radius.lg, SHEET_PADDING);
+
+const MONTH_ROWS = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [9, 10, 11]];
 
 interface CustomMonthPickerProps {
   isVisible: boolean;
@@ -36,6 +35,9 @@ const CustomMonthPicker: React.FC<CustomMonthPickerProps> = ({
     }
   }, [initialDate]);
 
+  // Month names in the app language (moment's locale follows the selected language).
+  const monthNames = moment.monthsShort();
+
   const handleMonthPress = (monthIndex: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const startDate = moment({ year: selectedYear, month: monthIndex }).startOf('month').toDate();
@@ -50,6 +52,8 @@ const CustomMonthPicker: React.FC<CustomMonthPickerProps> = ({
     return year > currentYear || (year === currentYear && month > currentMonth);
   };
 
+  const nextDisabled = selectedYear >= moment().year();
+
   return (
     <Modal
       animationType="fade"
@@ -60,53 +64,51 @@ const CustomMonthPicker: React.FC<CustomMonthPickerProps> = ({
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.centeredView}>
           <TouchableWithoutFeedback>
-            <Card style={styles.modalView}>
+            <View style={styles.sheet}>
+              <View style={styles.handle} />
               <View style={styles.yearSelector}>
                 <TouchableOpacity onPress={() => setSelectedYear(selectedYear - 1)} style={styles.arrow}>
-                  <Ionicons name="chevron-back" size={28} color={theme.colors.headingText} />
+                  <Ionicons name="chevron-back" size={22} color={theme.colors.headingText} />
                 </TouchableOpacity>
-                <Text style={styles.yearText}>{selectedYear}</Text>
+                <Text style={styles.yearText} fontType="bold">{selectedYear}</Text>
                 <TouchableOpacity
                   onPress={() => setSelectedYear(selectedYear + 1)}
                   style={styles.arrow}
-                  disabled={selectedYear >= moment().year()}
+                  disabled={nextDisabled}
                 >
                   <Ionicons
                     name="chevron-forward"
-                    size={28}
-                    color={selectedYear >= moment().year() ? theme.colors.disabledText : theme.colors.headingText}
+                    size={22}
+                    color={nextDisabled ? theme.colors.disabledText : theme.colors.headingText}
                   />
                 </TouchableOpacity>
               </View>
               <View style={styles.monthGrid}>
-                {MONTHS.map((row, rowIndex) => (
+                {MONTH_ROWS.map((row, rowIndex) => (
                   <View key={rowIndex} style={styles.monthRow}>
-                    {row.map((month, colIndex) => {
-                      const monthIndex = rowIndex * 3 + colIndex;
+                    {row.map((monthIndex) => {
                       const isSelected = selectedYear === moment(initialDate).year() && monthIndex === selectedMonth;
                       const isCurrentMonth = selectedYear === moment().year() && monthIndex === moment().month();
                       const isDisabled = isFuture(selectedYear, monthIndex);
 
                       return (
                         <TouchableOpacity
-                          key={month}
+                          key={monthIndex}
                           style={[
                             styles.monthButton,
+                            isCurrentMonth && styles.currentMonthButton,
                             isSelected && styles.selectedMonthButton,
-                            isCurrentMonth && styles.currentMonthIndicator,
                             isDisabled && styles.disabledMonthButton,
                           ]}
                           onPress={() => handleMonthPress(monthIndex)}
                           disabled={isDisabled}
+                          activeOpacity={0.8}
                         >
                           <Text
-                            style={[
-                              styles.monthText,
-                              isSelected && styles.selectedMonthText,
-                              isDisabled && styles.disabledMonthText,
-                            ]}
+                            style={[styles.monthText, isSelected && styles.selectedMonthText]}
+                            fontType={isSelected ? 'bold' : 'regular'}
                           >
-                            {month}
+                            {monthNames[monthIndex]}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -114,7 +116,7 @@ const CustomMonthPicker: React.FC<CustomMonthPickerProps> = ({
                   </View>
                 ))}
               </View>
-            </Card>
+            </View>
           </TouchableWithoutFeedback>
         </View>
       </TouchableWithoutFeedback>
@@ -128,69 +130,75 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
-  modalView: {
+  sheet: {
     borderTopLeftRadius: theme.radius.lg,
     borderTopRightRadius: theme.radius.lg,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    padding: theme.spacing(2),
+    padding: SHEET_PADDING,
     paddingBottom: theme.spacing(5),
     width: '100%',
     backgroundColor: theme.colors.cardBackground,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: theme.colors.divider,
+    marginBottom: theme.spacing(1),
   },
   yearSelector: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: theme.spacing(2),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    marginBottom: theme.spacing(2),
   },
   arrow: {
-    padding: theme.spacing(1),
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.pageBackground,
   },
   yearText: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    fontSize: theme.fontSizes.lg,
     color: theme.colors.headingText,
   },
   monthGrid: {
-    marginTop: theme.spacing(3),
+    gap: theme.spacing(1),
   },
   monthRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: theme.spacing(1.5),
+    gap: theme.spacing(1),
   },
+  // Choice buttons: white with the outline; the selected one is primaryMuted.
   monthButton: {
-    width: 80,
-    height: 50,
+    flex: 1,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.pageBackground,
+    borderRadius: BUTTON_RADIUS,
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+  },
+  currentMonthButton: {
+    borderColor: theme.colors.headingText,
   },
   selectedMonthButton: {
-    backgroundColor: theme.colors.secondary, // Red for selected
-  },
-  currentMonthIndicator: {
-    borderWidth: 2,
-    borderColor: theme.colors.secondary, // Red border for current month
+    backgroundColor: theme.colors.primaryMuted,
+    borderColor: theme.colors.primaryMuted,
   },
   disabledMonthButton: {
-    backgroundColor: theme.colors.pageBackground,
-    opacity: 0.5,
+    opacity: 0.4,
   },
   monthText: {
-    fontSize: 16,
-    fontWeight: '500',
+    fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
+    textTransform: 'capitalize',
   },
   selectedMonthText: {
-    color: 'white',
-  },
-  disabledMonthText: {
-    color: theme.colors.disabledText,
+    color: theme.colors.headingText,
   },
 });
 

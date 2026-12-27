@@ -17,7 +17,7 @@ import EditPersonModal from "../../components/EditPersonModal";
 import RemovePersonModal from "../../components/RemovePersonModal";
 import { Employee, Invite } from "../../types";
 import { Ionicons } from '@expo/vector-icons';
-import { Dropdown } from '../../components/Dropdown';
+import { SegmentedFilter } from '../../components/SegmentedFilter';
 import UserAvatar from "../../components/UserAvatar";
 import { useSession } from "../../context/AuthContext";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -54,6 +54,8 @@ export default function ManagerEmployees() {
   
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [page, setPage] = useState(1);
+  useEffect(() => { setPage(1); }, [searchTerm, statusFilter]);
   const [inviteModalVisible, setInviteModalVisible] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [removeModalVisible, setRemoveModalVisible] = useState(false);
@@ -284,6 +286,12 @@ export default function ManagerEmployees() {
     return nameMatch && statusMatch;
   });
 
+  // 25 rows per page; back to page 1 whenever the search or filter changes.
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pagedItems = filteredItems.slice(pageStart, pageStart + PAGE_SIZE);
+
   const statusOptions = [
     { label: t('manager.employees.filterAll'), value: 'All' },
     { label: t('manager.employees.filterActive'), value: 'Active' },
@@ -336,7 +344,7 @@ export default function ManagerEmployees() {
     if (employee.status === 'disabled') {
       actions.push({ key: 'enable', label: t('manager.employees.actionEnable'), icon: 'checkmark-circle-outline', tone: 'success', onPress: () => handleEnable(employee) });
     } else {
-      actions.push({ key: 'delete', label: t('manager.employees.actionDelete'), icon: 'trash-outline', tone: 'danger', onPress: () => handleDelete(employee) });
+      actions.push({ key: 'disable', label: t('manager.employees.actionDisable'), icon: 'ban-outline', tone: 'danger', onPress: () => handleDelete(employee) });
     }
     return actions;
   };
@@ -514,23 +522,20 @@ export default function ManagerEmployees() {
       <View style={styles.mainContentCard}>
         <View style={styles.headerControls}>
           <View style={styles.searchAndFilter}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder={t('manager.employees.searchPlaceholder')}
-              value={searchTerm}
-              onChangeText={setSearchTerm}
-              placeholderTextColor={theme.colors.bodyText}
-            />
-            <Dropdown
-              style={styles.filterDropdown}
-              placeholderStyle={styles.placeholderStyle}
-              selectedTextStyle={styles.selectedTextStyle}
-              data={statusOptions}
-              maxHeight={300}
-              labelField="label"
-              valueField="value"
+            <View style={styles.searchBox}>
+              <Ionicons name="search-outline" size={16} color={theme.colors.bodyText} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder={t('manager.employees.searchPlaceholder')}
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+                placeholderTextColor={theme.colors.disabledText}
+              />
+            </View>
+            <SegmentedFilter
+              options={statusOptions}
               value={statusFilter}
-              onChange={item => setStatusFilter(item.value)}
+              onChange={setStatusFilter}
             />
           </View>
           <View style={styles.headerStatsAndButton}>
@@ -618,17 +623,31 @@ export default function ManagerEmployees() {
         </View>
 
 
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={true} 
+        {/* Header stays in place; only the rows scroll. Wide tables also scroll sideways. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={true}
           contentContainerStyle={{ flexGrow: 1, minWidth: minTableContentWidth }}
-          style={{ zIndex: 1 }}
+          style={{ flex: 1, zIndex: 1 }}
         >
-          <View style={{ flexGrow: 1 }}>
+          <View style={{ flex: 1 }}>
             <TableHeader />
-            {employeesContext.loading && employees.length === 0 ? <SkeletonRows /> : filteredItems.map(renderEmployeeRow)}
+            <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator>
+              {employeesContext.loading && employees.length === 0 ? <SkeletonRows /> : pagedItems.map(renderEmployeeRow)}
+            </ScrollView>
           </View>
         </ScrollView>
+        {totalPages > 1 && (
+          <View style={styles.paginationBar}>
+            <Text style={styles.paginationText}>
+              {t('manager.employees.showingRange', { from: pageStart + 1, to: Math.min(pageStart + PAGE_SIZE, filteredItems.length), total: filteredItems.length })}
+            </Text>
+            <View style={styles.paginationActions}>
+              <Button type="outline" size="sm" title={t('manager.projects.previous')} onPress={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} />
+              <Button type="outline" size="sm" title={t('manager.projects.next')} onPress={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} />
+            </View>
+          </View>
+        )}
       </View>
       <InvitePersonModal
         visible={inviteModalVisible}
@@ -704,7 +723,19 @@ export default function ManagerEmployees() {
   );
 }
 
+const PAGE_SIZE = 25;
+
 const styles = StyleSheet.create({
+  paginationBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: theme.spacing(2),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.divider,
+  },
+  paginationText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  paginationActions: { flexDirection: 'row', gap: theme.spacing(1) },
   container: {
     flex: 1,
     backgroundColor: theme.colors.pageBackground,
@@ -816,30 +847,29 @@ const styles = StyleSheet.create({
   searchAndFilter: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: theme.spacing(1.5),
   },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 260,
+    height: 36,
+    paddingHorizontal: theme.spacing(1.5),
+    gap: theme.spacing(1),
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: theme.radius.pill,
+  },
+  // Borderless, so the Input component leaves its size alone and the box above draws the shape.
   searchInput: {
-    width: 250, // Adjusted width
-    height: 40, // Adjusted height
-    backgroundColor: theme.colors.pageBackground, // Lighter background for search input
-    borderColor: theme.colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing(2),
-    fontSize: theme.fontSizes.md,
-    marginRight: theme.spacing(1.5), // Adjusted margin
+    flex: 1,
+    height: '100%',
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.headingText,
+    ...Platform.select({ web: { outlineWidth: 0 } as any }),
   },
-  filterDropdown: {
-    width: 130, // Adjusted width
-    height: 40, // Adjusted height
-    backgroundColor: theme.colors.pageBackground, // Lighter background for dropdown
-    borderColor: theme.colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing(1),
-  },
-  placeholderStyle: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText },
-  selectedTextStyle: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
   headerStatsAndButton: { 
     flexDirection: 'row', 
     alignItems: 'center',

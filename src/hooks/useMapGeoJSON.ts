@@ -122,11 +122,7 @@ export const useMapGeoJSON = ({ assignments, locationEvents, reportDate }: UseMa
     // Sort all location events chronologically
     const sortedLocationEvents = [...locationEvents].sort((a, b) => 
       new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-    );
-
-    console.log('🗺️ Daily Report: Building trail from', sortedLocationEvents.length, 'location events');
-    console.log('🗺️ Daily Report: Assignments (work sessions):', assignments.length);
-
+    );
     if (sortedLocationEvents.length < 2) {
       return {
         type: 'FeatureCollection',
@@ -222,10 +218,7 @@ export const useMapGeoJSON = ({ assignments, locationEvents, reportDate }: UseMa
           coordinates: currentSegmentEvents.map(e => [e.lng, e.lat]),
         },
       });
-    }
-
-    console.log('🗺️ Created', features.length, 'trail segments (one per work session)');
-    return {
+    }    return {
       type: 'FeatureCollection',
       features: features,
     };

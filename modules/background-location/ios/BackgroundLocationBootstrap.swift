@@ -7,27 +7,15 @@ import UIKit
 public final class BackgroundLocationBootstrap: NSObject {
 
   @objc
-  public static func resumeIfNeeded() {
+  public static func handleLaunchOptions(_ launchOptions: [UIApplication.LaunchOptionsKey: Any]?) {
     // Register the BGAppRefreshTask handler BEFORE the app finishes launching.
     // BGTaskScheduler requires registration before any background task can fire.
     IOSBackgroundLocationManager.shared.registerBGTaskScheduler()
+
+    // Resume on every launch: after a relaunch for a significant location change or geofence
+    // transition (launchOptions[.location]) and after a normal launch while a work session is still
+    // open (e.g. the app was force-quit). resumeFromStoredState() does nothing without a session,
+    // and only re-registers regions that changed.
     IOSBackgroundLocationManager.shared.resumeFromStoredState()
-  }
-
-  @objc
-  public static func handleLaunchOptions(_ launchOptions: [UIApplication.LaunchOptionsKey: Any]?) {
-    // Register first, then resume.
-    IOSBackgroundLocationManager.shared.registerBGTaskScheduler()
-
-    // UIApplication.LaunchOptionsKey.location means iOS relaunched us specifically
-    // because a significant location change or geofence transition fired while
-    // the app was not running — resume immediately.
-    if launchOptions?[.location] != nil {
-      IOSBackgroundLocationManager.shared.resumeFromStoredState()
-    } else {
-      // Normal launch — still resume if a session was persisted (e.g. app was
-      // force-quit by the user but a work session is still technically open).
-      IOSBackgroundLocationManager.shared.resumeFromStoredState()
-    }
   }
 }

@@ -191,16 +191,14 @@ object AutoCheckOutManager {
     //  Confirmation 
 
     private suspend fun confirm(context: Context, sessionId: String) {
-        var target: AutoCheckOutSite? = null
-        var endMs = 0L
         var config: AutoCheckOutConfig? = null
 
-        // Serialized with auto check-in work.
+        // Atomic with stop(): a manual check-out either happens before (we see another or no
+        // session and do nothing) or after we stopped tracking. stopLock is held until our own
+        // TrackingStarter.stop() has run, so nothing can start or stop tracking in between.
         AutoCheckInManager.checkInMutex.withLock {
             val cfg = AutoCheckOutStore.config(context)
             if (cfg == null || !cfg.enabled) return
-            // Atomic with stop(): a manual check-out either happens before (we see another or no
-            // session and do nothing) or after we stopped tracking.
             synchronized(TrackingStarter.stopLock) {
                 if (!TrackingStarter.isTrackingSession(context) || TrackingStarter.currentSessionId(context) != sessionId) {
                     log(context, "Check-out of ${sessionId.take(8)} dropped: no longer tracked")
@@ -246,26 +244,23 @@ object AutoCheckOutManager {
                 AutoCheckInUploadWorker.enqueue(context)
                 log(context, "Checked out automatically at ${site.name}, end $endTime (session ${sessionId.take(8)})")
 
-                target = site
-                endMs = state.leftAt
+                // Send notification before stopping tracking to ensure it's delivered
+                AutoCheckInManager.notify(
+                    context, NOTIFICATION_ID_CHECKED_OUT,
+                    LocalizedStrings.get(context, "autoCheckedOutTitle"),
+                    LocalizedStrings.get(context, "autoCheckedOutBody", site.name, DateFormat.getTimeFormat(context).format(Date(state.leftAt)))
+                )
+                AutoCheckInEvents.emit(sessionId.lowercase(), "checked_out")
+
+                // Stop tracking (marks the auto check-in ended, clears the state, re-arms auto
+                // check-in). Still under stopLock (re-entrant), see above.
+                TrackingStarter.stop(context)
+
                 config = cfg
             }
         }
 
-        val site = target ?: return
         val cfg = config ?: return
-        
-        // Send notification before stopping tracking to ensure it's delivered
-        AutoCheckInManager.notify(
-            context, NOTIFICATION_ID_CHECKED_OUT,
-            LocalizedStrings.get(context, "autoCheckedOutTitle"),
-            LocalizedStrings.get(context, "autoCheckedOutBody", site.name, DateFormat.getTimeFormat(context).format(Date(endMs)))
-        )
-        AutoCheckInEvents.emit(sessionId.lowercase(), "checked_out")
-
-        // Stop tracking after notification is sent (marks the auto check-in ended, clears the state, re-arms auto check-in)
-        TrackingStarter.stop(context)
-
         // Upload now (auto check-ins first, so the session exists on the server); a retryable
         // result schedules the background worker.
         if (cfg.supabaseUrl.isBlank() || cfg.supabaseKey.isBlank()) return

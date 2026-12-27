@@ -3,7 +3,7 @@ import { StyleSheet, View, ScrollView, TouchableOpacity, Linking, Alert, Platfor
 import { Image } from '../../components/SecureImage';
 import { Text } from "../../components/Themed";
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Card } from "../../components/Card";
+import Constants from 'expo-constants';
 import { Button } from "../../components/Button";
 import { theme } from "../../theme";
 import AnimatedScreen from "../../components/AnimatedScreen";
@@ -19,6 +19,7 @@ import AnimatedToggleSwitch from "../../components/AnimatedToggleSwitch";
 import { supabase } from "../../utils/supabase";
 import Toast from 'react-native-toast-message';
 import ConfirmationModal from "../../components/ConfirmationModal";
+import { AUTOMATION_CONSENT_VERSION } from "../../services/consent";
 import {
   refreshAutoCheckIn,
   disableAutoCheckIn,
@@ -36,7 +37,7 @@ export default function WorkerAccountScreen() {
   const { bottom: tabBarHeight } = useSafeAreaInsets();
   const { signOut, user, userRole, userCompanyName, userCompanyId, deviceToken, deviceSecret } = useSession()!;
   const { profile, refetch: refetchProfile } = useEmployeeProfile();
-  const { activeWorkSession } = useAssignments();
+  const { activeWorkSession, syncLocalChanges } = useAssignments();
   const router = useRouter();
   const { t } = useTranslation();
   const [autoCheckinEnabled, setAutoCheckinEnabled] = useState(false);
@@ -130,7 +131,7 @@ export default function WorkerAccountScreen() {
             consent_type: isCheckIn
               ? (enabled ? 'auto_checkin' : 'auto_checkin_withdrawn')
               : (enabled ? 'auto_checkout' : 'auto_checkout_withdrawn'),
-            document_version: 'v1.0',
+            document_version: AUTOMATION_CONSENT_VERSION,
             company_id: profile.company_id,
             company_name: userCompanyName,
           });
@@ -181,7 +182,9 @@ export default function WorkerAccountScreen() {
     }
   };
 
-  const handleSignOut = () => {
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
     if (activeWorkSession) {
       Alert.alert(
         t('worker.account.cannotSignOut'),
@@ -190,7 +193,26 @@ export default function WorkerAccountScreen() {
       );
       return;
     }
-    signOut();
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      // Send hours, breaks and points still waiting on the phone; sign-out deletes the local copy.
+      try {
+        await syncLocalChanges();
+      } catch (err) {
+        console.warn('Sync before sign-out failed:', err);
+      }
+      const signedOut = await signOut();
+      if (!signedOut) {
+        Alert.alert(
+          t('worker.account.unsentTitle'),
+          t('worker.account.unsentMessage'),
+          [{ text: t('common.ok'), style: 'cancel' }]
+        );
+      }
+    } finally {
+      setIsSigningOut(false);
+    }
   };
 
   // Hidden diagnostic entry — triple-tap the version text at the bottom
@@ -210,8 +232,37 @@ export default function WorkerAccountScreen() {
     }
   };
 
-  const fullName = profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Member';
-  const displayRole = userRole ? userRole.charAt(0).toUpperCase() + userRole.slice(1) : 'Worker';
+  const fullName = profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || t('manager.dashboard.workerFallback');
+  const roleKey = userRole === 'owner' ? 'roleOwner' : userRole === 'manager' ? 'roleManager' : 'roleWorker';
+  const displayRole = t(`manager.employees.${roleKey}`);
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+
+  const links = [
+    { key: 'privacy', icon: 'shield-checkmark-outline' as const, label: t('worker.account.privacyPolicy'), url: 'https://koordinate.app/privacy' },
+    // Impressum, required by §5 DDG
+    { key: 'legal', icon: 'business-outline' as const, label: t('worker.account.legalNotice'), url: 'https://koordinate.app/legal-notice' },
+    { key: 'support', icon: 'help-circle-outline' as const, label: t('worker.account.support'), url: 'https://koordinate.app/support' },
+    { key: 'data', icon: 'document-text-outline' as const, label: t('worker.account.dataRights'), url: 'mailto:info@koordinate.app?subject=Data%20Request' },
+  ];
+
+  const automations = [
+    {
+      kind: 'checkIn' as Automation,
+      icon: 'enter-outline' as const,
+      label: t('worker.account.autoCheckin'),
+      description: t('worker.account.autoCheckinDescription'),
+      enabled: autoCheckinEnabled,
+      notice: autoCheckoutEnabled ? t('worker.account.autoCheckinNoticeWithCheckout') : t('worker.account.autoCheckinNotice'),
+    },
+    {
+      kind: 'checkOut' as Automation,
+      icon: 'exit-outline' as const,
+      label: t('worker.account.autoCheckout'),
+      description: t('worker.account.autoCheckoutDescription'),
+      enabled: autoCheckoutEnabled,
+      notice: t('worker.account.autoCheckoutNotice'),
+    },
+  ];
 
   return (
     <AnimatedScreen>
@@ -226,185 +277,116 @@ export default function WorkerAccountScreen() {
           </View>
 
           <View style={styles.content}>
-            {/* Profile Overview Card */}
-            <Card style={styles.profileCard}>
+            {/* Profile */}
+            <View style={styles.card}>
               <View style={styles.profileHeader}>
                 <View style={styles.avatarContainer}>
                   {profile?.public_avatar_url ? (
                     <Image source={{ uri: profile.public_avatar_url }} style={styles.avatarImage} />
                   ) : (
-                    <Ionicons name="person" size={40} color="white" />
+                    <Ionicons name="person" size={28} color={theme.colors.iconColor} />
                   )}
                 </View>
                 <View style={styles.profileInfo}>
-                  <Text style={styles.userName} fontType="bold">{fullName}</Text>
+                  <Text style={styles.userName} fontType="bold" numberOfLines={1}>{fullName}</Text>
                   <View style={styles.roleBadge}>
-                    <Text style={styles.roleBadgeText} fontType="bold">{displayRole.toUpperCase()}</Text>
+                    <Text style={styles.roleBadgeText} fontType="medium">{displayRole}</Text>
                   </View>
                 </View>
               </View>
 
-              <View style={styles.divider} />
-
-              <View style={styles.detailRow}>
-                <View style={styles.detailIcon}>
-                  <Ionicons name="keypad-outline" size={18} color={theme.colors.primary} />
+              {userCompanyName ? (
+                <View style={[styles.row, styles.rowDivider]}>
+                  <View style={styles.rowIcon}>
+                    <Ionicons name="business-outline" size={18} color={theme.colors.iconColor} />
+                  </View>
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowLabel}>{t('worker.account.company')}</Text>
+                    <Text style={styles.rowValue} fontType="bold">{userCompanyName}</Text>
+                  </View>
                 </View>
-                <View style={styles.detailContent}>
-                  <Text style={styles.detailLabel}>{t('worker.account.access')}</Text>
-                  <Text style={styles.detailValue} fontType="medium">{t('worker.account.accessDescription')}</Text>
+              ) : null}
+
+              <View style={[styles.row, styles.rowDivider]}>
+                <View style={styles.rowIcon}>
+                  <Ionicons name="keypad-outline" size={18} color={theme.colors.iconColor} />
+                </View>
+                <View style={styles.rowText}>
+                  <Text style={styles.rowLabel}>{t('worker.account.access')}</Text>
+                  <Text style={styles.rowValueSmall}>{t('worker.account.accessDescription')}</Text>
                 </View>
               </View>
-
-              {userCompanyName && (
-                <View style={styles.detailRow}>
-                  <View style={styles.detailIcon}>
-                    <Ionicons name="business-outline" size={18} color={theme.colors.primary} />
-                  </View>
-                  <View style={styles.detailContent}>
-                    <Text style={styles.detailLabel}>{t('worker.account.company')}</Text>
-                    <Text style={styles.detailValue} fontType="medium">{userCompanyName}</Text>
-                  </View>
-                </View>
-              )}
-            </Card>
-
-            {/* Language Picker */}
-            <Card style={styles.settingsCard}>
-              <View style={styles.settingsRow}>
-                <View style={styles.settingsLeft}>
-                  <Ionicons name="language-outline" size={18} color={theme.colors.primary} />
-                  <Text style={styles.settingsLabel} fontType="medium">{t('worker.account.language')}</Text>
-                </View>
-                <LanguagePicker />
-              </View>
-            </Card>
-
-            {/* Auto Check-In Toggle */}
-            <Card style={styles.settingsCard}>
-              <View style={styles.autoCheckinContainer}>
-                <View style={styles.autoCheckinHeader}>
-                  <View style={styles.autoCheckinLeft}>
-                    <View style={styles.autoCheckinIcon}>
-                      <Ionicons name="enter-outline" size={18} color={theme.colors.primary} />
-                    </View>
-                    <View style={styles.autoCheckinText}>
-                      <Text style={styles.autoCheckinLabel} fontType="medium">
-                        {t('worker.account.autoCheckin')}
-                      </Text>
-                      <Text style={styles.autoCheckinDescription}>
-                        {t('worker.account.autoCheckinDescription')}
-                      </Text>
-                    </View>
-                  </View>
-                  <AnimatedToggleSwitch
-                    isOn={autoCheckinEnabled}
-                    onToggle={(value: boolean) => handleAutomationToggle('checkIn', value)}
-                    disabled={isLoadingAutoCheckin}
-                  />
-                </View>
-                {autoCheckinEnabled && (
-                  <View style={styles.autoCheckinNotice}>
-                    <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary} />
-                    <Text style={styles.autoCheckinNoticeText}>
-                      {autoCheckoutEnabled ? t('worker.account.autoCheckinNoticeWithCheckout') : t('worker.account.autoCheckinNotice')}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </Card>
-
-            {/* Auto Check-Out Toggle */}
-            <Card style={styles.settingsCard}>
-              <View style={styles.autoCheckinContainer}>
-                <View style={styles.autoCheckinHeader}>
-                  <View style={styles.autoCheckinLeft}>
-                    <View style={styles.autoCheckinIcon}>
-                      <Ionicons name="exit-outline" size={18} color={theme.colors.primary} />
-                    </View>
-                    <View style={styles.autoCheckinText}>
-                      <Text style={styles.autoCheckinLabel} fontType="medium">
-                        {t('worker.account.autoCheckout')}
-                      </Text>
-                      <Text style={styles.autoCheckinDescription}>
-                        {t('worker.account.autoCheckoutDescription')}
-                      </Text>
-                    </View>
-                  </View>
-                  <AnimatedToggleSwitch
-                    isOn={autoCheckoutEnabled}
-                    onToggle={(value: boolean) => handleAutomationToggle('checkOut', value)}
-                    disabled={isLoadingAutoCheckin}
-                  />
-                </View>
-                {autoCheckoutEnabled && (
-                  <View style={styles.autoCheckinNotice}>
-                    <Ionicons name="information-circle-outline" size={16} color={theme.colors.primary} />
-                    <Text style={styles.autoCheckinNoticeText}>
-                      {t('worker.account.autoCheckoutNotice')}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </Card>
-
-            {/* Privacy Policy link */}
-            <TouchableOpacity
-              style={styles.privacyRow}
-              onPress={() => Linking.openURL('https://koordinate.app/privacy')}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="shield-checkmark-outline" size={16} color={theme.colors.primary} />
-              <Text style={styles.privacyText} fontType="regular">{t('worker.account.privacyPolicy')}</Text>
-              <Ionicons name="open-outline" size={14} color={theme.colors.disabledText} />
-            </TouchableOpacity>
-
-            {/* Legal Notice (Impressum, required by §5 DDG) */}
-            <TouchableOpacity
-              style={styles.privacyRow}
-              onPress={() => Linking.openURL('https://koordinate.app/legal-notice')}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="business-outline" size={16} color={theme.colors.primary} />
-              <Text style={styles.privacyText} fontType="regular">{t('worker.account.legalNotice')}</Text>
-              <Ionicons name="open-outline" size={14} color={theme.colors.disabledText} />
-            </TouchableOpacity>
-
-            {/* Help and support */}
-            <TouchableOpacity
-              style={styles.privacyRow}
-              onPress={() => Linking.openURL('https://koordinate.app/support')}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="help-circle-outline" size={16} color={theme.colors.primary} />
-              <Text style={styles.privacyText} fontType="regular">{t('worker.account.support')}</Text>
-              <Ionicons name="open-outline" size={14} color={theme.colors.disabledText} />
-            </TouchableOpacity>
-
-            {/* Data Rights */}
-            <TouchableOpacity
-              style={styles.privacyRow}
-              onPress={() => Linking.openURL('mailto:info@koordinate.app?subject=Data Request')}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="document-text-outline" size={16} color={theme.colors.primary} />
-              <Text style={styles.privacyText} fontType="regular">{t('worker.account.dataRights', { defaultValue: 'Your Data Rights (info@koordinate.app)' })}</Text>
-              <Ionicons name="open-outline" size={14} color={theme.colors.disabledText} />
-            </TouchableOpacity>
-
-            {/* Logout */}
-            <View style={styles.logoutContainer}>
-              <Button
-                title={t('worker.account.logOut')}
-                onPress={handleSignOut}
-                style={styles.logoutButton}
-                textStyle={styles.logoutButtonText}
-              />
             </View>
 
-            {/* Hidden diagnostic entry — triple-tap to unlock */}
+            {/* Settings: language and the two automatic settings */}
+            <View style={styles.card}>
+              <View style={styles.row}>
+                <View style={styles.rowIcon}>
+                  <Ionicons name="language-outline" size={18} color={theme.colors.iconColor} />
+                </View>
+                <Text style={[styles.rowTitle, styles.flex]} fontType="bold">{t('worker.account.language')}</Text>
+                <LanguagePicker />
+              </View>
+
+              {automations.map(item => (
+                <View key={item.kind} style={[styles.row, styles.rowDivider, styles.rowColumn]}>
+                  <View style={styles.rowInline}>
+                    <View style={styles.rowIcon}>
+                      <Ionicons name={item.icon} size={18} color={theme.colors.iconColor} />
+                    </View>
+                    <View style={styles.rowText}>
+                      <Text style={styles.rowTitle} fontType="bold">{item.label}</Text>
+                      <Text style={styles.rowValueSmall}>{item.description}</Text>
+                    </View>
+                    <AnimatedToggleSwitch
+                      isOn={item.enabled}
+                      onToggle={(value: boolean) => handleAutomationToggle(item.kind, value)}
+                      disabled={isLoadingAutoCheckin}
+                    />
+                  </View>
+                  {item.enabled && (
+                    <View style={styles.notice}>
+                      <Ionicons name="information-circle-outline" size={16} color={theme.colors.iconColor} />
+                      <Text style={styles.noticeText}>{item.notice}</Text>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+
+            {/* Legal and help links */}
+            <View style={styles.card}>
+              {links.map((link, index) => (
+                <TouchableOpacity
+                  key={link.key}
+                  style={[styles.row, index > 0 && styles.rowDivider]}
+                  onPress={() => Linking.openURL(link.url)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.rowIcon}>
+                    <Ionicons name={link.icon} size={18} color={theme.colors.iconColor} />
+                  </View>
+                  <Text style={[styles.rowTitle, styles.flex]} numberOfLines={2}>{link.label}</Text>
+                  <Ionicons name="open-outline" size={16} color={theme.colors.disabledText} />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Sign out: red text, like in the manager menu (red is for leaving / errors) */}
+            <Button
+              title={t('worker.account.logOut')}
+              type="outline"
+              size="lg"
+              onPress={handleSignOut}
+              loading={isSigningOut}
+              style={styles.logoutButton}
+              textStyle={styles.logoutButtonText}
+              icon={<Ionicons name="log-out-outline" size={18} color={theme.colors.danger} />}
+            />
+
+            {/* Hidden diagnostic entry: triple-tap the version */}
             <TouchableOpacity onPress={handleVersionTap} activeOpacity={1} style={styles.versionTap}>
-              <Text style={styles.versionText}>{t('worker.account.version', { version: '1.0' })}</Text>
+              <Text style={styles.versionText}>{t('worker.account.version', { version: appVersion })}</Text>
             </TouchableOpacity>
 
             {diagnosticUnlocked && (
@@ -412,7 +394,7 @@ export default function WorkerAccountScreen() {
                 style={styles.diagnosticsButton}
                 onPress={() => router.push('/(worker)/diagnostics')}
               >
-                <Ionicons name="pulse-outline" size={14} color={theme.colors.primary} />
+                <Ionicons name="pulse-outline" size={14} color={theme.colors.iconColor} />
                 <Text style={styles.diagnosticsButtonText} fontType="medium">{t('worker.account.locationDiagnostics')}</Text>
               </TouchableOpacity>
             )}
@@ -454,6 +436,10 @@ export default function WorkerAccountScreen() {
   );
 }
 
+// Cards are radius.lg with spacing(2) padding, so inner boxes get the nested radius (8).
+const CARD_PADDING = theme.spacing(2);
+const INNER_RADIUS = theme.nestedRadius(theme.radius.lg, CARD_PADDING);
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -471,30 +457,37 @@ const styles = StyleSheet.create({
     color: theme.colors.headingText,
   },
   subtitle: {
-    fontSize: theme.fontSizes.md,
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
-    marginTop: 2,
+    marginTop: 4,
   },
   content: {
     paddingHorizontal: theme.spacing(3),
+    gap: theme.spacing(2),
   },
-  profileCard: {
+  flex: {
+    flex: 1,
+  },
+  card: {
+    backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.lg,
-    padding: theme.spacing(3),
-    marginBottom: theme.spacing(2),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
+    paddingHorizontal: CARD_PADDING,
+    paddingVertical: theme.spacing(0.5),
   },
   profileHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: theme.spacing(2),
+    paddingVertical: theme.spacing(1.5),
   },
   avatarContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: theme.colors.primary,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: theme.colors.pageBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: theme.spacing(2),
@@ -508,110 +501,100 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   userName: {
-    fontSize: 20,
+    fontSize: theme.fontSizes.lg,
     color: theme.colors.headingText,
   },
   roleBadge: {
-    backgroundColor: theme.colors.primary + '15',
-    paddingHorizontal: theme.spacing(1),
-    paddingVertical: 2,
-    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.primaryMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: theme.radius.pill,
     alignSelf: 'flex-start',
     marginTop: 4,
   },
   roleBadgeText: {
-    fontSize: 10,
-    color: theme.colors.primary,
-    letterSpacing: 0.5,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: theme.colors.borderColor,
-    marginVertical: theme.spacing(2),
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: theme.spacing(2),
-  },
-  detailIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.primary + '10',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: theme.spacing(1.5),
-  },
-  detailContent: {
-    flex: 1,
-  },
-  detailLabel: {
-    fontSize: 12,
-    color: theme.colors.disabledText,
-    marginBottom: 2,
-  },
-  detailValue: {
-    fontSize: 14,
+    fontSize: theme.fontSizes.xs,
     color: theme.colors.headingText,
   },
-  settingsCard: {
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing(2),
-    marginBottom: theme.spacing(2),
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  settingsRow: {
+  // One setting or link per row; rows inside a card are split by light lines.
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: theme.spacing(0.5),
-    paddingHorizontal: theme.spacing(1),
+    gap: theme.spacing(1.5),
+    paddingVertical: theme.spacing(1.5),
   },
-  settingsLeft: {
+  rowColumn: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 0,
+  },
+  rowInline: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing(1.5),
   },
-  settingsLabel: {
-    fontSize: 14,
+  rowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.divider,
+  },
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.pageBackground,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  rowText: {
+    flex: 1,
+  },
+  rowLabel: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    marginBottom: 2,
+  },
+  rowTitle: {
+    fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
   },
-  privacyRow: {
+  rowValue: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+  },
+  rowValueSmall: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+    lineHeight: 18,
+    marginTop: 2,
+  },
+  notice: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: theme.spacing(1),
-    paddingVertical: theme.spacing(1.5),
-    paddingHorizontal: theme.spacing(1),
-    marginBottom: theme.spacing(1),
+    marginTop: theme.spacing(1.5),
+    padding: theme.spacing(1.5),
+    borderRadius: INNER_RADIUS,
+    backgroundColor: theme.colors.pageBackground,
   },
-  privacyText: {
+  noticeText: {
     flex: 1,
-    fontSize: 14,
-    color: theme.colors.primary,
-  },
-  logoutContainer: {
-    alignItems: 'center',
-    marginTop: theme.spacing(2),
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+    lineHeight: 18,
   },
   logoutButton: {
     width: '100%',
-    height: 50,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.danger,
+    marginTop: theme.spacing(1),
   },
   logoutButtonText: {
-    color: 'white',
-    fontSize: 15,
+    color: theme.colors.danger,
   },
   versionTap: {
     alignItems: 'center',
-    paddingVertical: theme.spacing(2),
-    marginTop: theme.spacing(1),
+    paddingVertical: theme.spacing(1),
   },
   versionText: {
-    fontSize: 11,
+    fontSize: theme.fontSizes.xs,
     color: theme.colors.disabledText,
   },
   diagnosticsButton: {
@@ -619,63 +602,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: theme.spacing(1.5),
+    paddingVertical: theme.spacing(1),
     marginBottom: theme.spacing(2),
   },
   diagnosticsButtonText: {
     fontSize: theme.fontSizes.sm,
-    color: theme.colors.primary,
-  },
-  autoCheckinContainer: {
-    paddingVertical: theme.spacing(1),
-    paddingHorizontal: theme.spacing(1),
-  },
-  autoCheckinHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  autoCheckinLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginRight: theme.spacing(2),
-  },
-  autoCheckinIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.primary + '10',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: theme.spacing(1.5),
-  },
-  autoCheckinText: {
-    flex: 1,
-  },
-  autoCheckinLabel: {
-    fontSize: 14,
-    color: theme.colors.headingText,
-    marginBottom: 2,
-  },
-  autoCheckinDescription: {
-    fontSize: 12,
-    color: theme.colors.disabledText,
-    lineHeight: 16,
-  },
-  autoCheckinNotice: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: theme.spacing(1),
-    marginTop: theme.spacing(2),
-    paddingTop: theme.spacing(2),
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
-  },
-  autoCheckinNoticeText: {
-    flex: 1,
-    fontSize: 12,
     color: theme.colors.bodyText,
-    lineHeight: 16,
   },
 });

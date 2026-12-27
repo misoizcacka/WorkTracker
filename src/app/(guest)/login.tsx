@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, ActivityIndicator, ScrollView, Platform, Dimensions, Image, Pressable, TouchableOpacity, Linking, useWindowDimensions } from 'react-native';
+import { useControlScale } from '../../components/controlScale';
 import { TextInput } from '../../components/Input';
 import { Feather } from '@expo/vector-icons';
 import { useRouter, Link } from 'expo-router';
@@ -13,8 +14,8 @@ import { GuestHeader } from '~/components/GuestHeader';
 import { supabase } from '../../utils/supabase';
 import { useSession } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
-import { InvitesContext } from '../../context/InvitesContext';
-import { normalizeInviteCode } from '../../utils/invites';
+import { InviteCodeCard } from '../../components/invite/InviteCodeCard';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { isEmailNotConfirmedError } from '../../utils/authErrors';
 
 const { width } = Dimensions.get('window');
@@ -23,7 +24,9 @@ export default function Login() {
   const { refreshUser, user, userRole } = useSession()!;
   const router = useRouter();
   const { t } = useTranslation();
-  const invitesContext = useContext(InvitesContext);
+  // Password boxes draw their own frame, so they take the same height and corners as other inputs.
+  const controlScale = useControlScale();
+  const passwordBoxSize = { height: controlScale.md.height, minHeight: controlScale.md.height, borderRadius: controlScale.radius };
   const { width } = useWindowDimensions();
   const isMobile = width < 640;
 
@@ -31,7 +34,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [inviteCode, setInviteCode] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string; general?: string }>({});
   const [showPaymentSuccessMessage, setShowPaymentSuccessMessage] = useState(false);
 
@@ -110,31 +112,7 @@ export default function Login() {
     }
   };
 
-  const handleContinueWithCode = async () => {
-    const normalizedCode = normalizeInviteCode(inviteCode);
-    if (normalizedCode.length < 6 || normalizedCode.length > 8) {
-      setErrors({ general: 'Enter the invite code from your manager (6–8 characters).' });
-      return;
-    }
-
-    setErrors({});
-    setIsSubmitting(true);
-
-    try {
-      const invite = await invitesContext?.getInviteByCode(normalizedCode);
-      if (!invite?.token) {
-        setErrors({ general: 'That invite code is invalid or has expired.' });
-        return;
-      }
-
-      router.push(`/join/${invite.token}`);
-    } catch (error: any) {
-      setErrors({ general: error.message || 'Could not validate that invite code.' });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
+  // On the phone, only workers sign in, with the invite code from their manager.
   if (Platform.OS !== 'web') {
     return (
       <AnimatedScreen>
@@ -143,43 +121,14 @@ export default function Login() {
             <Logo />
           </View>
 
-          <ScrollView contentContainerStyle={styles.scrollContent}>
-            <Card style={[styles.loginCard, styles.mobileCard]}>
-              <View style={styles.mobileIconShell}>
-                <Feather name="key" size={26} color={theme.colors.primary} />
-              </View>
-              <Text style={styles.title} fontType="bold">Worker Access</Text>
-              <Text style={styles.description} fontType="regular">
-                Enter the invite code from your manager to continue.
-              </Text>
-
-              {errors.general && (
-                <View style={styles.errorContainer}>
-                  <Text style={styles.errorText} fontType="regular">{errors.general}</Text>
-                </View>
-              )}
-
-              <TextInput
-                style={styles.inviteCodeInput}
-                value={inviteCode}
-                onChangeText={(value) => setInviteCode(normalizeInviteCode(value))}
-                placeholder="AB7K92"
-                autoCapitalize="characters"
-                autoCorrect={false}
-                maxLength={8}
-                placeholderTextColor={theme.colors.disabledText}
-              />
-
-              <Button size="lg"
-                onPress={handleContinueWithCode}
-                disabled={isSubmitting}
-                loading={isSubmitting}
-                title="Continue with Code"
-                style={styles.loginButton}
-                textStyle={styles.loginButtonText}
-              />
-            </Card>
-          </ScrollView>
+          <KeyboardAwareScrollView
+            bottomOffset={theme.spacing(10)}
+            contentContainerStyle={styles.nativeScrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <InviteCodeCard />
+          </KeyboardAwareScrollView>
         </View>
       </AnimatedScreen>
     );
@@ -228,7 +177,7 @@ export default function Login() {
 
             <View style={styles.inputGroup}>
               <Text style={styles.label} fontType="medium">{t('login.passwordPlaceholder')}</Text>
-              <View style={styles.passwordInputContainer}>
+              <View style={[styles.passwordInputContainer, passwordBoxSize]}>
                 <TextInput
                   style={styles.passwordInput}
                   placeholder="••••••••"
@@ -250,15 +199,13 @@ export default function Login() {
               {errors.password && <Text style={styles.fieldError} fontType="regular">{errors.password}</Text>}
             </View>
 
-            {Platform.OS === 'web' && (
-              <View style={styles.forgotPasswordContainer}>
-                <Link href="/(guest)/forgot-password" asChild>
-                  <TouchableOpacity>
-                    <Text style={styles.forgotPasswordLink} fontType="regular">{t('login.forgotPassword')}</Text>
-                  </TouchableOpacity>
-                </Link>
-              </View>
-            )}
+            <View style={styles.forgotPasswordContainer}>
+              <Link href="/(guest)/forgot-password" asChild>
+                <TouchableOpacity>
+                  <Text style={styles.forgotPasswordLink} fontType="regular">{t('login.forgotPassword')}</Text>
+                </TouchableOpacity>
+              </Link>
+            </View>
 
             <Button size="lg"
               onPress={handleLogin}
@@ -365,34 +312,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: theme.spacing(4),
   },
+  nativeScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: theme.spacing(3),
+    paddingBottom: theme.spacing(6),
+  },
   header: {
     alignItems: 'center',
-    paddingTop: theme.spacing(4),
+    paddingTop: theme.spacing(6),
     paddingBottom: theme.spacing(2),
     paddingHorizontal: theme.spacing(3),
-  },
-  mobileIconShell: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: theme.colors.primaryMuted,
-    alignSelf: 'center',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: theme.spacing(2),
-  },
-  inviteCodeInput: {
-    height: 54,
-    borderColor: theme.colors.cardBorder,
-    borderWidth: 1,
-    borderRadius: theme.radius.lg,
-    paddingHorizontal: theme.spacing(2),
-    fontSize: 22,
-    color: theme.colors.headingText,
-    backgroundColor: theme.colors.background,
-    letterSpacing: 4,
-    textAlign: 'center',
-    marginBottom: theme.spacing(2),
   },
   errorContainer: {
     backgroundColor: theme.colors.errorBackground,
@@ -449,7 +379,7 @@ const styles = StyleSheet.create({
   },
   passwordInput: {
     flex: 1,
-    height: 52,
+    height: '100%',
     paddingHorizontal: theme.spacing(2),
     fontSize: 16,
     color: theme.colors.headingText,

@@ -5,7 +5,7 @@ final class TrackingStateStore {
   static let shared = TrackingStateStore()
 
   //  App Group identifier 
-  // This MUST match the App Group you add in Xcode  Signing & Capabilities:
+  // This MUST match the App Group you add in Xcode > Signing & Capabilities:
   //   "group.app.koord.tracking"
   // Using an App Group UserDefaults suite means the state is accessible from
   // both the main app process AND the CLLocationManager delegate running in a
@@ -18,6 +18,7 @@ final class TrackingStateStore {
   private let defaults: UserDefaults
   private let decoder = JSONDecoder()
   private let encoder = JSONEncoder()
+  private let insideStateLock = NSLock()
 
   private enum Keys {
     static let workerId          = "bg.workerId"
@@ -81,11 +82,21 @@ final class TrackingStateStore {
 
   var supabaseConfig: SupabaseConfig? {
     get {
-      guard let data = defaults.data(forKey: Keys.supabaseConfig) else { return nil }
-      return try? decoder.decode(SupabaseConfig.self, from: data)
+      guard let data = defaults.data(forKey: Keys.supabaseConfig),
+            let stored = try? decoder.decode(SupabaseConfig.self, from: data) else { return nil }
+      if stored.accessToken != nil {
+        // Saved by an older build with the access token inside: rewrite it without.
+        let stripped = stored.withoutAccessToken()
+        if let strippedData = try? encoder.encode(stripped) {
+          defaults.set(strippedData, forKey: Keys.supabaseConfig)
+        }
+        return stripped
+      }
+      return stored
     }
     set {
-      if let newValue, let data = try? encoder.encode(newValue) {
+      // The access token is never persisted.
+      if let newValue, let data = try? encoder.encode(newValue.withoutAccessToken()) {
         defaults.set(data, forKey: Keys.supabaseConfig)
       } else {
         defaults.removeObject(forKey: Keys.supabaseConfig)
@@ -120,6 +131,9 @@ final class TrackingStateStore {
   }
 
   func updateInsideState(for assignmentId: String, isInside: Bool) {
+    // Read-modify-write of one dictionary: serialized, callers run on different threads.
+    insideStateLock.lock()
+    defer { insideStateLock.unlock() }
     var states = lastInsideStates
     states[assignmentId] = isInside
     lastInsideStates = states

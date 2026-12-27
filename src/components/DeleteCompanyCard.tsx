@@ -37,7 +37,7 @@ export default function DeleteCompanyCard() {
     setModalVisible(false);
     if (result.mode === 'deleted') {
       Toast.show({ type: 'success', text1: t('manager.deleteCompany.deletedToast') });
-      await signOut();
+      await signOut({ force: true });
       return;
     }
     if (result.mode === 'scheduled' && result.scheduledFor) {
@@ -84,6 +84,8 @@ export default function DeleteCompanyCard() {
             onPress={cancelDeletion}
             loading={cancelling}
             disabled={cancelling}
+            type="outline"
+            radius={theme.nestedRadius(theme.radius.xl, theme.spacing(3))}
             style={styles.button}
           />
         </View>
@@ -94,6 +96,7 @@ export default function DeleteCompanyCard() {
             title={t('manager.deleteCompany.deleteButton') as string}
             onPress={() => setModalVisible(true)}
             type="danger"
+            radius={theme.nestedRadius(theme.radius.xl, theme.spacing(3))}
             style={styles.button}
           />
         </View>
@@ -113,9 +116,13 @@ export default function DeleteCompanyCard() {
 }
 
 const styles = StyleSheet.create({
+  // Same section card as the rest of the account page; the red title marks it as the danger zone.
   card: {
-    marginBottom: theme.spacing(3),
-    borderColor: theme.colors.danger,
+    marginBottom: theme.spacing(2),
+    borderRadius: theme.radius.xl,
+    padding: theme.spacing(3),
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
   },
   title: {
     fontSize: theme.fontSizes.lg,

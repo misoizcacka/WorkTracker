@@ -30,7 +30,7 @@ export default function Impressum() {
 
         {/* Address */}
         <View style={styles.section}>
-          <Text style={styles.label} fontType="bold">Registered Address</Text>
+          <Text style={styles.label} fontType="bold">Address</Text>
           <Text style={styles.value} fontType="regular">Scharnweberstrasse 23</Text>
           <Text style={styles.value} fontType="regular">12459 Berlin</Text>
           <Text style={styles.value} fontType="regular">Germany</Text>

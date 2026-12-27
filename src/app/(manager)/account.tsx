@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from "react";
-import { View, StyleSheet, useWindowDimensions, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform, Linking } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Platform, Linking, Pressable } from 'react-native';
 import { Image } from '../../components/SecureImage';
 import { TextInput } from '../../components/Input';
 import { Text } from "../../components/Themed";
@@ -22,6 +22,7 @@ import { supabase } from "../../utils/supabase";
 import { LanguagePicker } from "../../components/LanguagePicker";
 import CountryFlag from '~/components/CountryFlag';
 import DeleteCompanyCard from "../../components/DeleteCompanyCard";
+import { PrivacySettingsCard } from "../../components/PrivacySettingsCard";
 
 const COUNTRY_NAMES: Record<string, string> = {
   DE: 'Germany', AT: 'Austria', NL: 'Netherlands', BE: 'Belgium', PL: 'Poland', SE: 'Sweden',
@@ -176,7 +177,7 @@ export default function ManagerAccount() {
       Toast.show({ 
         type: 'error', 
         text1: t('manager.account.errPasswordRequired'), 
-        text2: 'Please enter your current password' 
+        text2: t('manager.account.errEnterCurrentPassword')
       });
       return;
     }
@@ -219,8 +220,8 @@ export default function ManagerAccount() {
       if (signInError) {
         Toast.show({ 
           type: 'error', 
-          text1: 'Current Password Incorrect', 
-          text2: 'The current password you entered is wrong.' 
+          text1: t('manager.account.errCurrentPasswordWrongTitle'),
+          text2: t('manager.account.errCurrentPasswordWrong')
         });
         return;
       }
@@ -287,7 +288,7 @@ export default function ManagerAccount() {
     );
   }
 
-  const roleLabel = profile?.role ? profile.role.toUpperCase() : 'MANAGER';
+  const roleLabel = profile?.role === 'owner' ? t('manager.account.roleOwner') : t('manager.account.roleManager');
   const isOwner = userRole === 'owner';
   const seatsUsed = employeesContext?.seatsUsed || 0;
   const seatLimit = employeesContext?.seatLimit || 0;
@@ -302,70 +303,73 @@ export default function ManagerAccount() {
           </Text>
         </View>
 
-        <View style={styles.accountContent}>
+        <View style={[styles.columns, isLargeScreen && styles.columnsLarge]}>
           <View style={styles.column}>
-            {/* 1. Profile Section */}
+            {/* Profile */}
             <Card style={styles.sectionCard}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={styles.sectionTitle} fontType="bold">{t('manager.account.profileDetails')}</Text>
-                <View style={styles.roleBadge}>
-                  <Text style={styles.roleBadgeText} fontType="bold">{roleLabel}</Text>
-                </View>
-              </View>
-
               <View style={styles.profileHeader}>
                 <View style={styles.avatarWrapper}>
                   {profile?.public_avatar_url ? (
                     <Image source={{ uri: profile.public_avatar_url }} style={styles.avatar} />
                   ) : (
                     <View style={styles.avatarPlaceholder}>
-                      <Ionicons name="person" size={40} color={theme.colors.bodyText} />
+                      <Ionicons name="person" size={32} color={theme.colors.bodyText} />
                     </View>
                   )}
-                  <TouchableOpacity 
-                    style={styles.editAvatarButton} 
-                    onPress={handleImagePickAndUpload} 
+                  <TouchableOpacity
+                    style={styles.editAvatarButton}
+                    onPress={handleImagePickAndUpload}
                     disabled={isUploadingAvatar}
+                    accessibilityLabel={t('manager.account.changePhoto')}
                   >
                     {isUploadingAvatar ? (
                       <ActivityIndicator size="small" color="white" />
                     ) : (
-                      <Ionicons name="camera" size={16} color="white" />
+                      <Ionicons name="camera" size={14} color="white" />
                     )}
                   </TouchableOpacity>
                 </View>
                 <View style={styles.profileMainInfo}>
-                  <Text style={styles.userName} fontType="bold">{profile?.full_name}</Text>
-                  <Text style={styles.userEmail}>{email}</Text>
+                  <Text style={styles.userName} fontType="bold" numberOfLines={1}>{profile?.full_name}</Text>
+                  <Text style={styles.userEmail} numberOfLines={1}>{email}</Text>
+                </View>
+                <View style={styles.roleBadge}>
+                  <Text style={styles.roleBadgeText} fontType="medium">{roleLabel}</Text>
                 </View>
               </View>
 
+              <View style={styles.divider} />
+
+              <Text style={styles.sectionTitle} fontType="bold">{t('manager.account.profileDetails')}</Text>
               <View style={styles.form}>
-                <View style={styles.inputGroup}>
+                <View>
                   <Text style={styles.label} fontType="bold">{t('manager.account.fullName')}</Text>
-                  <TextInput 
-                    style={styles.input} 
-                    value={name} 
-                    onChangeText={setName} 
+                  <TextInput
+                    style={styles.input}
+                    radius={INNER_RADIUS}
+                    value={name}
+                    onChangeText={setName}
                     placeholder={t('manager.account.fullNamePlaceholder') as string}
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
-                <View style={styles.inputGroup}>
+                <View>
                   <Text style={styles.label} fontType="bold">{t('manager.account.phoneNumber')}</Text>
-                  <TextInput 
-                    style={styles.input} 
-                    value={phone} 
-                    onChangeText={setPhone} 
-                    keyboardType="phone-pad" 
+                  <TextInput
+                    style={styles.input}
+                    radius={INNER_RADIUS}
+                    value={phone}
+                    onChangeText={setPhone}
+                    keyboardType="phone-pad"
                     placeholder={t('manager.account.phoneNumberPlaceholder') as string}
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
-                <View style={styles.inputGroup}>
+                <View>
                   <Text style={styles.label} fontType="bold">{t('manager.account.emailAddress')}</Text>
-                  <TextInput 
+                  <TextInput
                     style={styles.input}
+                    radius={INNER_RADIUS}
                     value={email}
                     onChangeText={setEmail}
                     keyboardType="email-address"
@@ -374,146 +378,127 @@ export default function ManagerAccount() {
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
-                
-                <Button 
+              </View>
+              <View style={styles.cardActions}>
+                <Button
                   title={t('manager.account.saveChanges') as string}
-                  onPress={handleSaveProfileChanges} 
-                  disabled={isSavingProfile || isProfileLoading || isUploadingAvatar} 
-                  style={styles.primaryButton}
+                  onPress={handleSaveProfileChanges}
+                  disabled={isSavingProfile || isProfileLoading || isUploadingAvatar}
                   loading={isSavingProfile}
+                  radius={INNER_RADIUS}
                 />
               </View>
             </Card>
 
-            <View style={{ opacity: isOwner ? 1 : 0.55 }}>
-              <Card style={styles.sectionCard}>
-                <Text style={styles.sectionTitle} fontType="bold">{t('manager.account.companyProfile')}</Text>
-                <View style={styles.form}>
-                  <View style={styles.inputGroup}>
-                    <Text style={styles.label} fontType="bold">{t('manager.account.companyName')}</Text>
-                    <TextInput
-                      style={[styles.input, !isOwner && styles.disabledInput]}
-                      value={companyName}
-                      onChangeText={setCompanyName}
-                      editable={isOwner}
-                      placeholder={t('manager.account.companyNamePlaceholder') as string}
-                      placeholderTextColor={theme.colors.disabledText}
-                    />
-                  </View>
-                  
-                  {/* Country Info */}
-                  {userCompanyCountry && (
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.label} fontType="bold">Country</Text>
-                      <View style={styles.countryDisplay}>
-                        <Text style={styles.countryFlag}>
-                          <CountryFlag isoCode={userCompanyCountry} size={theme.iconSizes.flag} />
-                        </Text>
-                        <Text style={styles.countryText} fontType="medium">
-                          {COUNTRY_NAMES[userCompanyCountry] || userCompanyCountry}
-                        </Text>
-                      </View>
+            {/* Company */}
+            <Card style={styles.sectionCard}>
+              <Text style={styles.sectionTitle} fontType="bold">{t('manager.account.companyProfile')}</Text>
+              <View style={styles.form}>
+                <View>
+                  <Text style={styles.label} fontType="bold">{t('manager.account.companyName')}</Text>
+                  <TextInput
+                    style={[styles.input, !isOwner && styles.disabledInput]}
+                    radius={INNER_RADIUS}
+                    value={companyName}
+                    onChangeText={setCompanyName}
+                    editable={isOwner}
+                    placeholder={t('manager.account.companyNamePlaceholder') as string}
+                    placeholderTextColor={theme.colors.disabledText}
+                  />
+                </View>
+                {userCompanyCountry && (
+                  <View>
+                    <Text style={styles.label} fontType="bold">{t('manager.account.country')}</Text>
+                    <View style={styles.readOnlyField}>
+                      <Text style={styles.countryFlag}>
+                        <CountryFlag isoCode={userCompanyCountry} size={theme.iconSizes.flag} />
+                      </Text>
+                      <Text style={styles.readOnlyText} fontType="medium">
+                        {COUNTRY_NAMES[userCompanyCountry] || userCompanyCountry}
+                      </Text>
                     </View>
-                  )}
-
+                  </View>
+                )}
+              </View>
+              {isOwner ? (
+                <View style={styles.cardActions}>
                   <Button
                     title={t('manager.account.update') as string}
                     onPress={handleSaveCompanyChanges}
-                    disabled={!isOwner || isSavingCompany || companyName === userCompanyName}
-                    style={styles.primaryButton}
+                    disabled={isSavingCompany || companyName === userCompanyName}
                     loading={isSavingCompany}
+                    radius={INNER_RADIUS}
                   />
                 </View>
-              </Card>
-            </View>
+              ) : (
+                <Text style={styles.ownerOnlyText}>{t('manager.account.errOnlyOwnerCanUpdate')}</Text>
+              )}
+            </Card>
+
+            <PrivacySettingsCard companyId={userCompanyId} isOwner={isOwner} />
           </View>
 
           <View style={styles.column}>
-            <View style={{ opacity: isOwner ? 1 : 0.6 }}>
-              <Card style={styles.sectionCard}>
-                <View style={styles.cardHeaderRow}>
-                  <Text style={styles.sectionTitle} fontType="bold">{t('manager.account.subscriptionBilling')}</Text>
-                  <Ionicons name="card-outline" size={20} color={theme.colors.primary} />
+            {/* Subscription */}
+            <Card style={styles.sectionCard}>
+              <Text style={styles.sectionTitle} fontType="bold">{t('manager.account.subscriptionBilling')}</Text>
+
+              {/* One reading instead of separate boxes: "6 / 8 seats in use" with the bar right under it. */}
+              <View style={styles.usageHeader}>
+                <View style={styles.usageMain}>
+                  <Text style={styles.usageBig} fontType="bold">{seatsUsed}</Text>
+                  <Text style={styles.usageOf} fontType="medium">/ {seatLimit}</Text>
+                  <Text style={styles.usageLabel}>{t('manager.account.seatsInUseLabel')}</Text>
                 </View>
+                <Text style={styles.usageValue} fontType="medium">{Math.round((seatsUsed / (seatLimit || 1)) * 100)}%</Text>
+              </View>
+              <View style={styles.progressBarBg}>
+                <View style={[styles.progressBarFill, { width: `${Math.min((seatsUsed / (seatLimit || 1)) * 100, 100)}%` }]} />
+              </View>
 
-                <View style={styles.subscriptionStats}>
-                  <View style={styles.subStatBox}>
-                    <Text style={styles.subStatValue} fontType="bold">{seatsUsed}</Text>
-                    <Text style={styles.subStatLabel}>{t('manager.account.activeWorkers')}</Text>
-                  </View>
-                  <View style={[styles.subStatBox, styles.subStatDivider]}>
-                    <Text style={styles.subStatValue} fontType="bold">{seatLimit}</Text>
-                    <Text style={styles.subStatLabel}>{t('manager.account.workerSeats')}</Text>
-                  </View>
-                </View>
-
-                <View style={styles.usageContainer}>
-                  <View style={styles.usageHeader}>
-                    <Text style={styles.usageLabel}>{t('manager.account.seatUtilization')}</Text>
-                    <Text style={styles.usageValue}>{Math.round((seatsUsed / (seatLimit || 1)) * 100)}%</Text>
-                  </View>
-                  <View style={styles.progressBarBg}>
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        { width: `${Math.min((seatsUsed / (seatLimit || 1)) * 100, 100)}%` }
-                      ]}
-                    />
-                  </View>
-                </View>
-
-                {userSubscriptionPeriodEnd && (
-                  <View style={styles.periodContainer}>
-                    <Ionicons name="time-outline" size={16} color={theme.colors.bodyText} />
-                    <Text style={styles.periodEndText}>
-                      {t('manager.account.nextRenewal')}: <Text fontType="bold" style={{ color: theme.colors.headingText }}>{moment(userSubscriptionPeriodEnd).format('MMMM D, YYYY')}</Text>
-                    </Text>
-                  </View>
-                )}
-
-                {userScheduledWorkerSeats !== null && userScheduledWorkerSeats !== undefined && (
-                  <View style={styles.periodContainer}>
-                    <Ionicons name="arrow-down-circle-outline" size={16} color={theme.colors.primary} />
-                    <Text style={styles.periodEndText}>
-                      {t('manager.account.scheduledSeats')}: <Text fontType="bold" style={{ color: theme.colors.headingText }}>{userScheduledWorkerSeats}</Text>
-                      {userScheduledChangeEffectiveAt ? ` ${t('manager.account.scheduledOn', { date: moment(userScheduledChangeEffectiveAt).format('MMMM D, YYYY') })}` : ''}
-                    </Text>
-                  </View>
-                )}
-
-                <Button
-                  title={t('manager.account.manageSubscription') as string}
-                  onPress={() => router.push('/(manager)/subscription/manage-subscription')}
-                  disabled={!isOwner}
-                  style={styles.manageSubButton}
-                />
-                {!isOwner && (
-                  <Text style={{ fontSize: 12, color: theme.colors.disabledText, marginTop: theme.spacing(1), textAlign: 'center' }}>
-                    {t('manager.account.ownerOnlyBilling')}
+              {userSubscriptionPeriodEnd && (
+                <View style={styles.infoLine}>
+                  <Ionicons name="time-outline" size={16} color={theme.colors.bodyText} />
+                  <Text style={styles.infoText}>
+                    {t('manager.account.nextRenewal')}: <Text fontType="medium" style={styles.infoStrong}>{moment(userSubscriptionPeriodEnd).format('D MMMM YYYY')}</Text>
                   </Text>
-                )}
-              </Card>
-            </View>
+                </View>
+              )}
+              {userScheduledWorkerSeats !== null && userScheduledWorkerSeats !== undefined && (
+                <View style={styles.infoLine}>
+                  <Ionicons name="arrow-down-circle-outline" size={16} color={theme.colors.bodyText} />
+                  <Text style={styles.infoText}>
+                    {t('manager.account.scheduledSeats')}: <Text fontType="medium" style={styles.infoStrong}>{userScheduledWorkerSeats}</Text>
+                    {userScheduledChangeEffectiveAt ? ` ${t('manager.account.scheduledOn', { date: moment(userScheduledChangeEffectiveAt).format('D MMMM YYYY') })}` : ''}
+                  </Text>
+                </View>
+              )}
 
-            {/* 4. Security */}
+              {isOwner ? (
+                <View style={styles.cardActions}>
+                  <Button
+                    type="outline"
+                    title={t('manager.account.manageSubscription') as string}
+                    onPress={() => router.push('/(manager)/subscription/manage-subscription')}
+                    radius={INNER_RADIUS}
+                    icon={<Ionicons name="card-outline" size={16} color={theme.colors.headingText} />}
+                  />
+                </View>
+              ) : (
+                <Text style={styles.ownerOnlyText}>{t('manager.account.ownerOnlyBilling')}</Text>
+              )}
+            </Card>
+
+            {/* Password */}
             <Card style={styles.sectionCard}>
               <Text style={styles.sectionTitle} fontType="bold">{t('manager.account.security')}</Text>
-              <View style={styles.securityItem}>
-                <View style={styles.securityInfo}>
-                  <View style={styles.securityIcon}>
-                    <Ionicons name="lock-closed-outline" size={20} color={theme.colors.primary} />
-                  </View>
-                  <View>
-                    <Text style={styles.securityTitle} fontType="medium">{t('manager.account.passwordLabel')}</Text>
-                    <Text style={styles.securitySubtitle}>{t('manager.account.passwordSubtitle')}</Text>
-                  </View>
-                </View>
-              </View>
+              <Text style={styles.cardIntro}>{t('manager.account.passwordSubtitle')}</Text>
               <View style={styles.form}>
-                <View style={styles.inputGroup}>
+                <View>
                   <Text style={styles.label} fontType="bold">{t('manager.account.currentPassword')}</Text>
                   <TextInput
                     style={styles.input}
+                    radius={INNER_RADIUS}
                     value={currentPassword}
                     onChangeText={setCurrentPassword}
                     secureTextEntry
@@ -521,10 +506,11 @@ export default function ManagerAccount() {
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
-                <View style={styles.inputGroup}>
+                <View>
                   <Text style={styles.label} fontType="bold">{t('manager.account.newPassword')}</Text>
                   <TextInput
                     style={styles.input}
+                    radius={INNER_RADIUS}
                     value={newPassword}
                     onChangeText={setNewPassword}
                     secureTextEntry
@@ -532,10 +518,11 @@ export default function ManagerAccount() {
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
-                <View style={styles.inputGroup}>
+                <View>
                   <Text style={styles.label} fontType="bold">{t('manager.account.confirmPassword')}</Text>
                   <TextInput
                     style={styles.input}
+                    radius={INNER_RADIUS}
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                     secureTextEntry
@@ -543,51 +530,54 @@ export default function ManagerAccount() {
                     placeholderTextColor={theme.colors.disabledText}
                   />
                 </View>
+              </View>
+              <View style={styles.cardActions}>
                 <Button
                   title={t('manager.account.updatePassword') as string}
                   onPress={handleUpdatePassword}
                   disabled={isSavingPassword}
-                  style={styles.primaryButton}
                   loading={isSavingPassword}
+                  radius={INNER_RADIUS}
                 />
               </View>
             </Card>
 
-            {/* 5. Preferences */}
+            {/* Preferences */}
             <Card style={styles.sectionCard}>
               <Text style={styles.sectionTitle} fontType="bold">{t('manager.account.preferences')}</Text>
               <View style={styles.preferenceRow}>
                 <View style={styles.preferenceInfo}>
-                  <Ionicons name="globe-outline" size={20} color={theme.colors.primary} />
-                  <View>
+                  <Ionicons name="globe-outline" size={20} color={theme.colors.iconColor} />
+                  <View style={styles.flexShrink}>
                     <Text style={styles.preferenceLabel} fontType="medium">{t('manager.account.language')}</Text>
                     <Text style={styles.preferenceSubtitle}>{t('manager.account.languageDesc')}</Text>
                   </View>
                 </View>
                 <LanguagePicker variant="row" />
               </View>
-              <TouchableOpacity
-                style={styles.preferenceRow}
+              <Pressable
+                style={(state: any) => [styles.preferenceRow, styles.preferenceRowLast, state.hovered && styles.preferenceRowHovered]}
                 onPress={() => Linking.openURL('https://koordinate.app/support')}
-                activeOpacity={0.7}
               >
                 <View style={styles.preferenceInfo}>
-                  <Ionicons name="help-circle-outline" size={20} color={theme.colors.primary} />
+                  <Ionicons name="help-circle-outline" size={20} color={theme.colors.iconColor} />
                   <Text style={styles.preferenceLabel} fontType="medium">{t('manager.account.support')}</Text>
                 </View>
                 <Ionicons name="open-outline" size={16} color={theme.colors.disabledText} />
-              </TouchableOpacity>
+              </Pressable>
             </Card>
 
-            {/* 6. Danger zone (owner only, the card hides itself for everyone else) */}
+            {/* Danger zone (owner only, the card hides itself for everyone else) */}
             <DeleteCompanyCard />
 
-            {/* 7. Logout */}
-            <Button 
-              title={t('manager.account.signOut') as string}
-              onPress={() => signOut()} 
-              style={styles.logoutButton}
-            />
+            <View style={styles.signOutRow}>
+              <Button
+                type="outline"
+                title={t('manager.account.signOut') as string}
+                onPress={() => signOut()}
+                icon={<Ionicons name="log-out-outline" size={16} color={theme.colors.headingText} />}
+              />
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -595,36 +585,15 @@ export default function ManagerAccount() {
   );
 }
 
+// Concentric corners: section cards are radius.xl with spacing(3) padding, so inner elements get 40 - 24 = 16.
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, theme.spacing(3));
+
 const styles = StyleSheet.create({
-  preferenceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: theme.spacing(1),
-  },
-  preferenceInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(1.5),
-  },
-  preferenceLabel: {
-    fontSize: 15,
-    color: theme.colors.headingText,
-  },
-  preferenceSubtitle: {
-    fontSize: 12,
-    color: theme.colors.disabledText,
-    marginTop: 2,
-  },
+  // Same width as the dashboard: centered, at most 1400px.
   scrollContent: {
+    paddingHorizontal: theme.spacing(2),
     paddingBottom: theme.spacing(4),
-    ...Platform.select({
-      web: {
-        maxWidth: 1200,
-        alignSelf: 'center',
-        paddingHorizontal: theme.spacing(4),
-      },
-    }),
+    ...Platform.select({ web: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingHorizontal: theme.spacing(4) } as any }),
   },
   centered: {
     flex: 1,
@@ -637,35 +606,17 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
   },
+  // Same header spacing as the other manager pages.
   pageHeader: {
     paddingVertical: theme.spacing(4),
-    paddingHorizontal: theme.spacing(2),
     alignItems: 'flex-start',
   },
-  pageTitle: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(0.5),
-  },
-  pageSubtitle: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.bodyText,
-  },
-  accountContent: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginHorizontal: -theme.spacing(2),
-  },
-  column: {
-    width: '100%',
-    paddingHorizontal: theme.spacing(2),
-    ...Platform.select({
-      web: {
-        width: '50%',
-      },
-    }),
-  },
+  pageTitle: { fontSize: theme.fontSizes.xl, color: theme.colors.headingText, marginBottom: theme.spacing(0.5) },
+  pageSubtitle: { fontSize: theme.fontSizes.lg, color: theme.colors.bodyText },
+  columns: { gap: theme.spacing(2) },
+  columnsLarge: { flexDirection: 'row', alignItems: 'flex-start' },
+  column: { flex: 1, minWidth: 0 },
+  flexShrink: { flexShrink: 1 },
   sectionCard: {
     marginBottom: theme.spacing(2),
     borderRadius: theme.radius.xl,
@@ -674,248 +625,115 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.cardBorder,
   },
-  sectionTitle: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(2),
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing(3),
-  },
-  roleBadge: {
-    backgroundColor: theme.colors.primary + '15',
-    paddingHorizontal: theme.spacing(1.5),
-    paddingVertical: theme.spacing(0.5),
-    borderRadius: theme.radius.pill,
-  },
-  roleBadgeText: {
-    fontSize: 10,
-    color: theme.colors.primary,
-    letterSpacing: 1,
-  },
-  profileHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: theme.spacing(4),
-  },
-  avatarWrapper: {
-    position: 'relative',
-    marginRight: theme.spacing(3),
-  },
-  avatar: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    borderWidth: 3,
-    borderColor: 'white',
-  },
+  sectionTitle: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText, marginBottom: theme.spacing(2) },
+  cardIntro: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, marginTop: -theme.spacing(1), marginBottom: theme.spacing(2) },
+  cardActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: theme.spacing(2.5) },
+  ownerOnlyText: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, marginTop: theme.spacing(2) },
+  divider: { height: 1, backgroundColor: theme.colors.divider, marginVertical: theme.spacing(2.5) },
+  // Profile header
+  profileHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(2) },
+  avatarWrapper: { position: 'relative' },
+  avatar: { width: 72, height: 72, borderRadius: 36 },
   avatarPlaceholder: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: theme.colors.pageBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: 'white',
   },
   editAvatarButton: {
     position: 'absolute',
-    bottom: 0,
-    right: 0,
+    bottom: -2,
+    right: -2,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: theme.colors.primary,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    borderWidth: 2,
+    borderColor: theme.colors.cardBackground,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'white',
   },
-  profileMainInfo: {
-    flex: 1,
+  profileMainInfo: { flex: 1, minWidth: 0 },
+  userName: { fontSize: theme.fontSizes.xl, color: theme.colors.headingText },
+  userEmail: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, marginTop: 2 },
+  roleBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: theme.colors.primaryMuted,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: theme.radius.pill,
   },
-  userName: {
-    fontSize: 22,
-    color: theme.colors.headingText,
-  },
-  userEmail: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    marginTop: 2,
-  },
-  form: {
-    gap: theme.spacing(2),
-  },
-  inputGroup: {
-    marginBottom: theme.spacing(1),
-  },
+  roleBadgeText: { fontSize: theme.fontSizes.xs, color: theme.colors.primary },
+  // Forms
+  form: { gap: theme.spacing(2) },
   label: {
     fontSize: theme.fontSizes.xs,
     color: theme.colors.bodyText,
     marginBottom: theme.spacing(1),
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   input: {
-    height: 48,
     backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing(2),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    fontSize: 16,
+    borderColor: theme.colors.cardBorder,
     color: theme.colors.headingText,
   },
-  disabledInput: {
-    backgroundColor: theme.colors.borderColor + '30',
-    color: theme.colors.disabledText,
-  },
-  inputHint: {
-    fontSize: 11,
-    color: theme.colors.disabledText,
-    marginTop: 4,
-    marginLeft: 4,
-  },
-  primaryButton: {
-    height: 52,
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.lg,
-    marginTop: theme.spacing(2),
-  },
-  manageSubButton: {
-    height: 52,
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.lg,
-  },
-  logoutButton: {
-    height: 52,
-    backgroundColor: theme.colors.danger,
-    borderRadius: theme.radius.lg,
-    marginTop: theme.spacing(1),
-  },
-  subscriptionStats: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing(2),
-    marginBottom: theme.spacing(3),
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  subStatBox: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  subStatDivider: {
-    borderLeftWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  subStatValue: {
-    fontSize: 24,
-    color: theme.colors.primary,
-  },
-  subStatLabel: {
-    fontSize: 11,
-    color: theme.colors.bodyText,
-    textTransform: 'uppercase',
-    marginTop: 4,
-  },
-  usageContainer: {
-    marginBottom: theme.spacing(2),
-  },
-  usageHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing(1),
-  },
-  usageLabel: {
-    fontSize: 13,
-    color: theme.colors.bodyText,
-  },
-  usageValue: {
-    fontSize: 13,
-    color: theme.colors.headingText,
-    fontWeight: 'bold',
-  },
-  progressBarBg: {
-    height: 8,
-    backgroundColor: theme.colors.borderColor,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: theme.colors.primary,
-  },
-  periodContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: theme.spacing(3),
-    paddingHorizontal: 4,
-  },
-  periodEndText: {
-    fontSize: 13,
-    color: theme.colors.bodyText,
-  },
-  securityItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: theme.spacing(1),
-  },
-  securityInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(2),
-  },
-  securityIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: theme.colors.primary + '10',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  securityTitle: {
-    fontSize: 16,
-    color: theme.colors.headingText,
-  },
-  securitySubtitle: {
-    fontSize: 12,
-    color: theme.colors.disabledText,
-  },
-  securityAction: {
-    paddingHorizontal: theme.spacing(2),
-    paddingVertical: theme.spacing(1),
-  },
-  securityActionText: {
-    fontSize: 12,
-    color: theme.colors.primary,
-    letterSpacing: 0.5,
-  },
-  countryDisplay: {
+  disabledInput: { color: theme.colors.disabledText },
+  readOnlyField: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing(1.5),
+    minHeight: 44,
+    paddingHorizontal: theme.spacing(2),
     backgroundColor: theme.colors.pageBackground,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    borderRadius: theme.radius.md,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: INNER_RADIUS,
+  },
+  readOnlyText: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
+  countryFlag: { width: theme.iconSizes.flag, height: theme.iconSizes.flag },
+  // Subscription
+  // Plain numbers in the card, like the totals on corrections (no boxes inside the card).
+  statsRow: { flexDirection: 'row', gap: theme.spacing(4), marginBottom: theme.spacing(2.5) },
+  statTile: {},
+  statValue: { fontSize: 24, color: theme.colors.headingText },
+  statLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 4 },
+  usageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: theme.spacing(1.25) },
+  usageMain: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1, flexWrap: 'wrap' },
+  usageBig: { fontSize: 28, color: theme.colors.headingText },
+  usageOf: { fontSize: theme.fontSizes.lg, color: theme.colors.bodyText },
+  usageLabel: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  usageValue: { fontSize: theme.fontSizes.sm, color: theme.colors.headingText },
+  progressBarBg: { height: 8, backgroundColor: theme.colors.cardBorder, borderRadius: theme.radius.pill, overflow: 'hidden' },
+  progressBarFill: { height: '100%', backgroundColor: theme.colors.primary, borderRadius: theme.radius.pill },
+  infoLine: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1), marginTop: theme.spacing(2) },
+  infoText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, flexShrink: 1 },
+  infoStrong: { color: theme.colors.headingText },
+  // Preferences
+  preferenceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(2),
     paddingVertical: theme.spacing(1.5),
-    paddingHorizontal: theme.spacing(2),
-    minHeight: 48,
+    paddingHorizontal: theme.spacing(1),
+    marginHorizontal: -theme.spacing(1),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
+    borderRadius: INNER_RADIUS,
   },
-  countryFlag: {
-    width: theme.iconSizes.flag,
-    height: theme.iconSizes.flag,
+  preferenceRowLast: {
+    borderBottomWidth: 0,
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  countryText: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-  },
+  preferenceRowHovered: { backgroundColor: theme.colors.pageBackground },
+  preferenceInfo: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1.5), flexShrink: 1 },
+  preferenceLabel: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
+  preferenceSubtitle: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, marginTop: 2 },
+  signOutRow: { flexDirection: 'row', justifyContent: 'flex-end' },
 });

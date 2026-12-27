@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import TermsDe from '../../components/legal/TermsDe';
 
-const LAST_UPDATED = '27 December 2026';
+const LAST_UPDATED = '28 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -65,7 +65,8 @@ export default function TermsOfService() {
         </Section>
 
         <Section title="2. Eligibility">
-          <P>You must be at least 18 years old and have the legal authority to enter into these Terms on behalf of yourself or your organisation. By registering, you confirm this.</P>
+          <P>The Service is offered only to businesses (entrepreneurs within the meaning of § 14 of the German Civil Code, BGB), such as companies and self-employed persons acting in their trade or profession. It is not offered to consumers.</P>
+          <P>You must be at least 18 years old and have the legal authority to enter into these Terms on behalf of your business. By registering, you confirm both.</P>
         </Section>
 
         <Section title="3. Your Account">
@@ -104,19 +105,19 @@ export default function TermsOfService() {
             Koordinate collects background GPS location data from workers who have the mobile app installed and are checked in to a work session. By deploying the Koordinate app to your workers, you confirm that:
           </P>
           <Li>Workers have been informed that their location is tracked during work sessions, in accordance with GDPR Art. 13.</Li>
-          <Li>You have a lawful basis under applicable employment law (e.g., §26 BDSG, or a works agreement) to conduct such monitoring.</Li>
+          <Li>You have a lawful basis for such monitoring (usually Art. 6(1)(b), (c) or (f) GDPR, together with any works agreement that applies).</Li>
           <Li>You have completed any consultation or negotiation with employee representatives that national law requires before introducing location monitoring. In Germany this may be a works agreement under §87 BetrVG; in Sweden, negotiation with the trade union under §§11–14 of the Co-Determination Act (MBL, 1976:580). This applies in particular to the live map and location replay features.</Li>
           <Li>Location data is used solely for workforce management purposes.</Li>
           <Li>You will provide workers with a copy of or reference to Koordinate's Privacy Policy upon request.</Li>
           
-          <Text style={styles.subheading} fontType="bold">Automatic Check-In (Optional)</Text>
+          <Text style={styles.subheading} fontType="bold">Automatic Check-In and Check-Out (Optional)</Text>
           <P>
-            Koordinate offers an optional automatic check-in feature that starts a work session when a worker's device enters a geofence (location boundary) of an assigned work site, without requiring the worker to open the app. If you deploy this feature to workers, you confirm that:
+            Koordinate offers an optional automatic check-in feature that starts a work session when a worker's device enters a geofence (location boundary) of a work site assigned to them for the day, without requiring the worker to open the app. On arrival the device takes one position reading to confirm it. Automatic check-out, also optional, ends the session about 5 minutes after the worker leaves the last site of the day. Each worker switches these features on in the app. If you deploy these features to workers, you confirm that:
           </P>
-          <Li>Workers have been separately informed about automatic check-in before it is used.</Li>
+          <Li>Workers have been separately informed about automatic check-in and check-out before they are used.</Li>
           <Li>You have your own lawful basis for this processing. The worker's opt-in in the app is an additional safeguard and should not be your only legal basis, because consent in an employment relationship is often not freely given.</Li>
-          <Li>Workers can switch automatic check-in off in the app at any time, can always check in manually instead, and will suffer no disadvantage for not using it.</Li>
-          <Li>The use of automatic check-in complies with applicable employment law, data protection law, and any works agreements.</Li>
+          <Li>Workers can switch these features off in the app at any time, can always check in and out manually instead, and will suffer no disadvantage for not using them.</Li>
+          <Li>The use of these features complies with applicable employment law, data protection law, and any works agreements.</Li>
         </Section>
 
         <Section title="7. Subscription and Payment">
@@ -129,7 +130,7 @@ export default function TermsOfService() {
 
         <Section title="8. Data Retention and Deletion">
           <P>
-            Raw GPS location data is automatically deleted after 90 days. Work session records (hours worked) are kept for 6 years after the end of the year in which they were recorded (or a different period based on your legal requirements) and are then made anonymous or deleted.
+            Raw GPS location data is automatically deleted after 90 days. Work session records (hours worked) are kept for 6 years after the end of the year in which they were recorded and are then made anonymous or deleted. If your legal obligations require a different period, tell us in writing at {CONTACT_EMAIL}.
           </P>
           <P>
             When your subscription ends, we delete your company data 90 days later, unless you request earlier deletion or an extension for data export. You can export your data from the app during this period, or ask us in writing for earlier deletion. Deleted data may remain in encrypted backups of our hosting provider for up to 90 days. Koordinate is not an archive: you are responsible for exporting and keeping any records the law requires you to keep, such as working-time and payroll records.

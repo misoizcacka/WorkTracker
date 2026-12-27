@@ -106,7 +106,8 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
           {/* Auth variant */}
           {variant === 'auth' && authAction === 'signin' && (
             <View style={styles.right}>
-              <Text style={styles.subtleText} fontType="regular">{t('guestHeader.alreadyHaveAccount')}</Text>
+              {/* On phones only the button fits next to the logo (German and Polish run long). */}
+              {!isMobile && <Text style={styles.subtleText} fontType="regular">{t('guestHeader.alreadyHaveAccount')}</Text>}
               <Link href="/(guest)/login" asChild>
                 <TouchableOpacity style={styles.ghostBtn}>
                   <Text style={styles.ghostBtnLabel} fontType="medium">{t('common.signIn')}</Text>
@@ -117,7 +118,7 @@ export function GuestHeader({ variant = 'content', authAction = 'signin', noMenu
 
           {variant === 'auth' && authAction === 'signup' && (
             <View style={styles.right}>
-              <Text style={styles.subtleText} fontType="regular">{t('guestHeader.noAccountYet')}</Text>
+              {!isMobile && <Text style={styles.subtleText} fontType="regular">{t('guestHeader.noAccountYet')}</Text>}
               <TouchableOpacity style={styles.ghostBtn} onPress={handleSignup}>
                 <Text style={styles.ghostBtnLabel} fontType="medium">{t('guestHeader.getStarted')}</Text>
               </TouchableOpacity>

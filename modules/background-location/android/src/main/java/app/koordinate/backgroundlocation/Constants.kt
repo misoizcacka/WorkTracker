@@ -74,22 +74,19 @@ object Constants {
     const val KEY_COMPANY_ID = "company_id"
     const val KEY_SUPABASE_URL = "supabase_url"
     const val KEY_SUPABASE_PUBLISHABLE_KEY = "supabase_publishable_key"
-    const val KEY_APP_PACKAGE_NAME = "app_package_name"
     const val KEY_LOCATION_NAME = "location_name"
-    const val KEY_LAST_LOCATION_EVENT_TIME = "last_location_event_time" // DEPRECATED: Use KEY_LAST_FUSED_EVENT_TIME instead
-    const val KEY_LAST_FUSED_EVENT_TIME = "last_fused_event_time" // Timestamp of last FusedLocationProvider event (for AlarmManager monitoring)
+    const val KEY_LAST_FUSED_EVENT_TIME = "last_fused_event_time" // Wall-clock time (ms) the last FusedLocationProvider fix arrived (for the alarm fallback)
     const val KEY_LAST_ALARM_EVENT_TIME = "last_alarm_event_time" // Timestamp of last AlarmManager fallback event (for diagnostics)
-    const val KEY_LAST_FORCE_CHECK_TIME = "last_force_check_time" // Timestamp of last periodic force-check (for 15-min verification)
+    const val KEY_TRACKING_MODE = "tracking_mode" // Current TrackingMode name of the service (for the alarm fallback threshold)
+    const val KEY_FGS_RESTART_BLOCKED_LOGGED = "fgs_restart_blocked_logged" // Watchdog restart refusal already logged this session
 
     // Geofencing constants
-    const val GEOFENCE_RADIUS_METERS = 150f // From frontend ACCEPTABLE_DISTANCE
-    const val GEOFENCE_EXPIRATION_IN_MILLISECONDS: Long = -1 // Geofence never expires
     const val GEOFENCE_PENDING_INTENT_REQUEST_CODE = 999
     const val GEOFENCE_NOTIFICATION_ID = 12345
+    const val MAX_SESSION_GEOFENCES = 100 // Android allows 100 geofences per app
 
     // Shared Preferences keys for geofencing data
     const val SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS = "geofence_assignments_json"
-    const val SHARED_PREFS_KEY_ACTIVE_GEOFENCE_ID = "active_geofence_id" // ID of the geofence currently being monitored
     const val SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE = "is_inside_geofence" // Boolean: true if worker is currently inside an assignment geofence
     const val SHARED_PREFS_KEY_IS_EXIT_PENDING = "is_exit_pending" // Boolean: true if exit is being verified with high-accuracy GPS
     const val KEY_IS_PASSIVE_MONITORING = "is_passive_monitoring" // Old passive-monitoring build only; AutoCheckInManager.arm() removes it

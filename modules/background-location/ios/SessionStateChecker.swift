@@ -24,7 +24,18 @@ final class SessionStateChecker {
   /// Cheap to call often: runs at most once per 15 min, only while a session is tracked.
   /// Holds background task time so it can finish with the app in the background.
   func checkIfDue() {
-    guard let request = beginIfDue() else { return }
+    guard let request = begin(force: false) else { return }
+    runInBackground(request)
+  }
+
+  /// Like checkIfDue(), but ignores the 15-min interval: on resume after a relaunch the session
+  /// may have been ended while the app was closed, so ask right away.
+  func checkNow() {
+    guard let request = begin(force: true) else { return }
+    runInBackground(request)
+  }
+
+  private func runInBackground(_ request: Request) {
     let task = BackgroundTask.begin("KoordSessionStateCheck")
     Task {
       await self.run(request)
@@ -35,14 +46,14 @@ final class SessionStateChecker {
 
   /// Same as checkIfDue(), but waits for the answer (BGAppRefreshTask handler).
   func checkIfDueAndWait() async {
-    guard let request = beginIfDue() else { return }
+    guard let request = begin(force: false) else { return }
     await run(request)
     finishRun()
   }
 
-  /// Returns the request if a check is due and marks it running, nil otherwise.
-  private func beginIfDue() -> Request? {
-    if let last = stateStore.lastSessionStateCheckAt {
+  /// Returns the request if a check is due (or `force`) and marks it running, nil otherwise.
+  private func begin(force: Bool) -> Request? {
+    if !force, let last = stateStore.lastSessionStateCheckAt {
       let elapsed = Date().timeIntervalSince(last)
       // A negative value means the clock was set back; check then.
       if elapsed >= 0 && elapsed < Self.interval { return nil }

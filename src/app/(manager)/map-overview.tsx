@@ -1,5 +1,5 @@
 import React, { useState, useContext, useMemo, useEffect } from 'react';
-import { View, StyleSheet, Image, FlatList, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, StyleSheet, FlatList, Pressable, Platform } from 'react-native';
 import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import { MapView } from '../../components/MapView';
@@ -11,12 +11,14 @@ import { theme } from '../../theme'; // Corrected import path
 import AnimatedScreen from '../../components/AnimatedScreen'; // Corrected import path
 import { Ionicons } from '@expo/vector-icons'; 
 import UserAvatar from '../../components/UserAvatar';
-import { Card } from '../../components/Card';
 import { useTranslation } from 'react-i18next';
 
 import { Employee } from '../../types';
 import { fetchLatestLocationForWorkers, LatestLocation } from '~/services/locationEvents';
 import { supabase } from '~/utils/supabase';
+
+// Concentric corners: panels are radius.lg with spacing(2) padding, so inner elements get 24 - 16 = 8.
+const PANEL_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
 
 export default function MapOverviewScreen() { 
   const { user } = useSession();
@@ -186,101 +188,77 @@ export default function MapOverviewScreen() {
     const isSelected = selectedWorkers.some(e => e.id === item.id);
     const locationData = workerLocations.find(l => l.worker_id === item.id);
     const hasGPSToday = workersWithGPSToday.has(item.id);
-    
-    // Calculate worker status based on GPS recency
+
+    // Worker status from how recent the last GPS point is
     const getWorkerStatus = () => {
       if (!hasGPSToday) {
-        return { status: 'no-data', color: '#9CA3AF', label: t('manager.mapOverview.statusNoLocationData') };
+        return { status: 'no-data', color: theme.colors.disabledText, label: t('manager.mapOverview.statusNoLocationData') };
       }
-      
       if (!locationData) {
         // Has GPS today but not loaded yet (not selected)
-        return { status: 'unknown', color: '#6B7280', label: t('manager.mapOverview.statusHasLocationData') };
+        return { status: 'unknown', color: theme.colors.iconColor, label: t('manager.mapOverview.statusHasLocationData') };
       }
-      
-      const lastSeenMs = new Date(locationData.timestamp).getTime();
-      const nowMs = Date.now();
-      const minutesAgo = (nowMs - lastSeenMs) / (1000 * 60);
-      
-      if (minutesAgo < 15) return { status: 'active', color: '#10B981', label: t('manager.mapOverview.statusActiveNow') };
-      if (minutesAgo < 120) return { status: 'recent', color: '#F59E0B', label: t('manager.mapOverview.statusRecentActivity') };
+      const minutesAgo = (Date.now() - new Date(locationData.timestamp).getTime()) / (1000 * 60);
+      if (minutesAgo < 15) return { status: 'active', color: theme.colors.success, label: t('manager.mapOverview.statusActiveNow') };
+      if (minutesAgo < 120) return { status: 'recent', color: theme.colors.warning, label: t('manager.mapOverview.statusRecentActivity') };
       return { status: 'earlier', color: '#F97316', label: t('manager.mapOverview.statusActiveEarlier') };
     };
-    
+
     const workerStatus = getWorkerStatus();
     const isDisabled = workerStatus.status === 'no-data';
 
     return (
-      <TouchableOpacity 
-        onPress={() => !isDisabled && handleWorkerPress(item)} 
+      <Pressable
+        onPress={() => handleWorkerPress(item)}
         disabled={isDisabled}
-        style={[
-          styles.workerItem, 
-          isSelected && styles.selectedWorkerItem,
-          isDisabled && styles.disabledWorkerItem
+        style={(state: any) => [
+          styles.listRow,
+          state.hovered && !isSelected && !isDisabled && styles.listRowHovered,
+          isSelected && styles.listRowSelected,
+          isDisabled && styles.listRowDisabled,
         ]}
-        activeOpacity={isDisabled ? 1 : 0.7}
       >
-          <Ionicons
-            name={isSelected ? "checkbox" : "square-outline"}
-            size={20}
-            color={isDisabled ? '#9CA3AF' : isSelected ? theme.colors.primary : theme.colors.bodyText}
-            style={styles.workerIcon}
-          />
-          <View style={styles.avatarContainer}>
-            <UserAvatar avatarUrl={item.avatar_url} size={40} style={isDisabled ? [styles.avatar, styles.disabledAvatar] : styles.avatar} />
-            {/* Status indicator dot */}
-            <View style={[styles.statusDot, { backgroundColor: workerStatus.color }]} />
-          </View>
-          <View style={styles.workerItemInfo}>
-            <Text 
-              style={[
-                styles.workerItemName, 
-                isSelected && styles.selectedWorkerText,
-                isDisabled && styles.disabledText
-              ]} 
-              fontType="medium"
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {item.full_name}
-            </Text>
-            {item.employee_number && (
-              <Text style={[styles.itemSubtext, isDisabled && styles.disabledText]} fontType="regular">
-                #{item.employee_number}
-              </Text>
-            )}
-            <Text 
-              style={[styles.workerStatusText, isDisabled && styles.disabledText]} 
-              fontType="regular"
-              numberOfLines={1}
-            >
-              {workerStatus.label}
-            </Text>
-          </View>
-          {/* Always render arrow container to reserve space */}
-          <View style={styles.arrowContainer}>
-            {isSelected && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
-          </View>
-      </TouchableOpacity>
+        <Ionicons
+          name={isSelected ? 'checkbox' : 'square-outline'}
+          size={20}
+          color={isSelected ? theme.colors.primary : theme.colors.bodyText}
+          style={styles.checkIcon}
+        />
+        <View style={styles.avatarContainer}>
+          <UserAvatar avatarUrl={item.avatar_url} size={40} />
+          <View style={[styles.statusDot, { backgroundColor: workerStatus.color }]} />
+        </View>
+        <View style={styles.rowInfo}>
+          <Text style={[styles.rowName, isSelected && styles.rowNameSelected]} fontType="medium" numberOfLines={1}>
+            {item.full_name}
+          </Text>
+          <Text style={styles.rowSub} fontType="regular" numberOfLines={1}>
+            {item.employee_number ? `#${item.employee_number} · ` : ''}{workerStatus.label}
+          </Text>
+        </View>
+      </Pressable>
     );
   };
 
   const renderProjectItem = ({ item }: { item: Project }) => {
     const isSelected = selectedProjects.some(p => p.id === item.id);
     return (
-      <TouchableOpacity onPress={() => handleProjectPress(item)} activeOpacity={0.7}>
-        <View style={[styles.projectItemContainer, isSelected && styles.projectItemSelected]}>
-          <View style={[styles.projectColorBar, { backgroundColor: item.color || theme.colors.secondary }]} />
-          <View style={styles.itemInfo}>
-            <Text style={styles.itemName} fontType="medium" numberOfLines={1}>{item.name}</Text>
-            {item.address ? (
-              <Text style={styles.itemSubtitle} fontType="regular" numberOfLines={1}>{item.address}</Text>
-            ) : null}
-          </View>
-          {isSelected && <Ionicons name="checkmark-circle" size={18} color={theme.colors.primary} style={{ marginRight: theme.spacing(1.5) }} />}
+      <Pressable
+        onPress={() => handleProjectPress(item)}
+        style={(state: any) => [styles.listRow, state.hovered && !isSelected && styles.listRowHovered, isSelected && styles.listRowSelected]}
+      >
+        <Ionicons
+          name={isSelected ? 'checkbox' : 'square-outline'}
+          size={20}
+          color={isSelected ? theme.colors.primary : theme.colors.bodyText}
+          style={styles.checkIcon}
+        />
+        <View style={[styles.projectDot, { backgroundColor: item.color || theme.colors.primary }]} />
+        <View style={styles.rowInfo}>
+          <Text style={[styles.rowName, isSelected && styles.rowNameSelected]} fontType="medium" numberOfLines={1}>{item.name}</Text>
+          {item.address ? <Text style={styles.rowSub} fontType="regular" numberOfLines={1}>{item.address}</Text> : null}
         </View>
-      </TouchableOpacity>
+      </Pressable>
     );
   };
 
@@ -359,16 +337,18 @@ export default function MapOverviewScreen() {
         <Text style={styles.pageTitle} fontType="bold">{t('manager.mapOverview.title')}</Text>
         <Text style={styles.pageSubtitle}>{t('manager.mapOverview.subtitle')}</Text>
       </View>
+      {/* Three separate cards on the gray page, like worker assignments. */}
       <View style={styles.mainContentCard}>
         <View style={styles.mainLayout}>
-          <View style={styles.leftPanel}>
+          <View style={[styles.panel, styles.sidePanel]}>
             <Text style={styles.panelTitle} fontType="medium">{t('manager.mapOverview.workers')}</Text>
             <TextInput
               style={styles.searchInput}
+              radius={PANEL_INNER_RADIUS}
               placeholder={t('manager.mapOverview.searchWorkers')}
               value={searchTerm}
               onChangeText={setSearchTerm}
-              placeholderTextColor="#999"
+              placeholderTextColor={theme.colors.disabledText}
             />
             <FlatList
               data={filteredWorkers}
@@ -378,13 +358,14 @@ export default function MapOverviewScreen() {
             />
           </View>
 
-          <View style={styles.centerPanel}>
+          <View style={[styles.panel, styles.mapPanel]}>
             {selectedWorkers.length === 0 ? (
-              <Card style={styles.emptyMapCard}>
+              <View style={styles.emptyMap}>
+                <Ionicons name="map-outline" size={32} color={theme.colors.disabledText} />
                 <Text style={styles.emptyMapText} fontType="regular">
                   {t('manager.mapOverview.selectWorkerHint')}
                 </Text>
-              </Card>
+              </View>
             ) : (
               <MapView
                 initialRegion={mapInitialRegion}
@@ -394,14 +375,15 @@ export default function MapOverviewScreen() {
             )}
           </View>
 
-          <View style={styles.rightPanel}>
+          <View style={[styles.panel, styles.sidePanel]}>
             <Text style={styles.panelTitle} fontType="medium">{t('manager.mapOverview.projects')}</Text>
             <TextInput
               style={styles.searchInput}
+              radius={PANEL_INNER_RADIUS}
               placeholder={t('manager.mapOverview.searchProjects')}
               value={searchTermProject}
               onChangeText={setSearchTermProject}
-              placeholderTextColor="#999"
+              placeholderTextColor={theme.colors.disabledText}
             />
             <FlatList
               data={filteredProjects} 
@@ -420,24 +402,8 @@ export default function MapOverviewScreen() {
 const styles = StyleSheet.create({
   mainContentCard: {
     flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    overflow: 'hidden',
     marginHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-      },
-      native: {
-        elevation: 6,
-      },
-    }),
   },
   pageHeader: {
     paddingVertical: theme.spacing(4),
@@ -457,37 +423,29 @@ const styles = StyleSheet.create({
   mainLayout: {
     flex: 1,
     flexDirection: 'row',
+    gap: theme.spacing(2),
   },
-  leftPanel: {
-    width: 280,
+  panel: {
     backgroundColor: theme.colors.cardBackground,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.borderColor,
-    padding: theme.spacing(2),
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
   },
-  centerPanel: {
-    flex: 1,
-    backgroundColor: theme.colors.cardBackground, 
-  },
-  emptyMapCard: {
+  sidePanel: { width: 280, padding: theme.spacing(2) },
+  mapPanel: { flex: 1 },
+  emptyMap: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    margin: theme.spacing(3),
+    gap: theme.spacing(1.5),
     padding: theme.spacing(3),
   },
   emptyMapText: {
     color: theme.colors.bodyText,
-    fontSize: 18,
+    fontSize: theme.fontSizes.md,
     textAlign: 'center',
     maxWidth: 320,
-  },
-  rightPanel: {
-    width: 280,
-    backgroundColor: theme.colors.cardBackground,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.borderColor,
-    padding: theme.spacing(2),
   },
   panelTitle: {
     fontSize: theme.fontSizes.lg,
@@ -495,46 +453,32 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing(2),
   },
   searchInput: {
-    height: theme.spacing(5),
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     borderWidth: 1,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
     backgroundColor: theme.colors.pageBackground,
     color: theme.colors.headingText,
   },
-  workerListContent: {
-    paddingBottom: theme.spacing(2),
-  },
-  projectListContent: {
-    paddingBottom: theme.spacing(2),
-  },
-  workerItem: {
+  workerListContent: { paddingBottom: theme.spacing(2) },
+  projectListContent: { paddingBottom: theme.spacing(2) },
+  // Lists you pick from: plain rows, gray on hover, primaryMuted when selected.
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: theme.spacing(1),
-    borderRadius: theme.radius.md,
+    padding: theme.spacing(1.25),
+    borderRadius: PANEL_INNER_RADIUS,
     marginBottom: theme.spacing(0.5),
-    backgroundColor: theme.colors.pageBackground,
+    backgroundColor: 'transparent',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  selectedWorkerItem: {
-    backgroundColor: theme.colors.primaryMuted,
-    borderColor: theme.colors.primary,
-    borderWidth: 1,
+  listRowHovered: { backgroundColor: theme.colors.pageBackground },
+  listRowSelected: { backgroundColor: theme.colors.primaryMuted },
+  listRowDisabled: {
+    opacity: 0.45,
+    ...Platform.select({ web: { cursor: 'default' } as any }),
   },
-  workerIcon: {
-    marginRight: theme.spacing(1),
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
-  avatarContainer: {
-    position: 'relative',
-    marginRight: theme.spacing(1),
-  },
+  checkIcon: { marginRight: theme.spacing(1) },
+  avatarContainer: { position: 'relative', marginRight: theme.spacing(1.25) },
   statusDot: {
     position: 'absolute',
     width: 12,
@@ -545,83 +489,10 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: theme.colors.cardBackground,
   },
-  workerItemInfo: { 
-    flex: 1,
-    paddingVertical: theme.spacing(0.5),
-    minWidth: 0, // Allow text to shrink
-  },
-  workerItemName: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-  },
-  itemSubtext: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-    marginTop: 2,
-  },
-  workerStatusText: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-    marginTop: theme.spacing(0.25),
-  },
-  arrowContainer: {
-    width: 16,
-    height: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: theme.spacing(0.5),
-  },
-  disabledWorkerItem: {
-    opacity: 0.5,
-    backgroundColor: theme.colors.background,
-  },
-  disabledAvatar: {
-    opacity: 0.6,
-  },
-  disabledText: {
-    color: theme.colors.bodyText,
-  },
-  projectColorBar: {
-    width: 4,
-    alignSelf: 'stretch',
-    borderTopLeftRadius: theme.radius.md,
-    borderBottomLeftRadius: theme.radius.md,
-  },
-  projectItemContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    marginBottom: theme.spacing(1),
-    overflow: 'hidden',
-  },
-  projectItemSelected: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.primaryMuted,
-  },
-  itemInfo: { 
-    flex: 1,
-    paddingVertical: theme.spacing(1.25),
-    paddingHorizontal: theme.spacing(1.5),
-  },
-  itemName: {
-    color: theme.colors.headingText,
-  },
-  selectedWorkerText: {
-    color: theme.colors.primary,
-  },
-  itemSubtitle: {
-    fontSize: 11,
-    color: theme.colors.bodyText,
-    marginTop: 2,
-  },
-  avatarPlaceholder: {
-    width: 40,
-    height: 40,
-    marginRight: theme.spacing(2),
-    textAlign: 'center',
-    lineHeight: 40,
-  },
+  projectDot: { width: 10, height: 10, borderRadius: 5, marginRight: theme.spacing(1.25) },
+  rowInfo: { flex: 1, minWidth: 0 },
+  rowName: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
+  rowNameSelected: { color: theme.colors.primary },
+  rowSub: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
+
 });

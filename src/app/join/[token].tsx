@@ -7,8 +7,10 @@ import { theme } from '../../theme';
 import { StoreButtons } from '../../components/StoreButtons';
 import { InvitesContext } from '../../context/InvitesContext';
 import { Invite } from '../../types';
+import { useTranslation } from 'react-i18next';
 
 function WebInviteRedirect({ token }: { token: string }) {
+  const { t } = useTranslation();
   useEffect(() => {
     if (!token || typeof window === 'undefined') {
       return;
@@ -37,16 +39,15 @@ function WebInviteRedirect({ token }: { token: string }) {
   return (
     <View style={styles.webContainer}>
       <ActivityIndicator size="large" color={theme.colors.primary} />
-      <Text style={styles.webTitle} fontType="bold">Opening Koordinate…</Text>
-      <Text style={styles.webSubtitle} fontType="regular">
-        If the app does not open automatically, install it and reopen this invite on your phone.
-      </Text>
+      <Text style={styles.webTitle} fontType="bold">{t('invite.webOpening')}</Text>
+      <Text style={styles.webSubtitle} fontType="regular">{t('invite.webOpeningHint')}</Text>
       <StoreButtons />
     </View>
   );
 }
 
 function WebJoinRoute({ token }: { token: string }) {
+  const { t } = useTranslation();
   const invitesContext = useContext(InvitesContext);
   const [invite, setInvite] = useState<Invite | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,13 +58,14 @@ function WebJoinRoute({ token }: { token: string }) {
       try {
         const fetchedInvite = await invitesContext?.getInviteByToken(token);
         if (!fetchedInvite) {
-          setError('This invite is invalid or has expired.');
+          setError(t('invite.codeInvalid'));
           return;
         }
 
         setInvite(fetchedInvite);
-      } catch (_e) {
-        setError('Could not load this invite.');
+      } catch (err) {
+        console.error('Loading invite failed:', err);
+        setError(t('invite.loadFailed'));
       } finally {
         setLoading(false);
       }
@@ -76,7 +78,7 @@ function WebJoinRoute({ token }: { token: string }) {
     return (
       <View style={styles.webContainer}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.webTitle} fontType="bold">Checking invite</Text>
+        <Text style={styles.webTitle} fontType="bold">{t('invite.checking')}</Text>
       </View>
     );
   }
@@ -84,8 +86,8 @@ function WebJoinRoute({ token }: { token: string }) {
   if (error || !invite) {
     return (
       <View style={styles.webContainer}>
-        <Text style={styles.webTitle} fontType="bold">Invite Unavailable</Text>
-        <Text style={styles.webSubtitle} fontType="regular">{error || 'This invite is no longer available.'}</Text>
+        <Text style={styles.webTitle} fontType="bold">{t('invite.unavailableTitle')}</Text>
+        <Text style={styles.webSubtitle} fontType="regular">{error || t('invite.invalid')}</Text>
       </View>
     );
   }
@@ -98,13 +100,14 @@ function WebJoinRoute({ token }: { token: string }) {
 }
 
 export default function JoinByTokenRoute() {
+  const { t } = useTranslation();
   const { token } = useLocalSearchParams<{ token: string }>();
 
   if (!token || Array.isArray(token)) {
     return (
       <View style={styles.webContainer}>
-        <Text style={styles.webTitle} fontType="bold">Invite Unavailable</Text>
-        <Text style={styles.webSubtitle} fontType="regular">This invite link is missing its token.</Text>
+        <Text style={styles.webTitle} fontType="bold">{t('invite.unavailableTitle')}</Text>
+        <Text style={styles.webSubtitle} fontType="regular">{t('invite.noToken')}</Text>
       </View>
     );
   }
@@ -125,14 +128,16 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.pageBackground,
   },
   webTitle: {
-    fontSize: 24,
+    fontSize: theme.fontSizes.xl,
     color: theme.colors.headingText,
     marginTop: theme.spacing(2),
     marginBottom: theme.spacing(1),
     textAlign: 'center',
   },
   webSubtitle: {
-    fontSize: 15,
+    fontSize: theme.fontSizes.md,
+    lineHeight: 21,
+    marginBottom: theme.spacing(3),
     color: theme.colors.bodyText,
     textAlign: 'center',
     maxWidth: 420,

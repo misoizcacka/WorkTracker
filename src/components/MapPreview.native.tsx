@@ -12,6 +12,8 @@ interface MapPreviewProps {
   longitude: number;
   radius?: number;
   height?: number;
+  /** Corner radius, e.g. theme.nestedRadius(...) inside a card. */
+  cornerRadius?: number;
 }
 
 export const MapPreview: React.FC<MapPreviewProps> = ({
@@ -19,13 +21,15 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
   longitude,
   radius = 150,
   height = 150,
+  cornerRadius,
 }) => {
   // Show ~3x the radius on each side
   const delta = (radius / 111320) * 6;
 
   return (
-    <View style={[styles.container, { height }]}>
+    <View style={[styles.container, { height }, cornerRadius !== undefined && { borderRadius: cornerRadius }]}>
       <MapView
+        key={`${latitude},${longitude}`}
         style={{ width: '100%', height }}
         initialRegion={{
           latitude,
@@ -55,7 +59,8 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     borderRadius: theme.radius.md,
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
 });

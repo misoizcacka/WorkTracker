@@ -3,13 +3,34 @@ import CoreLocation
 import UIKit
 import BackgroundTasks
 
+/// Session location tracking.
+///
+/// Threading: every CLLocationManager call and every change of the tracking state (currentMode,
+/// currentModeIsActive, trackingMode, shouldTreatNextLocationAsReconcile, the timers) happens on
+/// the main thread. Public entry points are called from Expo's module queue, Swift Tasks and
+/// BGTask handlers, so they hop to main (runOnMain / MainActor). The shared instance is first
+/// created at app launch on the main thread, so CoreLocation delivers delegate calls there.
 final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   static let shared = IOSBackgroundLocationManager()
 
   //  Liveness flag 
   // Mirrors Android's PeriodicLocationTrackingService.isRunning AtomicBoolean.
   // Read by getDiagnostics() to report whether the tracker is currently active.
-  private(set) static var isRunning: Bool = false
+  // Set and read from several threads, so guarded by a lock.
+  private static let runningLock = NSLock()
+  private static var runningFlag = false
+  private(set) static var isRunning: Bool {
+    get {
+      runningLock.lock()
+      defer { runningLock.unlock() }
+      return runningFlag
+    }
+    set {
+      runningLock.lock()
+      runningFlag = newValue
+      runningLock.unlock()
+    }
+  }
 
   //  BGTaskScheduler identifier 
   // Must be added to Info.plist under "Permitted background task scheduler identifiers":
@@ -17,12 +38,12 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   static let bgTaskIdentifier = "app.koordinate.location.refresh"
 
   //  Tracking intervals (mirrors Android Constants) 
-  // Active = worker travelling outside geofence   frequent updates
-  // Exit Pending = verifying exit with GPS        very frequent updates
-  // Passive = worker on site inside geofence      infrequent updates
+  // Active = worker travelling outside geofence: frequent updates
+  // Exit Pending = verifying exit with GPS: very frequent updates
+  // Passive = worker on site inside geofence: infrequent updates
   // Indoor passive = faster exit detection for WiFi-based locations
   private let activeInterval: TimeInterval  = 1 * 60   //  1 min (match Android)
-  private let exitPendingInterval: TimeInterval = 30   // 30 sec (EXIT_PENDING mode) 
+  private let exitPendingInterval: TimeInterval = 30   // 30 sec (EXIT_PENDING mode)
   private let passiveIndoorInterval: TimeInterval = 2 * 60   //  2 min (indoor - faster exit detection)
   private let passiveOutdoorInterval: TimeInterval = 5 * 60   //  5 min (outdoor - battery efficient)
 
@@ -30,6 +51,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   private let stateStore = TrackingStateStore.shared
   private let authenticator = DeviceAuthenticator()
 
+  // Main thread only (see the class comment).
   // nil = no location updates have been configured yet. Starting at .passive made the first
   // switchToMode(.passive) a no-op, so on-site check-ins never started location updates.
   private var currentMode: TrackingMode?
@@ -40,8 +62,6 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   private var shouldTreatNextLocationAsReconcile = false
   private var geofenceRetryScheduled = false
   private static let geofenceRetryDelay: TimeInterval = 60  // seconds between geofence re-registration retries
-  private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
-  private var notificationId = "koord.work.session"
 
   private override init() {
     super.init()
@@ -77,11 +97,15 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   func requestWhenInUseAuthorization() {
-    locationManager.requestWhenInUseAuthorization()
+    runOnMain { [weak self] in
+      self?.locationManager.requestWhenInUseAuthorization()
+    }
   }
 
   func requestAlwaysAuthorization() {
-    locationManager.requestAlwaysAuthorization()
+    runOnMain { [weak self] in
+      self?.locationManager.requestAlwaysAuthorization()
+    }
   }
 
   //  Start / Stop 
@@ -97,15 +121,20 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     geofenceAssignments: [GeofenceAssignment],
     sessionId: String = ""
   ) throws {
+    // Session tracking works with "When In Use" too: started in the foreground with
+    // allowsBackgroundLocationUpdates, it keeps running in the background. Region monitoring
+    // (session geofences, auto check-in) still needs "Always", see registerGeofences().
     let authStatus = locationManager.authorizationStatus
-    guard authStatus == .authorizedAlways else {
+    guard authStatus == .authorizedAlways || authStatus == .authorizedWhenInUse else {
       if authStatus == .notDetermined {
-        locationManager.requestAlwaysAuthorization()
+        runOnMain { [weak self] in
+          self?.locationManager.requestAlwaysAuthorization()
+        }
       }
       throw NSError(
         domain: "BackgroundLocation",
         code: 1,
-        userInfo: [NSLocalizedDescriptionKey: "Background location permission must be set to 'Always Allow'."]
+        userInfo: [NSLocalizedDescriptionKey: "Location permission is required to track the work session."]
       )
     }
 
@@ -122,11 +151,13 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     if !isSameSession {
       stateStore.clearModeState()
       stateStore.isPaused = false
-      currentMode = nil
     }
     // Automatic check-out: a new session id gets a fresh exit-detection state and today's date.
     AutoCheckOutManager.shared.sessionStarted(sessionId: sessionId)
 
+    // Regions of the session stored before this one (e.g. a shift ended while the app was closed),
+    // read before they are replaced. registerGeofences() removes them although a session is active.
+    let previousRegionIds = Set(stateStore.geofenceAssignments.map { $0.id })
     stateStore.sessionId   = sessionId
     stateStore.workerId    = workerId
     stateStore.assignmentId = assignmentId
@@ -150,18 +181,21 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     IOSBackgroundLocationManager.isRunning = true
 
     // On the main thread, queued in order with stop()'s and arm()'s region work.
+    let resetMode = !isSameSession
     runOnMain { [weak self] in
-      self?.registerGeofences(assignments: geofenceAssignments)
+      guard let self = self else { return }
+      if resetMode {
+        // A new session configures location updates from scratch.
+        self.currentMode = nil
+        self.currentModeIsActive = nil
+      }
+      self.registerGeofences(assignments: geofenceAssignments, staleIds: previousRegionIds)
+      self.switchToMode(self.initialMode())
+      self.locationManager.startMonitoringSignificantLocationChanges()
+      self.shouldTreatNextLocationAsReconcile = true
+      self.locationManager.requestLocation()
     }
 
-    switchToMode(initialMode())
-
-    locationManager.startMonitoringSignificantLocationChanges()
-    shouldTreatNextLocationAsReconcile = true
-    locationManager.requestLocation()
-
-    // Notification disabled — blue location indicator shows tracking status
-    // showForegroundNotification(locationName: supabaseConfig.locationName)
     scheduleBackgroundRefresh()
 
     LocationFileLogger.shared.info("Service", "Location tracking started: \(geofenceAssignments.count) geofences registered")
@@ -169,7 +203,15 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     flushPendingEvents()
   }
 
+  /// Resumes tracking of the stored session (app relaunch, end of a break, BG task, permission
+  /// granted again). Runs on the main thread; called from elsewhere it hops there.
   func resumeFromStoredState() {
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { [weak self] in
+        self?.resumeFromStoredState()
+      }
+      return
+    }
     guard stateStore.workerId != nil,
           stateStore.assignmentId != nil,
           stateStore.companyId != nil,
@@ -181,16 +223,25 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       LocationFileLogger.shared.info("Service", "Session is on a break - not resuming tracking.")
       return
     }
+    // "When In Use" only allows starting location updates while the app is in use. Relaunched in
+    // the background (BG task, launch without UI), keep the session stored: JS start() or
+    // didBecomeActive (reconcileCurrentState) resumes it in the foreground.
+    // Main thread (checked above), so the main-actor UIApplication state can be read here.
+    let appIsActive = MainActor.assumeIsolated { UIApplication.shared.applicationState == .active }
+    if locationManager.authorizationStatus == .authorizedWhenInUse, !appIsActive {
+      LocationFileLogger.shared.info("Service", "When In Use and app not active: tracking resumes when the app is opened.")
+      return
+    }
 
     IOSBackgroundLocationManager.isRunning = true
 
     // FORCE-SWIPE DETECTION: Check if tracking was interrupted
     let gapSeconds = stateStore.trackingGapSeconds
     if gapSeconds > 600 {  // > 10 minutes
-      LocationFileLogger.shared.warning("Service", " Tracking gap detected: \(gapSeconds)s since last update. Resuming from stored state after process kill.")
+      LocationFileLogger.shared.warning("Service", "Tracking gap detected: \(gapSeconds)s since last update. Resuming from stored state after process kill.")
       NSLog("IOSBackgroundLocationManager: Detected \(gapSeconds)s tracking gap - likely force-swiped")
     } else if gapSeconds > 0 {
-      LocationFileLogger.shared.info("Service", " Resuming tracking: \(gapSeconds)s gap (normal)")
+      LocationFileLogger.shared.info("Service", "Resuming tracking: \(gapSeconds)s gap (normal)")
     }
 
     registerGeofences(assignments: stateStore.geofenceAssignments)
@@ -206,14 +257,25 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
 
     scheduleBackgroundRefresh()
     flushPendingEvents()
+
+    // The session may have been ended elsewhere while the app was closed: ask the server now
+    // instead of waiting for the 15-min check. Stops tracking if it has ended.
+    SessionStateChecker.shared.checkNow()
     
     LocationFileLogger.shared.info("Service", "Location tracking resumed: \(stateStore.geofenceAssignments.count) geofences, mode: \(resumeMode.rawValue)")
   }
 
-  /// Mode to start in: If we have insideState for the current assignment, use that. Otherwise fall
-  /// back to the saved mode from before the kill (if any). If both are unknown, default to ACTIVE
-  /// (better to burn a bit more battery than miss an exit).
+  /// Mode to start in. An exit that was being verified (EXIT_PENDING) continues, with a fresh
+  /// 10-min limit. Otherwise, if we have insideState for the current assignment, use that.
+  /// Otherwise fall back to the saved mode from before the kill (if any). If both are unknown,
+  /// default to ACTIVE (better to burn a bit more battery than miss an exit).
   private func initialMode() -> TrackingMode {
+    // Relaunched during EXIT_PENDING: keep verifying. applyLocationConfiguration() starts a new
+    // 10-min timeout for it.
+    if stateStore.isExitPending {
+      return .exitPending
+    }
+
     // Prefer the inside/outside state over the saved mode: if iOS killed us while ACTIVE but we're
     // actually sitting inside a geofence, the first location update will confirm it and we'll switch
     // to PASSIVE. The reverse (saved PASSIVE but we're outside) would miss tracking movement.
@@ -233,8 +295,6 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
 
   func stop() {
     IOSBackgroundLocationManager.isRunning = false
-    currentMode = nil  // next start() must configure location updates again
-    currentModeIsActive = nil
     // Any end of tracking ends the automatic check-out detection for this session.
     AutoCheckOutManager.shared.sessionStopped()
     // Tracking for an automatic check-in's session has ended.
@@ -248,24 +308,26 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       AutoCheckInManager.shared.recordSiteVisited(assignmentId: assignmentId)
     }
     AutoCheckInManager.shared.recordSites(at: locationManager.location)
+    // The session's region identifiers, read before the state is cleared.
+    let sessionRegionIds = Set(stateStore.geofenceAssignments.map { $0.id })
     stateStore.clear()
     // Keep the device credentials while events are still queued. JS flushes right after
     // checkout; clearing here made that flush fail and the queue was lost.
     clearCredentialsIfQueueEmpty()
-    removeNotification()
     // Queued auto check-ins / check-outs still need the background retry without a session.
     if AutoCheckInDb.shared.hasPending() || AutoCheckInDb.shared.hasPendingCheckOuts() {
       scheduleBackgroundRefresh()
     } else {
       cancelBackgroundRefresh()
     }
-    endBackgroundTask()
 
     // stop() is called from Expo's background queue. CoreLocation and the periodic Timer (scheduled on the
     // main run loop) must be stopped on the main thread, otherwise the Timer may keep firing after check-out.
     // Queued in order with start()'s main-thread work, so a quick stop() then start() stays consistent.
     runOnMain { [weak self] in
       guard let self = self else { return }
+      self.currentMode = nil  // next start() must configure location updates again
+      self.currentModeIsActive = nil
       self.exitPendingTimeoutWork?.cancel()
       self.exitPendingTimeoutWork = nil
       self.periodicTimer?.invalidate()
@@ -273,7 +335,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       self.locationManager.showsBackgroundLocationIndicator = false
       self.locationManager.stopUpdatingLocation()
       self.locationManager.stopMonitoringSignificantLocationChanges()
-      for region in self.locationManager.monitoredRegions {
+      for region in self.locationManager.monitoredRegions
+      where self.isModuleRegion(region, knownIds: sessionRegionIds) {
         self.locationManager.stopMonitoring(for: region)
       }
       // Session over: watch for the next arrival at a site again (if auto check-in is on).
@@ -289,16 +352,19 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     guard stateStore.isSessionActive else { return false }
     stateStore.isPaused = true
     stateStore.isExitPending = false
+    // Don't leave EXIT_PENDING saved as the mode: a relaunch after the break would verify a stale exit.
+    stateStore.trackingMode = .passive
     IOSBackgroundLocationManager.isRunning = false
-    currentMode = nil  // resume() must configure location updates again
-    currentModeIsActive = nil
     // The worker may leave the site on a break: after it, automatic check-out needs a fresh
     // arrival at the last site before it can trigger.
     AutoCheckOutManager.shared.sessionStopped()
     LocationFileLogger.shared.info("Service", "Break started: location recording paused.")
+    let sessionRegionIds = Set(stateStore.geofenceAssignments.map { $0.id })
 
     runOnMain { [weak self] in
       guard let self = self else { return }
+      self.currentMode = nil  // resume() must configure location updates again
+      self.currentModeIsActive = nil
       self.exitPendingTimeoutWork?.cancel()
       self.exitPendingTimeoutWork = nil
       self.periodicTimer?.invalidate()
@@ -307,7 +373,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       self.locationManager.stopUpdatingLocation()
       self.locationManager.stopMonitoringSignificantLocationChanges()
       // Session regions only; auto check-in regions are not monitored during a session.
-      for region in self.locationManager.monitoredRegions {
+      for region in self.locationManager.monitoredRegions
+      where self.isModuleRegion(region, knownIds: sessionRegionIds) {
         self.locationManager.stopMonitoring(for: region)
       }
     }
@@ -338,17 +405,78 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     }
   }
 
+  /// Regions this module registers: auto check-in sites ("auto:" prefix) and session geofences
+  /// (identifier = assignment id, one of `knownIds`). Without a tracked session, any UUID region
+  /// also counts as ours (leftovers of earlier sessions whose ids are no longer stored). While a
+  /// session is tracked, a UUID region counts only if it is in `knownIds`, so regions of other
+  /// code in the app are not stopped then.
+  private func isModuleRegion(_ region: CLRegion, knownIds: Set<String> = []) -> Bool {
+    let id = region.identifier
+    if id.hasPrefix(AutoCheckInStore.regionIdPrefix) || knownIds.contains(id) {
+      return true
+    }
+    return !stateStore.isSessionActive && UUID(uuidString: id) != nil
+  }
+
   /// Clears the device credentials only when tracking is stopped and nothing is left to upload.
   /// Auto check-in / check-out need them to sign uploads later, so they stay while either is on.
+  /// A queue that can't be read counts as not empty.
   private func clearCredentialsIfQueueEmpty() {
     guard !IOSBackgroundLocationManager.isRunning else { return }
-    guard !AutoCheckInStore.shared.isEnabled, !AutoCheckInDb.shared.hasPending() else { return }
-    guard !AutoCheckOutStore.shared.isEnabled, !AutoCheckInDb.shared.hasPendingCheckOuts() else { return }
-    if LocationDbHelper.shared.unsyncedEventCount() == 0 {
+    guard !AutoCheckInStore.shared.isEnabled, !AutoCheckOutStore.shared.isEnabled else { return }
+    if LocationDbHelper.shared.unsyncedEventCountOrNil() == 0,
+       AutoCheckInDb.shared.queuedCount() == 0 {
       authenticator.clearCredentials()
     } else {
       NSLog("IOSBackgroundLocationManager: keeping device credentials until queued events are uploaded")
     }
+  }
+
+  //  Sign-out 
+
+  /// Called by JS only after getUnsentCount() returned 0. Stops session tracking, significant
+  /// changes and all of this module's regions (auto check-in included), cancels the BG task and
+  /// deletes everything stored locally: location events, auto check-ins/outs, their settings and
+  /// state, the device credentials, the tracking state and the log files. Safe to call when
+  /// parts are already empty.
+  func signOutCleanup() async {
+    // Settings first, so nothing re-arms auto check-in regions or restarts tracking meanwhile.
+    AutoCheckInStore.shared.clearAll()
+    AutoCheckOutManager.shared.sessionStopped()
+    AutoCheckOutStore.shared.clearAll()
+    let sessionRegionIds = Set(stateStore.geofenceAssignments.map { $0.id })
+    stateStore.clear()
+    IOSBackgroundLocationManager.isRunning = false
+    cancelBackgroundRefresh()
+
+    await MainActor.run {
+      self.currentMode = nil
+      self.currentModeIsActive = nil
+      self.shouldTreatNextLocationAsReconcile = false
+      self.exitPendingTimeoutWork?.cancel()
+      self.exitPendingTimeoutWork = nil
+      self.periodicTimer?.invalidate()
+      self.periodicTimer = nil
+      self.locationManager.showsBackgroundLocationIndicator = false
+      self.locationManager.stopUpdatingLocation()
+      self.locationManager.stopMonitoringSignificantLocationChanges()
+      for region in self.locationManager.monitoredRegions
+      where self.isModuleRegion(region, knownIds: sessionRegionIds) {
+        self.locationManager.stopMonitoring(for: region)
+      }
+    }
+    // Again after the main-thread stop: a fix handled before it may have written state meanwhile.
+    stateStore.clear()
+
+    // Under the flush lock, so a running flush or single push finishes first and no upload
+    // reads or marks rows while they are deleted.
+    await SupabaseService.withFlushLock { () -> Void in
+      LocationDbHelper.shared.deleteAllEvents()
+      AutoCheckInDb.shared.deleteAll()
+      self.authenticator.clearCredentials()
+    }
+    LocationFileLogger.shared.deleteAllLogs()
+    NSLog("IOSBackgroundLocationManager: sign-out cleanup done")
   }
 
   //  Automatic check-in support 
@@ -361,8 +489,9 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
 
   /// Registers the auto check-in regions if no session is tracked (checked here on the main thread,
   /// a session may have started since the caller looked). Without a session, every other region
-  /// is a leftover (e.g. of the old passive-monitoring build) and is removed too. An empty list
-  /// removes the auto check-in regions (a tracked session has none: start() replaces all regions).
+  /// of this module is a leftover (e.g. of the old passive-monitoring build) and is removed too. An
+  /// empty list removes the auto check-in regions (a tracked session has none: start() replaces
+  /// this module's regions).
   func armAutoCheckInRegions(_ regions: [CLCircularRegion]) {
     runOnMain { [weak self] in
       guard let self = self else { return }
@@ -370,7 +499,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
         NSLog("IOSBackgroundLocationManager: session started meanwhile, auto check-in regions stay off")
         return
       }
-      for region in self.locationManager.monitoredRegions {
+      for region in self.locationManager.monitoredRegions where self.isModuleRegion(region) {
         self.locationManager.stopMonitoring(for: region)
       }
       self.stateStore.clearLegacyPassiveState()
@@ -421,7 +550,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       "assignmentId":                stateStore.assignmentId ?? "",
       "unsyncedNativeEventCount":    unsyncedCount,
       "authorizationStatus":         authorizationStatus(),
-      // Seconds since last live location tick — gap > 600s means process was killed/force-swiped
+      // Seconds since last live location tick: gap > 600s means process was killed/force-swiped
       "trackingGapSeconds":          stateStore.trackingGapSeconds,
       // An arrival is being checked right now (before a session exists).
       "autoCheckInInProgress":       AutoCheckInManager.shared.isChecking,
@@ -431,15 +560,14 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   //  Public flush (called from JS) 
-  /// Flush unsynced native events to Supabase. Returns the number pushed.
+  /// Flush the native queues (auto check-ins, auto check-outs, location events) to Supabase and
+  /// delete sent data older than 7 days. Returns the number of location events pushed.
   func flushPendingEventsFromJS(supabaseUrl: String?, supabaseKey: String?) async -> Int {
-    // Prefer stored config (set during start()), fall back to JS-provided URL/key
-    let config: SupabaseConfig
-    if let stored = stateStore.supabaseConfig {
-      config = stored
-    } else if let url = supabaseUrl, let key = supabaseKey {
-      config = SupabaseConfig(url: url, key: key, locationName: nil, accessToken: nil)
-    } else {
+    // Prefer stored config (set during start()), then the JS-provided URL/key, then the auto
+    // check-in / check-out config.
+    guard let config = serverConfig(jsUrl: supabaseUrl, jsKey: supabaseKey) else {
+      // Nothing can be uploaded, but old sent data is still removed.
+      SupabaseService.purgeOldSentData()
       return 0
     }
     let service = SupabaseService(config: config, authenticator: authenticator)
@@ -449,36 +577,75 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     return flushed
   }
 
+  /// Server address for uploads: the tracked session's config, else the URL/key from JS (if
+  /// given), else the auto check-in config, else the auto check-out config. nil without any.
+  private func serverConfig(jsUrl: String? = nil, jsKey: String? = nil) -> SupabaseConfig? {
+    if let stored = stateStore.supabaseConfig {
+      return stored
+    }
+    if let url = jsUrl, let key = jsKey, !url.isEmpty, !key.isEmpty {
+      return SupabaseConfig(url: url, key: key, locationName: nil, accessToken: nil)
+    }
+    if let autoConfig = AutoCheckInStore.shared.config {
+      return SupabaseConfig(url: autoConfig.supabaseUrl, key: autoConfig.supabaseKey, locationName: nil, accessToken: nil)
+    }
+    if let checkOutConfig = AutoCheckOutStore.shared.config,
+       !checkOutConfig.supabaseUrl.isEmpty, !checkOutConfig.supabaseKey.isEmpty {
+      return SupabaseConfig(url: checkOutConfig.supabaseUrl, key: checkOutConfig.supabaseKey, locationName: nil, accessToken: nil)
+    }
+    return nil
+  }
+
   //  App Lifecycle 
 
   @objc
   private func handleAppBecameActive() {
     reconcileCurrentState()
-    
-    // Notification disabled — blue location indicator shows tracking status
-    // Re-show notification when app comes to foreground if session is active
-    // iOS dismisses local notifications when the app is opened, so we need to re-show it
-    // if stateStore.isSessionActive,
-    //    let locationName = stateStore.supabaseConfig?.locationName {
-    //   showForegroundNotification(locationName: locationName)
-    // }
   }
 
   //  Geofence registration 
 
-  private func registerGeofences(assignments: [GeofenceAssignment]) {
-    for region in locationManager.monitoredRegions {
-      locationManager.stopMonitoring(for: region)
+  /// Main thread. Brings this module's monitored regions in line with `assignments`: regions that
+  /// are still wanted and unchanged stay registered (re-registering all of them on every relaunch
+  /// reset iOS's region state), new or changed ones are added, the rest of this module's regions
+  /// are removed. Region monitoring needs "Always"; with "When In Use" none are registered.
+  private func registerGeofences(assignments: [GeofenceAssignment], staleIds: Set<String> = []) {
+    let hasAlways = locationManager.authorizationStatus == .authorizedAlways
+    // iOS caps monitored regions at 20 per app, same as Android's .prefix(20). Completed
+    // assignments are filtered first, so they don't take slots.
+    var wantedById: [String: CLCircularRegion] = [:]
+    if hasAlways {
+      for assignment in assignments.filter({ $0.status != "completed" }).prefix(20)
+      where wantedById[assignment.id] == nil {
+        let region = CLCircularRegion(
+          center: CLLocationCoordinate2D(latitude: assignment.latitude, longitude: assignment.longitude),
+          radius: assignment.radius,
+          identifier: assignment.id
+        )
+        region.notifyOnEntry = true
+        region.notifyOnExit  = true
+        wantedById[assignment.id] = region
+      }
     }
-    // iOS caps monitored regions at 20 per app — same as Android's .prefix(20)
-    for assignment in assignments.prefix(20) where assignment.status != "completed" {
-      let region = CLCircularRegion(
-        center: CLLocationCoordinate2D(latitude: assignment.latitude, longitude: assignment.longitude),
-        radius: assignment.radius,
-        identifier: assignment.id
-      )
-      region.notifyOnEntry = true
-      region.notifyOnExit  = true
+    // `staleIds`: regions of a replaced session; removed even while a session is tracked.
+    let knownIds = Set(assignments.map { $0.id }).union(staleIds)
+
+    var unchanged = Set<String>()
+    for region in locationManager.monitoredRegions where isModuleRegion(region, knownIds: knownIds) {
+      guard let want = wantedById[region.identifier] else {
+        locationManager.stopMonitoring(for: region)
+        continue
+      }
+      if let current = region as? CLCircularRegion,
+         abs(current.center.latitude - want.center.latitude) < 0.000001,
+         abs(current.center.longitude - want.center.longitude) < 0.000001,
+         abs(current.radius - want.radius) < 1,
+         current.notifyOnEntry, current.notifyOnExit {
+        unchanged.insert(region.identifier)
+      }
+      // Changed: startMonitoring below replaces the region with the same identifier.
+    }
+    for (identifier, region) in wantedById where !unchanged.contains(identifier) {
       locationManager.startMonitoring(for: region)
     }
   }
@@ -491,13 +658,19 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   //  Location update mode 
 
   /**
-   * Switch to a new tracking mode.
+   * Switch to a new tracking mode. Main thread; called from elsewhere it hops there.
    * 
-   * PASSIVE: Inside geofence - balanced power, 5-min updates
-   * EXIT_PENDING: Verifying exit - HIGH ACCURACY GPS, 30-sec updates 
+   * PASSIVE: Inside geofence - balanced power, 2-min updates
+   * EXIT_PENDING: Verifying exit - HIGH ACCURACY GPS, 30-sec updates
    * ACTIVE: Outside geofence - high accuracy GPS, 1-min updates
    */
   private func switchToMode(_ newMode: TrackingMode) {
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { [weak self] in
+        self?.switchToMode(newMode)
+      }
+      return
+    }
     // Allow forced refresh even if already in that mode (e.g. resume from kill wants to reapply config)
     let forcedRefresh = (currentMode == nil)
     if currentMode == newMode && !forcedRefresh { return }
@@ -507,18 +680,11 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     currentModeIsActive = (newMode == .active)  // For backwards compatibility
     stateStore.trackingMode = newMode
 
-    // The mode itself is updated synchronously above, so callers read the new mode right away.
-    // CoreLocation configuration and the periodic Timer need the main run loop: start() runs on
-    // Expo's background queue and location processing runs in Tasks, where a Timer never fires.
-    if Thread.isMainThread {
-      applyLocationConfiguration(for: newMode, from: oldModeName)
-    } else {
-      DispatchQueue.main.async { [weak self] in
-        self?.applyLocationConfiguration(for: newMode, from: oldModeName)
-      }
-    }
+    // CoreLocation configuration and the periodic Timer need the main run loop.
+    applyLocationConfiguration(for: newMode, from: oldModeName)
   }
 
+  /// Main thread.
   private func applyLocationConfiguration(for newMode: TrackingMode, from oldModeName: String) {
     // If another switch happened before this ran, that one wins.
     guard currentMode == newMode else { return }
@@ -549,11 +715,12 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     switch newMode {
     case .passive:
       // PASSIVE: Worker on-site, stationary
-      // Balanced power - WiFi/network OK, slow updates
+      // Balanced power - WiFi/network OK (100 m accuracy), slow updates. Updates keep running so
+      // the app stays alive in the background.
       locationManager.activityType = .other
       
     case .exitPending:
-      // EXIT_PENDING: Possible exit detected - FORCE GPS to verify 
+      // EXIT_PENDING: Possible exit detected - FORCE GPS to verify
       // High accuracy GPS forced, FAST updates (30 sec)
       locationManager.activityType = .fitness  // Prevents iOS throttling
       
@@ -562,8 +729,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       // High accuracy GPS forced, regular updates (1 min)
       locationManager.activityType = .fitness
     }
-    // While an automatic check-out candidate is open, best accuracy in every mode.
-    locationManager.desiredAccuracy = AutoCheckOutManager.shared.isCandidateOpen
+    // While an automatic check-out candidate is open (at most 10 min), best accuracy in every mode.
+    locationManager.desiredAccuracy = AutoCheckOutManager.shared.wantsBestAccuracy
       ? kCLLocationAccuracyBest
       : desiredAccuracy(for: newMode)
     
@@ -578,29 +745,29 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     // Start periodic timer to force location requests
     startPeriodicLocationTimer()
     
-    LocationFileLogger.shared.info("Service", "Mode switched: \(oldModeName)  \(newMode.rawValue)")
-    NSLog("IOSBackgroundLocationManager: location updates mode  \(newMode.rawValue)")
+    LocationFileLogger.shared.info("Service", "Mode switched: \(oldModeName) to \(newMode.rawValue)")
+    NSLog("IOSBackgroundLocationManager: location updates mode is now \(newMode.rawValue)")
   }
 
   /// Accuracy of a tracking mode (without the automatic check-out override).
   private func desiredAccuracy(for mode: TrackingMode) -> CLLocationAccuracy {
     switch mode {
     case .passive:     return kCLLocationAccuracyHundredMeters  // WiFi/network OK
-    case .exitPending: return kCLLocationAccuracyBest           // FORCE GPS 
+    case .exitPending: return kCLLocationAccuracyBest           // FORCE GPS
     case .active:      return kCLLocationAccuracyNearestTenMeters
     }
   }
 
-  /// Automatic check-out opened or cleared an exit candidate: best accuracy and no distance filter
-  /// while it is open, the current mode's settings again afterwards. Mode, timer and updates stay
-  /// as they are.
+  /// Automatic check-out opened or cleared an exit candidate (or its 10 min of best accuracy
+  /// ran out): best accuracy and no distance filter while wanted, the current mode's settings
+  /// again afterwards. Mode, timer and updates stay as they are.
   func applyAutoCheckOutAccuracy() {
     runOnMain { [weak self] in
       guard let self = self, IOSBackgroundLocationManager.isRunning, let mode = self.currentMode else { return }
-      let candidateOpen = AutoCheckOutManager.shared.isCandidateOpen
-      self.locationManager.desiredAccuracy = candidateOpen ? kCLLocationAccuracyBest : self.desiredAccuracy(for: mode)
+      let best = AutoCheckOutManager.shared.wantsBestAccuracy
+      self.locationManager.desiredAccuracy = best ? kCLLocationAccuracyBest : self.desiredAccuracy(for: mode)
       self.locationManager.distanceFilter = kCLDistanceFilterNone
-      LocationFileLogger.shared.info("Service", candidateOpen
+      LocationFileLogger.shared.info("Service", best
         ? "Auto check-out: best accuracy while the exit is confirmed"
         : "Auto check-out: accuracy back to \(mode.rawValue) settings")
     }
@@ -614,6 +781,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     switchToMode(active ? .active : .passive)
   }
   
+  /// Main thread (the Timer runs on the main run loop).
   private func startPeriodicLocationTimer() {
     // Determine interval based on current mode
     let interval = determineCurrentInterval()
@@ -623,7 +791,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     periodicTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
       guard let self = self else { return }
       
-      // Check if we need to adjust interval based on last location (indoor/outdoor detection)
+      // Check if we need to adjust interval based on the current mode
       let newInterval = self.determineCurrentInterval()
       if abs(newInterval - interval) > 1 { // If interval changed by more than 1 second
         self.startLocationUpdates(active: self.currentModeIsActive ?? false) // Restart with new interval
@@ -645,44 +813,41 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     LocationFileLogger.shared.info("Service", "Periodic timer started with interval: \(interval)s")
   }
   
+  /// Timer interval of the current mode. PASSIVE uses the indoor interval (2 min) for faster
+  /// exit detection; the timer can't tell indoor from outdoor.
   private func determineCurrentInterval() -> TimeInterval {
-    guard let lastLocation = stateStore.lastKnownLocation else {
-      // No last location, use default based on mode
-      switch currentMode ?? .passive {
-      case .active:
-        return activeInterval
-      case .exitPending:
-        return exitPendingInterval
-      case .passive:
-        return passiveOutdoorInterval
-      }
-    }
-    
     switch currentMode ?? .passive {
     case .active:
       return activeInterval  // Always 1 minute
     case .exitPending:
-      return exitPendingInterval  // Always 30 seconds 
+      return exitPendingInterval  // Always 30 seconds
     case .passive:
-      // Passive mode: indoor vs outdoor detection
-      // Note: We can't get the actual CLLocation here, so we use stored coordinate
-      // This is approximate but good enough for interval selection
-      let isIndoor = true  // Default to indoor (faster updates) for safety
-      return isIndoor ? passiveIndoorInterval : passiveOutdoorInterval
+      return passiveIndoorInterval
     }
   }
 
   //  Location processing 
 
+  /// Main thread (didBecomeActive notification).
   private func reconcileCurrentState() {
+    // Without a session (or on a break) nothing is recorded, so no fix is requested.
+    guard stateStore.isSessionActive && !stateStore.isPaused else { return }
     guard CLLocationManager.locationServicesEnabled() else { return }
+    // Location updates not running for the open session (e.g. "When In Use" and the relaunch was
+    // in the background, see resumeFromStoredState): start them now that the app is in use.
+    let status = locationManager.authorizationStatus
+    if currentMode == nil, status == .authorizedAlways || status == .authorizedWhenInUse {
+      resumeFromStoredState()  // also requests a reconcile fix
+      return
+    }
     shouldTreatNextLocationAsReconcile = true
     locationManager.requestLocation()
   }
 
+  /// Main thread (CLLocationManager delegate).
   private func handleLocation(_ location: CLLocation) {
-    // On a break nothing is recorded, not even the last known position.
-    guard !stateStore.isPaused else { return }
+    // Without a session nothing is recorded; on a break neither, not even the last known position.
+    guard stateStore.isSessionActive && !stateStore.isPaused else { return }
     // Reject stale cached fixes older than 2 minutes
     guard abs(location.timestamp.timeIntervalSinceNow) < 120 else { 
       NSLog("IOSBackgroundLocationManager: Rejecting stale location (\(abs(location.timestamp.timeIntervalSinceNow))s old)")
@@ -706,8 +871,18 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     }
   }
 
+  /// Plain-text label of a fix's accuracy for the log.
+  private static func accuracyLabel(_ accuracy: CLLocationAccuracy) -> String {
+    accuracy <= 20 ? "[GPS high]" : (accuracy <= 50 ? "[GPS]" : "[network]")
+  }
+
+  /// Runs on the main actor: the mode, the inside/outside state and the upload throttle are
+  /// decided and updated there, one fix at a time. Only the uploads (emitEvent) run elsewhere.
+  @MainActor
   private func processLocation(_ location: CLLocation, source: String) async {
-    guard let workerId = stateStore.workerId,
+    // The break may have started after the fix was accepted (it reaches here via a Task).
+    guard !stateStore.isPaused,
+          let workerId = stateStore.workerId,
           let companyId = stateStore.companyId,
           let config = stateStore.supabaseConfig,
           let currentAssignmentId = stateStore.assignmentId else { return }
@@ -716,9 +891,9 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     SessionStateChecker.shared.checkIfDue()
 
     // ============ IMPROVED GEOFENCE POLICY WITH EXIT_PENDING STATE ============
-    // Mirrors Android's 3-state system: PASSIVE  EXIT_PENDING  ACTIVE
+    // Mirrors Android's 3-state system: PASSIVE, EXIT_PENDING, ACTIVE
     
-    var transitionDetected = false
+    var transitionType: String? = nil
     var modeChangeNeeded = false
     var newMode: TrackingMode? = nil
     
@@ -731,6 +906,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     let distance = location.distance(from: target)
     let isNowInside = distance <= currentAssignment.radius
     let wasInside = stateStore.insideState(for: currentAssignment.id)
+    let accuracyLabel = IOSBackgroundLocationManager.accuracyLabel(location.horizontalAccuracy)
     
     NSLog("IOSBackgroundLocationManager: Fence \(currentAssignment.id.prefix(8)): Dist \(Int(distance))m -> \(isNowInside ? "INSIDE" : "OUTSIDE")")
     
@@ -746,32 +922,18 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
         
         if canEnter {
           // CONFIRMED ENTER - switch to PASSIVE immediately
-          NSLog("IOSBackgroundLocationManager:  CONFIRMED ENTER for \(currentAssignment.id.prefix(8))")
+          NSLog("IOSBackgroundLocationManager: CONFIRMED ENTER for \(currentAssignment.id.prefix(8))")
           stateStore.updateInsideState(for: currentAssignment.id, isInside: true)
           stateStore.isExitPending = false
-          transitionDetected = true
+          transitionType = "enter_geofence"
           modeChangeNeeded = true
           newMode = .passive
           
-          let icon = location.horizontalAccuracy <= 20 ? "" : (location.horizontalAccuracy <= 50 ? "" : "")
-          LocationFileLogger.shared.info("Geofence", "\(icon) ENTER geofence \(currentAssignment.id.prefix(8)) (dist: \(Int(distance))m, accuracy: \(Int(location.horizontalAccuracy))m)")
-          
-          await emitEvent(
-            type: "enter_geofence",
-            assignmentId: currentAssignment.id,
-            workerId: workerId,
-            companyId: companyId,
-            latitude: location.coordinate.latitude,
-            longitude: location.coordinate.longitude,
-            notes: source == "reconcile" ? "Reconciled on app resume" : "Transition detected via \(source)",
-            config: config,
-            timestamp: location.timestamp,
-            mock: IOSBackgroundLocationManager.isMock(location)
-          )
+          LocationFileLogger.shared.info("Geofence", "\(accuracyLabel) ENTER geofence \(currentAssignment.id.prefix(8)) (dist: \(Int(distance))m, accuracy: \(Int(location.horizontalAccuracy))m)")
         } else {
           // Entry quality insufficient - log and skip
           let reason = "WiFi quality insufficient for entry (accuracy: \(Int(location.horizontalAccuracy))m)"
-          LocationFileLogger.shared.warning("Geofence", " Geofence entry blocked: \(reason)")
+          LocationFileLogger.shared.warning("Geofence", "Geofence entry blocked: \(reason)")
           NSLog("IOSBackgroundLocationManager: Skipping geofence entry: \(reason)")
         }
       } else {
@@ -779,83 +941,78 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
         
         if isGPS {
           // CONFIRMED EXIT WITH GPS - switch to ACTIVE immediately
-          NSLog("IOSBackgroundLocationManager:  CONFIRMED EXIT for \(currentAssignment.id.prefix(8)) with GPS")
+          NSLog("IOSBackgroundLocationManager: CONFIRMED EXIT for \(currentAssignment.id.prefix(8)) with GPS")
           stateStore.updateInsideState(for: currentAssignment.id, isInside: false)
           stateStore.isExitPending = false
-          transitionDetected = true
+          transitionType = "exit_geofence"
           modeChangeNeeded = true
           newMode = .active
           
-          let icon = location.horizontalAccuracy <= 20 ? "" : ""
-          LocationFileLogger.shared.info("Geofence", "\(icon) EXIT geofence \(currentAssignment.id.prefix(8)) (dist: \(Int(distance))m, accuracy: \(Int(location.horizontalAccuracy))m)")
-          
-          await emitEvent(
-            type: "exit_geofence",
-            assignmentId: currentAssignment.id,
-            workerId: workerId,
-            companyId: companyId,
-            latitude: location.coordinate.latitude,
-            longitude: location.coordinate.longitude,
-            notes: source == "reconcile" ? "Reconciled on app resume" : "Transition detected via \(source)",
-            config: config,
-            timestamp: location.timestamp,
-            mock: IOSBackgroundLocationManager.isMock(location)
-          )
+          LocationFileLogger.shared.info("Geofence", "\(accuracyLabel) EXIT geofence \(currentAssignment.id.prefix(8)) (dist: \(Int(distance))m, accuracy: \(Int(location.horizontalAccuracy))m)")
         } else if !stateStore.isExitPending {
           // POSSIBLE EXIT DETECTED - switch to EXIT_PENDING to verify with GPS
-          NSLog("IOSBackgroundLocationManager:  POSSIBLE EXIT detected for \(currentAssignment.id.prefix(8)) - switching to EXIT_PENDING mode")
-          LocationFileLogger.shared.warning("Geofence", " Possible exit detected (accuracy: \(Int(location.horizontalAccuracy))m, dist: \(Int(distance))m) - activating high-accuracy GPS to verify")
+          NSLog("IOSBackgroundLocationManager: POSSIBLE EXIT detected for \(currentAssignment.id.prefix(8)) - switching to EXIT_PENDING mode")
+          LocationFileLogger.shared.warning("Geofence", "Possible exit detected (accuracy: \(Int(location.horizontalAccuracy))m, dist: \(Int(distance))m) - activating high-accuracy GPS to verify")
           stateStore.isExitPending = true
           modeChangeNeeded = true
           newMode = .exitPending
         } else {
           // Already in EXIT_PENDING mode, still no GPS confirmation
-          NSLog("IOSBackgroundLocationManager:  EXIT_PENDING: Waiting for GPS confirmation (got accuracy: \(Int(location.horizontalAccuracy))m)")
-          LocationFileLogger.shared.warning("Geofence", " EXIT_PENDING: Waiting for GPS (accuracy: \(Int(location.horizontalAccuracy))m, dist: \(Int(distance))m)")
+          NSLog("IOSBackgroundLocationManager: EXIT_PENDING: Waiting for GPS confirmation (got accuracy: \(Int(location.horizontalAccuracy))m)")
+          LocationFileLogger.shared.warning("Geofence", "EXIT_PENDING: Waiting for GPS (accuracy: \(Int(location.horizontalAccuracy))m, dist: \(Int(distance))m)")
         }
       }
     } else if stateStore.isExitPending && isNowInside {
       if location.horizontalAccuracy <= 50 {
         // FALSE ALARM - we thought we were exiting but GPS confirms we're still inside
-        NSLog("IOSBackgroundLocationManager:  FALSE ALARM: GPS confirms still inside \(currentAssignment.id.prefix(8))")
-        LocationFileLogger.shared.info("Geofence", " Exit false alarm - GPS confirms still inside (dist: \(Int(distance))m, accuracy: \(Int(location.horizontalAccuracy))m)")
+        NSLog("IOSBackgroundLocationManager: FALSE ALARM: GPS confirms still inside \(currentAssignment.id.prefix(8))")
+        LocationFileLogger.shared.info("Geofence", "Exit false alarm - GPS confirms still inside (dist: \(Int(distance))m, accuracy: \(Int(location.horizontalAccuracy))m)")
         stateStore.isExitPending = false
         modeChangeNeeded = true
         newMode = .passive
       } else {
         // An imprecise (WiFi/cell) fix "inside" must not cancel a pending exit: WiFi often snaps
         // to the site after the worker has left. Same rule as Android (GPS required to cancel).
-        NSLog("IOSBackgroundLocationManager:  EXIT_PENDING: inside reading too imprecise to cancel (accuracy: \(Int(location.horizontalAccuracy))m)")
+        NSLog("IOSBackgroundLocationManager: EXIT_PENDING: inside reading too imprecise to cancel (accuracy: \(Int(location.horizontalAccuracy))m)")
       }
     }
     
-    // Apply mode change if needed
+    // Apply mode change if needed (before any upload, so fixes arriving meanwhile see the new mode)
     if modeChangeNeeded, let newMode = newMode {
-      NSLog("IOSBackgroundLocationManager:  Mode change requested: \(currentMode?.rawValue ?? "NONE")  \(newMode.rawValue)")
+      NSLog("IOSBackgroundLocationManager: Mode change requested: \(currentMode?.rawValue ?? "NONE") to \(newMode.rawValue)")
       switchToMode(newMode)
     }
     
-    if transitionDetected {
+    if let transitionType = transitionType {
+      // Throttle stamp before the upload: fixes that arrive during a slow upload are throttled.
       stateStore.lastLocationEventAt = Date()
+      await emitEvent(
+        type: transitionType,
+        assignmentId: currentAssignment.id,
+        workerId: workerId,
+        companyId: companyId,
+        latitude: location.coordinate.latitude,
+        longitude: location.coordinate.longitude,
+        notes: source == "reconcile" ? "Reconciled on app resume" : "Transition detected via \(source)",
+        config: config,
+        timestamp: location.timestamp,
+        mock: IOSBackgroundLocationManager.isMock(location)
+      )
     }
 
     // ============ PERIODIC TRACKING LOGIC ============
     // While verifying a possible exit, the 30-second GPS fixes only feed the transition logic above.
     // They are not stored as events: they add no value to hours or reports, only rows and uploads.
-    if (currentMode ?? .passive) == .exitPending {
+    // Also stop here if tracking ended or a break started during the upload above.
+    guard let mode = currentMode, mode != .exitPending, stateStore.isSessionActive, !stateStore.isPaused else {
       return
     }
 
-    let interval: TimeInterval
-    switch currentMode ?? .passive {
-    case .active:
-      interval = activeInterval  // 1 min
-    case .exitPending:
-      interval = exitPendingInterval  // 30 sec 
-    case .passive:
-      let isIndoor = location.horizontalAccuracy > 65
-      interval = isIndoor ? passiveIndoorInterval : passiveOutdoorInterval
-    }
+    let isPassive = mode == .passive
+    let isIndoor = location.horizontalAccuracy > 65
+    let interval: TimeInterval = isPassive
+      ? (isIndoor ? passiveIndoorInterval : passiveOutdoorInterval)
+      : activeInterval  // 1 min
     
     if let lastSent = stateStore.lastLocationEventAt,
        Date().timeIntervalSince(lastSent) < interval {
@@ -863,20 +1020,12 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     }
 
     // Send periodic update
-    let trackingType: String
-    let modeLabel: String
-    switch currentMode ?? .passive {
-    case .active:
-      trackingType = "active_tracking"
-      modeLabel = "active"
-    case .exitPending:
-      trackingType = "active_tracking"  // unreachable: exitPending returns above
-      modeLabel = "exit_pending"
-    case .passive:
-      trackingType = "passive_tracking"
-      let isIndoor = location.horizontalAccuracy > 65
-      modeLabel = isIndoor ? "passive_indoor" : "passive_outdoor"
-    }
+    let trackingType = isPassive ? "passive_tracking" : "active_tracking"
+    let modeLabel = isPassive ? (isIndoor ? "passive_indoor" : "passive_outdoor") : "active"
+
+    // Throttle stamp before the upload (see above).
+    stateStore.lastLocationEventAt = Date()
+    LocationFileLogger.shared.info("LocationUpdate", "\(accuracyLabel) Periodic update (\(modeLabel)): (\(String(format: "%.6f", location.coordinate.latitude)), \(String(format: "%.6f", location.coordinate.longitude))) accuracy: \(String(format: "%.1f", location.horizontalAccuracy))m")
     
     await emitEvent(
       type: trackingType,
@@ -890,15 +1039,11 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       timestamp: location.timestamp,
       mock: IOSBackgroundLocationManager.isMock(location)
     )
-    
-    let icon = location.horizontalAccuracy <= 20 ? "" : (location.horizontalAccuracy <= 50 ? "" : "")
-    LocationFileLogger.shared.info("LocationUpdate", "\(icon) Periodic update (\(modeLabel)): (\(String(format: "%.6f", location.coordinate.latitude)), \(String(format: "%.6f", location.coordinate.longitude))) accuracy: \(String(format: "%.1f", location.horizontalAccuracy))m")
-    
-    stateStore.lastLocationEventAt = Date()
   }
 
   //  Geofence delegate transition handler 
 
+  /// Main thread (CLLocationManager delegate).
   private func handleRegionTransition(region: CLRegion, isInside: Bool, source: String) {
     guard !stateStore.isPaused else { return }
     guard let assignment = stateStore.geofenceAssignments
@@ -906,6 +1051,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
           let workerId = stateStore.workerId,
           let companyId = stateStore.companyId,
           let config = stateStore.supabaseConfig else {
+      // Not a region of the tracked session. Without a session nothing is recorded.
+      guard stateStore.isSessionActive else { return }
       shouldTreatNextLocationAsReconcile = true
       locationManager.requestLocation()
       return
@@ -919,7 +1066,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
           location.horizontalAccuracy < 200,
           -location.timestamp.timeIntervalSinceNow <= 30 else {
       let accuracy = locationManager.location?.horizontalAccuracy ?? -1
-      LocationFileLogger.shared.warning("Geofence", " OS geofence \(isInside ? "enter" : "exit") not confirmed: no recent good-quality fix (\(Int(accuracy))m)")
+      LocationFileLogger.shared.warning("Geofence", "OS geofence \(isInside ? "enter" : "exit") not confirmed: no recent good-quality fix (\(Int(accuracy))m)")
       NSLog("IOSBackgroundLocationManager: Ignoring OS geofence event - no recent good-quality fix")
       if !isInside {
         beginExitVerification(for: assignment)
@@ -938,7 +1085,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       let isWellOutside = distance > assignment.radius * 1.5  // > 225m
       
       if !isOutside || (!isGPS && !isWellOutside) {
-        LocationFileLogger.shared.warning("Geofence", " OS geofence exit not confirmed (got \(Int(location.horizontalAccuracy))m accuracy at \(Int(distance))m) - verifying with GPS")
+        LocationFileLogger.shared.warning("Geofence", "OS geofence exit not confirmed (got \(Int(location.horizontalAccuracy))m accuracy at \(Int(distance))m) - verifying with GPS")
         NSLog("IOSBackgroundLocationManager: OS geofence exit not confirmed - switching to EXIT_PENDING")
         beginExitVerification(for: assignment)
         shouldTreatNextLocationAsReconcile = true
@@ -960,8 +1107,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     let fixIsMock = IOSBackgroundLocationManager.isMock(location)
     let type = isInside ? "enter_geofence" : "exit_geofence"
 
-    let icon = location.horizontalAccuracy <= 20 ? "" : (location.horizontalAccuracy <= 50 ? "" : "")
-    LocationFileLogger.shared.info("Geofence", "\(icon) \(isInside ? "ENTER" : "EXIT") geofence \(assignment.id.prefix(8)) via \(source) (accuracy: \(Int(location.horizontalAccuracy))m)")
+    let accuracyLabel = IOSBackgroundLocationManager.accuracyLabel(location.horizontalAccuracy)
+    LocationFileLogger.shared.info("Geofence", "\(accuracyLabel) \(isInside ? "ENTER" : "EXIT") geofence \(assignment.id.prefix(8)) via \(source) (accuracy: \(Int(location.horizontalAccuracy))m)")
 
     performBackgroundWork {
       await self.emitEvent(
@@ -995,8 +1142,6 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     switchToMode(.exitPending)
   }
 
-  //  Passive Monitoring Transition Handler (Auto Check-In) 
-
   //  Event emission 
 
   /// True if iOS says this reading came from a software simulator (a fake GPS app or Xcode simulation).
@@ -1027,6 +1172,11 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
     // True if iOS says the reading came from a software simulator (fake GPS); recorded in the event notes.
     mock: Bool = false
   ) async {
+    // Tracking stopped, sign-out or a break since the fix was taken: nothing is stored.
+    guard stateStore.isSessionActive && !stateStore.isPaused else {
+      NSLog("IOSBackgroundLocationManager: no active session - \(type) event dropped")
+      return
+    }
     // Arriving at one of today's sites during the session: no auto check-in there today.
     if type == "enter_geofence" {
       AutoCheckInManager.shared.recordSiteVisited(assignmentId: assignmentId)
@@ -1040,7 +1190,8 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       type: type,
       latitude: latitude,
       longitude: longitude,
-      notes: mock ? ((notes ?? "") + " | [MOCK_LOCATION]") : notes
+      notes: mock ? ((notes ?? "") + " | [MOCK_LOCATION]") : notes,
+      sessionId: stateStore.sessionId
     )
     let service = SupabaseService(config: config, authenticator: authenticator)
     _ = await service.sendEvent(event)
@@ -1062,25 +1213,14 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
 
   //  Background task management 
 
+  /// Runs `work` in a Task with its own UIApplication background task, so overlapping calls
+  /// don't end each other's background time.
   private func performBackgroundWork(_ work: @escaping () async -> Void) {
-    beginBackgroundTask()
+    let task = BackgroundTask.begin("KoordBackgroundLocation")
     Task {
       await work()
-      endBackgroundTask()
+      task.end()
     }
-  }
-
-  private func beginBackgroundTask() {
-    guard backgroundTask == .invalid else { return }
-    backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "KoordBackgroundLocation") { [weak self] in
-      self?.endBackgroundTask()
-    }
-  }
-
-  private func endBackgroundTask() {
-    guard backgroundTask != .invalid else { return }
-    UIApplication.shared.endBackgroundTask(backgroundTask)
-    backgroundTask = .invalid
   }
 
   //  BGTaskScheduler (iOS equivalent of Android WorkManager) 
@@ -1089,7 +1229,7 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   // delegate is not woken up by the OS.
   //
   // Setup required in Xcode:
-  //   1. Add BGTaskScheduler to Signing & Capabilities  Background Modes
+  //   1. Add BGTaskScheduler to Signing & Capabilities > Background Modes
   //   2. Add "app.koordinate.location.refresh" to Info.plist key
   //      "BGTaskSchedulerPermittedIdentifiers" (array of strings)
 
@@ -1138,22 +1278,31 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       return
     }
 
-    task.expirationHandler = {
-      task.setTaskCompleted(success: false)
-    }
-
-    Task {
+    // setTaskCompleted must be called exactly once: by the work below or by the expiration handler.
+    let completion = OnceFlag()
+    let work = Task {
       if hasSession {
-        // Resume location tracking if it was stopped
-        resumeFromStoredState()
+        // Resume location tracking if it was stopped (CoreLocation work: main thread).
+        await MainActor.run {
+          self.resumeFromStoredState()
+        }
       }
       // Flush any queued events (auto check-ins first)
-      await flushPendingEventsWithFallbackConfig()
+      await self.flushPendingEventsWithFallbackConfig()
       // After the flush, so an auto check-in is on the server before its state is asked for.
       if hasSession {
         await SessionStateChecker.shared.checkIfDueAndWait()
       }
-      task.setTaskCompleted(success: true)
+      if completion.claim() {
+        task.setTaskCompleted(success: !Task.isCancelled)
+      }
+    }
+
+    task.expirationHandler = {
+      work.cancel()
+      if completion.claim() {
+        task.setTaskCompleted(success: false)
+      }
     }
   }
 
@@ -1161,50 +1310,13 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   /// from the auto check-in (or check-out) config, so queued auto check-ins / check-outs upload
   /// without the app.
   private func flushPendingEventsWithFallbackConfig() async {
-    let config: SupabaseConfig
-    if let stored = stateStore.supabaseConfig {
-      config = stored
-    } else if let autoConfig = AutoCheckInStore.shared.config {
-      config = SupabaseConfig(url: autoConfig.supabaseUrl, key: autoConfig.supabaseKey, locationName: nil, accessToken: nil)
-    } else if let checkOutConfig = AutoCheckOutStore.shared.config,
-              !checkOutConfig.supabaseUrl.isEmpty, !checkOutConfig.supabaseKey.isEmpty {
-      config = SupabaseConfig(url: checkOutConfig.supabaseUrl, key: checkOutConfig.supabaseKey, locationName: nil, accessToken: nil)
-    } else {
+    guard let config = serverConfig() else {
       NSLog("IOSBackgroundLocationManager: no server config, nothing flushed")
+      SupabaseService.purgeOldSentData()
       return
     }
     let service = SupabaseService(config: config, authenticator: authenticator)
     await service.flushPendingEvents()
-  }
-
-  //  Foreground notification (mirrors Android showForegroundNotification) 
-  // iOS doesn't have foreground services but we can show a persistent local
-  // notification while a work session is active, matching Android's behavior.
-
-  private func showForegroundNotification(locationName: String?) {
-    let content = UNMutableNotificationContent()
-    let name = locationName?.trimmingCharacters(in: .whitespaces)
-    content.title = (name?.isEmpty == false) ? "Working at \(name!)" : "Koordinate - Work Session Active"
-    content.body  = "Location tracking is active."
-    content.sound = .none
-
-    // Persistent notification — no trigger means it fires immediately and stays
-    let request = UNNotificationRequest(
-      identifier: notificationId,
-      content: content,
-      trigger: nil
-    )
-
-    UNUserNotificationCenter.current().add(request) { error in
-      if let error {
-        NSLog("IOSBackgroundLocationManager: notification error: \(error.localizedDescription)")
-      }
-    }
-  }
-
-  private func removeNotification() {
-    UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [notificationId])
-    UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notificationId])
   }
 
   //  CLLocationManagerDelegate 
@@ -1221,6 +1333,23 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+    if let clError = error as? CLError, clError.code == .denied {
+      // The worker took away the location permission. Stop the updates (Apple: stop the service
+      // on kCLErrorDenied). The session stays stored: locationManagerDidChangeAuthorization resumes
+      // tracking when the permission is granted again.
+      NSLog("IOSBackgroundLocationManager: location permission denied - location recording stopped")
+      LocationFileLogger.shared.error("Service", "Location permission denied: location recording stopped until the permission is granted again")
+      IOSBackgroundLocationManager.isRunning = false
+      currentMode = nil
+      currentModeIsActive = nil
+      exitPendingTimeoutWork?.cancel()
+      exitPendingTimeoutWork = nil
+      periodicTimer?.invalidate()
+      periodicTimer = nil
+      locationManager.showsBackgroundLocationIndicator = false
+      locationManager.stopUpdatingLocation()
+      return
+    }
     NSLog("IOSBackgroundLocationManager: location update failed: \(error.localizedDescription)")
   }
 
@@ -1249,10 +1378,13 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
   }
 
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-    if manager.authorizationStatus == .authorizedAlways {
+    let status = manager.authorizationStatus
+    // Session tracking works with "Always" and "When In Use".
+    if status == .authorizedAlways || status == .authorizedWhenInUse {
       resumeFromStoredState()
-    } else if AutoCheckInStore.shared.isEnabled {
-      // Auto check-in needs "Always".
+    }
+    // Auto check-in needs "Always".
+    if status != .authorizedAlways && AutoCheckInStore.shared.isEnabled {
       AutoCheckInManager.shared.disableForPermissions(reason: "location")
     }
   }
@@ -1273,5 +1405,20 @@ final class IOSBackgroundLocationManager: NSObject, CLLocationManagerDelegate {
       guard IOSBackgroundLocationManager.isRunning else { return }
       self.registerGeofences(assignments: self.stateStore.geofenceAssignments)
     }
+  }
+}
+
+/// Thread-safe "only once" flag (BGTask completion from the work or the expiration handler).
+private final class OnceFlag {
+  private let lock = NSLock()
+  private var done = false
+
+  /// True for the first caller only.
+  func claim() -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    if done { return false }
+    done = true
+    return true
   }
 }

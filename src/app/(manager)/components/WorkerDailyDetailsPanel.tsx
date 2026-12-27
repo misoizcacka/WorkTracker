@@ -13,6 +13,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Region } from 'react-native-maps';
 import { EmployeesContext, EmployeesContextType } from '~/context/EmployeesContext';
 import { useTranslation } from 'react-i18next';
+import { useRouter } from 'expo-router';
+import { useSession } from '~/context/AuthContext';
+import { fetchRouteReplayEnabled } from '~/services/privacySettings';
+import { FeatureCollection } from 'geojson';
+
+const EMPTY_COLLECTION: FeatureCollection<any> = { type: 'FeatureCollection', features: [] };
 
 const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -236,14 +242,28 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
     }));
   }, [workSessions, locationEvents]);
 
-  const { assignmentPointsGeoJSON, assignmentSegmentsGeoJSON, fullTrailGeoJSON, trackingDotsGeoJSON } = useMapGeoJSON({ 
+  // Route replay setting. When it is off the database only returns arrivals and departures;
+  // drawing lines between those would look like a route, so the map shows the work sites only.
+  const { userCompanyId, userRole } = useSession()!;
+  const router = useRouter();
+  const [replayEnabled, setReplayEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!userCompanyId) return;
+    fetchRouteReplayEnabled(userCompanyId).then(setReplayEnabled).catch(() => setReplayEnabled(false));
+  }, [userCompanyId]);
+  const showRoute = replayEnabled === true;
+
+  const geo = useMapGeoJSON({ 
     assignments: flatAssignments, 
     locationEvents, 
     reportDate: date 
   });
+  const assignmentPointsGeoJSON = geo.assignmentPointsGeoJSON;
+  const assignmentSegmentsGeoJSON = showRoute ? geo.assignmentSegmentsGeoJSON : EMPTY_COLLECTION;
+  const fullTrailGeoJSON = showRoute ? geo.fullTrailGeoJSON : EMPTY_COLLECTION;
+  const trackingDotsGeoJSON = showRoute ? geo.trackingDotsGeoJSON : EMPTY_COLLECTION;
 
   const calculateKilometers = useCallback((eventList: LocationEvent[]) => {
-    console.log('Calculating distance from', eventList.length, 'location events');
     let totalKm = 0;
     for (let i = 0; i < eventList.length - 1; i++) {
       const p1 = eventList[i];
@@ -252,7 +272,6 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
       totalKm += dist;
     }
     const result = parseFloat(totalKm.toFixed(2));
-    console.log('Total distance calculated:', result, 'km');
     return result;
   }, []);
 
@@ -315,24 +334,6 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
         // Get work sessions
         const sessions = (!sessionsRes.error && sessionsRes.data) ? sessionsRes.data : [];
         setWorkSessions(sessions);
-        
-        console.log('[DEBUG] Work sessions found:', sessions.length);
-        sessions.forEach((s: any, idx: number) => {
-          console.log(`[DEBUG] Session ${idx + 1}:`, {
-            id: s.id,
-            start_time: s.start_time,
-            end_time: s.end_time,
-            assignment_id: s.assignment_id,
-          });
-        });
-        console.log('[DEBUG] Geofence events found:', geofenceEvents.length);
-        geofenceEvents.forEach((e: any, idx: number) => {
-          console.log(`[DEBUG] Event ${idx + 1}:`, {
-            type: e.event_type,
-            location: e.ref_name,
-            timestamp: e.event_timestamp,
-          });
-        });
         
         // Create check-in and check-out events from work sessions
         const workSessionEvents: DailyEvent[] = [];
@@ -428,7 +429,6 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
               lastEvent.ref_name === event.ref_name && 
               lastEvent.event_type === event.event_type &&
               (event.event_type === 'enter_geofence' || event.event_type === 'exit_geofence')) {
-            console.log(`[DEBUG] Skipping consecutive duplicate ${event.event_type} for ${event.ref_name} at ${event.event_timestamp}`);
             return; // Skip this consecutive duplicate
           }
           
@@ -436,17 +436,12 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
           if (lastEvent && 
               lastEvent.event_timestamp === event.event_timestamp &&
               (event.event_type === 'enter_geofence' || event.event_type === 'exit_geofence')) {
-            console.log(`[DEBUG] Skipping same-timestamp duplicate ${event.event_type} for ${event.ref_name} at ${event.event_timestamp}`);
             return; // Skip events at exact same time
           }
           
           deduplicatedEvents.push(event);
           lastEvent = event;
         });
-        
-        console.log('[DEBUG] Total events after merge:', allEvents.length);
-        console.log('[DEBUG] Total events after deduplication:', deduplicatedEvents.length);
-        console.log('[DEBUG] Event types:', deduplicatedEvents.map(e => `${e.event_type}:${e.ref_name}`).join(', '));
         
         setEvents(deduplicatedEvents);
       }
@@ -466,7 +461,6 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
 
         // Calculate distance from all location events
         const distance = calculateKilometers(mappedEvents);
-        console.log('Setting distance in summary:', distance);
 
         // Set map region based on first location event
         if (detailsRes.data && detailsRes.data.length > 0) {
@@ -480,13 +474,11 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
         
         // Update summary with calculated distance
         setDailySummary(prev => {
-          console.log('Previous summary:', prev);
           if (!prev) return null;
           const updated = {
             ...prev,
             approx_travelled_km: distance,
           };
-          console.log('Updated summary:', updated);
           return updated;
         });
       }
@@ -559,32 +551,28 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
     let iconName: any = 'enter-outline';
     let iconColor = theme.colors.success;
     let bgColor = theme.statusColors.successBackground;
-    let eventLabel = 'Entered';
-    let locationText = event.ref_name;
+    let label = event.ref_name ? t('manager.dailyDetails.enteredAt', { name: event.ref_name }) : t('manager.dailyDetails.entered');
     
     if (isExit) {
       iconName = 'exit-outline';
       iconColor = theme.colors.danger;
       bgColor = theme.statusColors.warningBackground;
-      eventLabel = 'Exited';
+      label = event.ref_name ? t('manager.dailyDetails.leftAt', { name: event.ref_name }) : t('manager.dailyDetails.left');
     } else if (isCheckin) {
       iconName = 'time';
       iconColor = theme.colors.primary;
       bgColor = theme.colors.primaryMuted;
-      eventLabel = 'Checked in';
-      locationText = '';
+      label = t('manager.dailyDetails.checkedIn');
     } else if (isCheckout) {
       iconName = 'time-outline';
       iconColor = theme.colors.primary;
       bgColor = theme.colors.primaryMuted;
-      eventLabel = 'Checked out';
-      locationText = '';
+      label = t('manager.dailyDetails.checkedOut');
     } else if (isCheckoutAtLocation) {
       iconName = 'time-outline';
       iconColor = theme.colors.warning;
-      bgColor = '#FFF4E5';
-      eventLabel = 'Checked out at';
-      locationText = event.ref_name;
+      bgColor = theme.colors.warningMuted;
+      label = t('manager.dailyDetails.checkedOutAt', { name: event.ref_name });
     }
     
     return (
@@ -596,7 +584,7 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
         </View>
         <View style={styles.colEventDesc}>
             <Text style={styles.eventText} fontType="medium" numberOfLines={1}>
-                {eventLabel}{locationText ? ` ${locationText}` : ''}
+                {label}
             </Text>
             <Text style={styles.eventSubtext} fontType="regular">
                 {new Intl.DateTimeFormat(undefined, {
@@ -604,7 +592,7 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit',
-                    hour12: true,
+                    hour12: false,
                 }).format(new Date(event.event_timestamp))}
             </Text>
         </View>
@@ -623,8 +611,8 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
   if (workerId && !getEmployeeById(workerId)) {
     return (
       <View style={styles.centerContainer}>
-        <Ionicons name="lock-closed-outline" size={64} color={theme.colors.borderColor} />
-        <Text style={styles.emptyText} fontType="regular">You do not have access to this worker.</Text>
+        <Ionicons name="lock-closed-outline" size={32} color={theme.colors.disabledText} />
+        <Text style={styles.emptyText} fontType="regular">{t('manager.dailyDetails.noAccess')}</Text>
       </View>
     );
   }
@@ -635,16 +623,12 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
     
     return (
       <View style={styles.centerContainer}>
-        <Ionicons name={isDataDeleted ? "shield-checkmark-outline" : "calendar-outline"} size={64} color={theme.colors.borderColor} />
+        <Ionicons name={isDataDeleted ? "shield-checkmark-outline" : "calendar-outline"} size={32} color={theme.colors.disabledText} />
         <Text style={styles.emptyText} fontType="regular">
-          {isDataDeleted 
-            ? "Detailed location data has been deleted per GDPR (90-day retention)."
-            : "No activity found for this worker on the selected date."}
+          {isDataDeleted ? t('manager.dailyDetails.dataDeleted') : t('manager.dailyDetails.noActivity')}
         </Text>
         {isDataDeleted && (
-          <Text style={styles.emptySubtext} fontType="regular">
-            Work hours are preserved in Time Tracking Reports.
-          </Text>
+          <Text style={styles.emptySubtext} fontType="regular">{t('manager.dailyDetails.dataDeletedSub')}</Text>
         )}
       </View>
     );
@@ -677,68 +661,49 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
           <Ionicons name="time-outline" size={20} color={theme.colors.warning} style={styles.warningIcon} />
           <View style={styles.warningContent}>
             <Text style={styles.warningTitle} fontType="bold">
-              Location data will be deleted on {deletionDate}
+              {t('manager.dailyDetails.deletionWarningTitle', { date: deletionDate })}
             </Text>
-            <Text style={styles.warningText} fontType="regular">
-              GPS location data is automatically deleted after 90 days (GDPR compliance). Time-tracking data is preserved.
-            </Text>
+            <Text style={styles.warningText} fontType="regular">{t('manager.dailyDetails.deletionWarningText')}</Text>
           </View>
         </View>
       )}
       
       {dailySummary && (
-        <View style={styles.statsRow}>
+        <View style={styles.summaryHeader}>
             <View style={styles.workerInfo}>
-                <View style={styles.avatarContainer}>
-                    {dailySummary.worker_avatar_url ? (
-                        <Image source={{ uri: getAvatarPublicUrl(dailySummary.worker_avatar_url) ?? undefined }} style={styles.avatar} />
-                    ) : (
-                        <View style={styles.avatarPlaceholder}>
-                            <Ionicons name="person" size={24} color={theme.colors.bodyText} />
-                        </View>
-                    )}
-                </View>
-                <View>
-                    <Text style={styles.workerName} fontType="bold">{dailySummary.worker_full_name}</Text>
+                {dailySummary.worker_avatar_url ? (
+                    <Image source={{ uri: getAvatarPublicUrl(dailySummary.worker_avatar_url) ?? undefined }} style={styles.avatar} />
+                ) : (
+                    <View style={styles.avatarPlaceholder}>
+                        <Ionicons name="person" size={20} color={theme.colors.bodyText} />
+                    </View>
+                )}
+                <View style={styles.flexShrink}>
+                    <Text style={styles.workerName} fontType="bold" numberOfLines={1}>{dailySummary.worker_full_name}</Text>
                     <Text style={styles.workerSubtext} fontType="regular">{new Intl.DateTimeFormat(undefined, { timeZone: viewerTimeZone, year: 'numeric', month: 'long', day: 'numeric' }).format(date)}</Text>
                 </View>
             </View>
-            
-            <View style={styles.statDivider} />
-            
-            <View style={styles.statBox}>
-                <Text style={styles.statLabel} fontType="bold">Total Hours</Text>
-                <Text style={styles.statValue} fontType="bold">{dailySummary.total_hours_worked.toFixed(2)}h</Text>
-            </View>
-            
-            <View style={styles.statDivider} />
-            
-            <View style={styles.statBox}>
-                <Text style={styles.statLabel} fontType="bold">Break Time</Text>
-                <Text style={styles.statValue} fontType="bold">{dailySummary.total_break_minutes}m</Text>
-            </View>
-            
-            <View style={styles.statDivider} />
-            
-            <View style={styles.statBox}>
-                <Text style={styles.statLabel} fontType="bold">Distance</Text>
-                <Text style={styles.statValue} fontType="bold">{dailySummary.approx_travelled_km || 0}km</Text>
-            </View>
-            
-            <View style={styles.statDivider} />
-            
-            <View style={styles.statBox}>
-                <Text style={styles.statLabel} fontType="bold">Total Events</Text>
-                <Text style={styles.statValue} fontType="bold">{events.length}</Text>
+            {/* Same totals as in the corrections header: value on top, label below. */}
+            <View style={styles.statsRow}>
+                {[
+                  { key: 'hours', value: `${dailySummary.total_hours_worked.toFixed(2)}h`, label: t('manager.dailyDetails.statHours') },
+                  { key: 'break', value: `${dailySummary.total_break_minutes}m`, label: t('manager.dailyDetails.statBreak') },
+                  // Distance is derived from the route, so it is only shown when the route is.
+                  ...(showRoute ? [{ key: 'km', value: `${dailySummary.approx_travelled_km || 0} km`, label: t('manager.dailyDetails.statDistance') }] : []),
+                  { key: 'events', value: String(events.length), label: t('manager.dailyDetails.statEvents') },
+                ].map(stat => (
+                  <View key={stat.key} style={styles.statItem}>
+                    <Text style={styles.statValue} fontType="bold">{stat.value}</Text>
+                    <Text style={styles.statLabel}>{stat.label}</Text>
+                  </View>
+                ))}
             </View>
         </View>
       )}
 
       <View style={styles.contentLayout}>
         <View style={styles.leftColumn}>
-            <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle} fontType="bold">Activity Timeline</Text>
-            </View>
+            <Text style={styles.sectionTitle} fontType="medium">{t('manager.dailyDetails.timelineTitle')}</Text>
             <View style={styles.tableContainer}>
                 <ScrollView 
                   showsVerticalScrollIndicator={true} 
@@ -751,7 +716,7 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
                       <View style={styles.loadingMoreContainer}>
                         <ActivityIndicator size="small" color={theme.colors.primary} />
                         <Text style={styles.loadingMoreText} fontType="regular">
-                          Loading more events... ({displayedEventCount} of {events.length})
+                          {t('manager.dailyDetails.loadingMore', { shown: displayedEventCount, total: events.length })}
                         </Text>
                       </View>
                     )}
@@ -760,9 +725,20 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
         </View>
 
         <View style={styles.rightColumn}>
-            <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle} fontType="bold">Location Replay</Text>
-            </View>
+            <Text style={styles.sectionTitle} fontType="medium">{showRoute ? t('manager.dailyDetails.routeTitle') : t('manager.dailyDetails.sitesTitle')}</Text>
+            {replayEnabled === false && (
+              <View style={styles.routeOffNote}>
+                <Ionicons name="lock-closed-outline" size={14} color={theme.colors.bodyText} />
+                <Text style={styles.routeOffText}>
+                  {userRole === 'owner' ? t('manager.dailyDetails.routeOffOwner') : t('manager.dailyDetails.routeOffManager')}
+                </Text>
+                {userRole === 'owner' && (
+                  <Text style={styles.routeOffLink} fontType="medium" onPress={() => router.push('/(manager)/account')}>
+                    {t('manager.privacySettings.openSettings')}
+                  </Text>
+                )}
+              </View>
+            )}
             {locationEvents.length > 0 ? (
               <View style={styles.mapContainer}>
                   <View style={styles.mapViewWrapper}>
@@ -783,30 +759,29 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
                   {/* Work Sessions Legend */}
                   {workSessions.length > 0 && (
                     <View style={styles.legendContainer}>
-                      <Text style={styles.legendTitle} fontType="medium">Work Sessions</Text>
+                      <Text style={styles.legendTitle} fontType="medium">{t('manager.dailyDetails.workSessions')}</Text>
                       <View style={styles.legendItems}>
                         {workSessions.map((session, index) => (
                           <View key={session.id} style={styles.legendItem}>
                             <View style={[styles.legendDot, { backgroundColor: sessionColors[index % sessionColors.length] }]} />
                             <Text style={styles.legendText} fontType="regular">
-                              Session {index + 1}: {moment(session.start_time).format('HH:mm')} - {session.end_time ? moment(session.end_time).format('HH:mm') : 'now'}
+                              {t('manager.locationReplay.sessionLabel', {
+                                n: index + 1,
+                                start: moment(session.start_time).format('HH:mm'),
+                                end: session.end_time ? moment(session.end_time).format('HH:mm') : t('manager.locationReplay.now'),
+                              })}
                             </Text>
                           </View>
                         ))}
                       </View>
-                      {workSessions.length === 0 && (
-                        <Text style={styles.legendText} fontType="regular">Gray trail = no active work session (travel/break)</Text>
-                      )}
                     </View>
                   )}
               </View>
             ) : (
               <View style={styles.mapContainer}>
                   <View style={styles.noMapDataContainer}>
-                      <Ionicons name="map-outline" size={48} color={theme.colors.borderColor} />
-                      <Text style={styles.noMapDataText} fontType="regular">
-                          No location data available for this date
-                      </Text>
+                      <Ionicons name="map-outline" size={32} color={theme.colors.disabledText} />
+                      <Text style={styles.noMapDataText} fontType="regular">{t('manager.dailyDetails.noLocationData')}</Text>
                   </View>
               </View>
             )}
@@ -816,200 +791,109 @@ const WorkerDailyDetailsPanel = ({ workerId, date }: WorkerDailyDetailsPanelProp
   );
 };
 
+// Concentric corners: the panel sits in a radius.lg card with spacing(2) padding, so inner boxes get 24 - 16 = 8.
+const INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
+
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: theme.colors.cardBackground,
-        padding: theme.spacing(3),
+        padding: theme.spacing(2),
     },
+    flexShrink: { flexShrink: 1 },
     centerContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        padding: theme.spacing(10),
+        gap: theme.spacing(1.5),
+        padding: theme.spacing(4),
     },
     emptyText: {
-        marginTop: theme.spacing(2),
         fontSize: theme.fontSizes.md,
         color: theme.colors.bodyText,
         textAlign: 'center',
+        maxWidth: 360,
     },
     emptySubtext: {
-        marginTop: theme.spacing(1),
         fontSize: theme.fontSizes.sm,
-        color: theme.colors.borderColor,
+        color: theme.colors.disabledText,
         textAlign: 'center',
     },
+    // Notices: soft background, rounded, no side stripe.
     warningBanner: {
         flexDirection: 'row',
-        backgroundColor: '#FFF4E5',
-        borderLeftWidth: 4,
-        borderLeftColor: theme.colors.warning || '#F59E0B',
-        padding: theme.spacing(2),
-        marginBottom: theme.spacing(3),
-        borderRadius: theme.radius.md,
+        backgroundColor: theme.colors.warningMuted,
+        padding: theme.spacing(1.5),
+        marginBottom: theme.spacing(2),
+        borderRadius: INNER_RADIUS,
     },
     mockBanner: {
         flexDirection: 'row',
-        backgroundColor: theme.colors.danger + '15',
-        borderLeftWidth: 4,
-        borderLeftColor: theme.colors.danger,
-        padding: theme.spacing(2),
-        marginBottom: theme.spacing(3),
-        borderRadius: theme.radius.md,
+        backgroundColor: theme.colors.errorBackground,
+        padding: theme.spacing(1.5),
+        marginBottom: theme.spacing(2),
+        borderRadius: INNER_RADIUS,
     },
-    mockTitle: {
-        fontSize: theme.fontSizes.md,
-        color: theme.colors.headingText,
-        marginBottom: theme.spacing(0.5),
-    },
-    mockText: {
-        fontSize: theme.fontSizes.sm,
-        color: theme.colors.bodyText,
-    },
-    warningIcon: {
-        marginRight: theme.spacing(1.5),
-        marginTop: theme.spacing(0.25),
-    },
-    warningContent: {
-        flex: 1,
-    },
-    warningTitle: {
-        fontSize: theme.fontSizes.md,
-        color: '#92400E',
-        marginBottom: theme.spacing(0.5),
-    },
-    warningText: {
-        fontSize: theme.fontSizes.sm,
-        color: '#78350F',
-    },
-    statsRow: {
-        flexDirection: 'row',
-        backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.lg,
-        padding: theme.spacing(2),
-        marginBottom: theme.spacing(3),
-        borderWidth: 1,
-        borderColor: theme.colors.borderColor,
-        alignItems: 'center',
-    },
-    workerInfo: {
-        flex: 2,
+    mockTitle: { fontSize: theme.fontSizes.md, color: theme.colors.errorText, marginBottom: 2 },
+    mockText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+    warningIcon: { marginRight: theme.spacing(1.25), marginTop: 1 },
+    warningContent: { flex: 1 },
+    warningTitle: { fontSize: theme.fontSizes.md, color: theme.statusColors.pendingText, marginBottom: 2 },
+    warningText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+    // Header: worker on the left, totals on the right
+    summaryHeader: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: theme.spacing(2),
+        paddingBottom: theme.spacing(2),
+        marginBottom: theme.spacing(2),
+        borderBottomWidth: 1,
+        borderBottomColor: theme.colors.divider,
     },
-    avatarContainer: {
-        marginRight: theme.spacing(1.5),
-    },
-    avatar: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-    },
+    workerInfo: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1.5), flexShrink: 1 },
+    avatar: { width: 44, height: 44, borderRadius: 22 },
     avatarPlaceholder: {
         width: 44,
         height: 44,
         borderRadius: 22,
-        backgroundColor: theme.colors.borderColor,
+        backgroundColor: theme.colors.pageBackground,
+        borderWidth: 1,
+        borderColor: theme.colors.cardBorder,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    workerName: {
-        fontSize: theme.fontSizes.lg,
-        color: theme.colors.headingText,
-    },
-    workerSubtext: {
-        fontSize: theme.fontSizes.xs,
-        color: theme.colors.bodyText,
-    },
-    statDivider: {
-        width: 1,
-        height: '60%',
-        backgroundColor: theme.colors.borderColor,
-        marginHorizontal: theme.spacing(2),
-    },
-    statBox: {
-        flex: 1,
-        alignItems: 'center',
-    },
-    statLabel: {
-        fontSize: theme.fontSizes.xs,
-        color: theme.colors.bodyText,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-        marginBottom: 2,
-    },
-    statValue: {
-        fontSize: theme.fontSizes.lg,
-        color: theme.colors.primary,
-    },
+    workerName: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+    workerSubtext: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, marginTop: 2 },
+    statsRow: { flexDirection: 'row', gap: theme.spacing(3) },
+    statItem: { alignItems: 'flex-end' },
+    statValue: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+    statLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
+    // Timeline and map
     contentLayout: {
         flex: 1,
         flexDirection: 'row',
-        gap: theme.spacing(3),
-        ...Platform.select({
-            native: {
-                flexDirection: 'column',
-            }
-        })
+        gap: theme.spacing(2),
+        ...Platform.select({ native: { flexDirection: 'column' } }),
     },
-    leftColumn: {
-        flex: 1.2,
-    },
-    rightColumn: {
-        flex: 2,
-    },
-    sectionHeader: {
-        marginBottom: theme.spacing(2),
-        borderBottomWidth: 1,
-        borderBottomColor: theme.colors.borderColor,
-        paddingBottom: theme.spacing(1),
-    },
+    leftColumn: { flex: 1.2 },
+    rightColumn: { flex: 2 },
     sectionTitle: {
-        fontSize: theme.fontSizes.md,
+        fontSize: theme.fontSizes.lg,
         color: theme.colors.headingText,
-        textTransform: 'uppercase',
-        letterSpacing: 1,
+        marginBottom: theme.spacing(1.5),
     },
-    tableContainer: {
-        flex: 1,
-        backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.md,
-        borderWidth: 1,
-        borderColor: theme.colors.borderColor,
-        overflow: 'hidden',
-    },
-    timelineScroll: {
-        flex: 1,
-    },
-    tableHeader: {
-        flexDirection: 'row',
-        backgroundColor: theme.colors.background,
-        borderBottomWidth: 1,
-        borderBottomColor: theme.colors.borderColor,
-        paddingVertical: theme.spacing(1.5),
-    },
-    tableHeaderText: {
-        fontSize: theme.fontSizes.xs,
-        color: theme.colors.headingText,
-        paddingHorizontal: theme.spacing(1.5),
-    },
+    tableContainer: { flex: 1 },
+    timelineScroll: { flex: 1 },
     tableRow: {
         flexDirection: 'row',
         alignItems: 'center',
         borderBottomWidth: 1,
-        borderBottomColor: theme.colors.borderColor,
-        paddingVertical: theme.spacing(1.5),
-        backgroundColor: theme.colors.cardBackground,
+        borderBottomColor: theme.colors.divider,
+        paddingVertical: theme.spacing(1.25),
     },
-    colIcon: {
-        width: 50,
-        alignItems: 'center',
-    },
-    colEventDesc: {
-        flex: 1,
-        paddingRight: theme.spacing(1.5),
-    },
+    colIcon: { width: 44, alignItems: 'flex-start' },
+    colEventDesc: { flex: 1, paddingRight: theme.spacing(1) },
     eventBadge: {
         width: 32,
         height: 32,
@@ -1017,37 +901,26 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    eventText: {
-        fontSize: theme.fontSizes.sm,
-        color: theme.colors.headingText,
-    },
-    eventSubtext: {
-        fontSize: theme.fontSizes.xs,
-        color: theme.colors.bodyText,
-    },
+    eventText: { fontSize: theme.fontSizes.sm, color: theme.colors.headingText },
+    eventSubtext: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
     mapContainer: {
         flex: 1,
+        minHeight: 320,
         backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.md,
+        borderRadius: INNER_RADIUS,
         borderWidth: 1,
-        borderColor: theme.colors.borderColor,
+        borderColor: theme.colors.cardBorder,
         overflow: 'hidden',
     },
-    mapViewWrapper: {
-        flex: 1,
-    },
+    mapViewWrapper: { flex: 1 },
     noMapDataContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
+        gap: theme.spacing(1.5),
         padding: theme.spacing(4),
     },
-    noMapDataText: {
-        marginTop: theme.spacing(2),
-        fontSize: theme.fontSizes.md,
-        color: theme.colors.borderColor,
-        textAlign: 'center',
-    },
+    noMapDataText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, textAlign: 'center' },
     loadingMoreContainer: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1055,40 +928,27 @@ const styles = StyleSheet.create({
         padding: theme.spacing(2),
         gap: theme.spacing(1),
     },
-    loadingMoreText: {
-        fontSize: theme.fontSizes.sm,
-        color: theme.colors.bodyText,
-    },
-    legendContainer: {
-        padding: theme.spacing(2),
-        borderTopWidth: 1,
-        borderTopColor: theme.colors.borderColor,
-        backgroundColor: theme.colors.cardBackground,
-    },
-    legendTitle: {
-        fontSize: 14,
-        color: theme.colors.headingText,
-        marginBottom: theme.spacing(1),
-    },
-    legendItems: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 12,
-    },
-    legendItem: {
+    loadingMoreText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+    routeOffNote: {
         flexDirection: 'row',
         alignItems: 'center',
+        flexWrap: 'wrap',
         gap: 6,
+        marginBottom: theme.spacing(1.5),
     },
-    legendDot: {
-        width: 12,
-        height: 12,
-        borderRadius: 6,
+    routeOffText: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, flexShrink: 1 },
+    routeOffLink: { fontSize: theme.fontSizes.xs, color: theme.colors.primary, textDecorationLine: 'underline' },
+    legendContainer: {
+        padding: theme.spacing(1.5),
+        borderTopWidth: 1,
+        borderTopColor: theme.colors.cardBorder,
+        backgroundColor: theme.colors.cardBackground,
     },
-    legendText: {
-        fontSize: 12,
-        color: theme.colors.bodyText,
-    },
+    legendTitle: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: theme.spacing(1) },
+    legendItems: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    legendDot: { width: 10, height: 10, borderRadius: 5 },
+    legendText: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText },
 });
 
 export default WorkerDailyDetailsPanel;

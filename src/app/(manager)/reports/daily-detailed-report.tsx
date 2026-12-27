@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useContext, useEffect, useCallback } from 'react';
-import { View, StyleSheet, ActivityIndicator, FlatList, TouchableOpacity, Platform } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, FlatList, Pressable, Platform } from 'react-native';
 import { TextInput } from '../../../components/Input';
 import { Text } from '../../../components/Themed';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,7 @@ import { EmployeesContext, EmployeesContextType } from '../../../context/Employe
 import CrossPlatformDatePicker from '../../../components/CrossPlatformDatePicker';
 import { useSession } from '~/context/AuthContext';
 import WorkerDailyDetailsPanel from '../components/WorkerDailyDetailsPanel';
+import UserAvatar from '../../../components/UserAvatar';
 import { supabase } from '~/utils/supabase';
 import { useTranslation } from 'react-i18next';
 
@@ -76,259 +77,198 @@ const DailyDetailedReport = () => {
     const renderWorkerItem = ({ item }: { item: any }) => {
         const isSelected = selectedWorkerId === item.id;
         const hasActivity = workersWithActivity.has(item.id);
-        
+
         return (
-            <TouchableOpacity
-                style={[
-                    styles.workerItem, 
+            <Pressable
+                style={(state: any) => [
+                    styles.workerItem,
+                    state.hovered && !isSelected && hasActivity && styles.workerItemHovered,
                     isSelected && styles.selectedWorkerItem,
-                    !hasActivity && styles.disabledWorkerItem
+                    !hasActivity && styles.disabledWorkerItem,
                 ]}
-                onPress={() => hasActivity && setSelectedWorkerId(item.id)}
+                onPress={() => setSelectedWorkerId(item.id)}
                 disabled={!hasActivity}
             >
-                <Ionicons
-                    name={isSelected ? "person" : "person-outline"}
-                    size={20}
-                    color={!hasActivity ? theme.colors.borderColor : (isSelected ? theme.colors.primary : theme.colors.bodyText)}
-                    style={styles.workerIcon}
-                />
+                <UserAvatar avatarUrl={item.avatar_url} size={36} style={styles.avatar} />
                 <View style={styles.workerInfo}>
-                    <Text 
-                        style={[
-                            styles.workerName, 
-                            isSelected && styles.selectedWorkerText,
-                            !hasActivity && styles.disabledWorkerText
-                        ]} 
-                        fontType="medium" 
-                        numberOfLines={1}
-                    >
+                    <Text style={[styles.workerName, isSelected && styles.selectedWorkerText]} fontType="medium" numberOfLines={1}>
                         {item.full_name}
                     </Text>
-                    {!hasActivity && (
-                        <Text style={styles.noDataText} fontType="regular">{t('manager.reports.noActivityDate')}</Text>
-                    )}
+                    <Text style={styles.workerSub} fontType="regular" numberOfLines={1}>
+                        {hasActivity
+                          ? (item.employee_number ? `#${item.employee_number}` : ' ')
+                          : t('manager.reports.noActivityDate')}
+                    </Text>
                 </View>
                 {isSelected && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
-            </TouchableOpacity>
+            </Pressable>
         );
     };
+
+    // Workers with activity first, then the rest (faded).
+    const sortedWorkers = useMemo(() => [...availableWorkers].sort((a, b) => {
+        const aActive = workersWithActivity.has(a.id) ? 0 : 1;
+        const bActive = workersWithActivity.has(b.id) ? 0 : 1;
+        return aActive - bActive || a.full_name.localeCompare(b.full_name);
+    }), [availableWorkers, workersWithActivity]);
 
     return (
         <AnimatedScreen>
             <View style={styles.pageHeader}>
-                <TouchableOpacity onPress={() => router.push('/(manager)/reports')} style={styles.backButton}>
-                    <Ionicons name="arrow-back" size={24} color={theme.colors.headingText} />
-                </TouchableOpacity>
-                <View>
-                    <Text style={styles.pageTitle} fontType="bold">{t('manager.reports.dailyDetailedPageTitle')}</Text>
-                    <Text style={styles.pageSubtitle}>{t('manager.reports.dailyDetailedPageSubtitle')}</Text>
-                </View>
+                <Pressable onPress={() => router.push('/(manager)/reports')} style={(state: any) => [styles.backLink, state.hovered && styles.backLinkHovered]}>
+                    <Ionicons name="chevron-back" size={16} color={theme.colors.bodyText} />
+                    <Text style={styles.backLinkText} fontType="medium">{t('manager.reports.title')}</Text>
+                </Pressable>
+                <Text style={styles.pageTitle} fontType="bold">{t('manager.reports.dailyDetailedPageTitle')}</Text>
+                <Text style={styles.pageSubtitle}>{t('manager.reports.dailyDetailedPageSubtitle')}</Text>
             </View>
 
-            <View style={styles.mainContentCard}>
-                <View style={styles.mainLayout}>
-                    {/* --- Left Panel: Worker & Date Selection --- */}
-                    <View style={styles.leftPanel}>
-                        <Text style={styles.panelTitle} fontType="bold">{t('manager.reports.selectDate')}</Text>
-                        <View style={styles.datePickerContainer}>
-                            <CrossPlatformDatePicker
-                                date={selectedDate}
-                                onDateChange={setSelectedDate}
-                                mode="date"
-                                filterDate={filterDate}
-                            />
-                        </View>
+            {/* Two cards on the gray page, like location replay. */}
+            <View style={styles.mainLayout}>
+                <View style={[styles.panel, styles.leftPanel]}>
+                    <Text style={styles.fieldLabel}>{t('manager.reports.selectDate')}</Text>
+                    <View style={styles.datePickerContainer}>
+                        <CrossPlatformDatePicker
+                            date={selectedDate}
+                            onDateChange={setSelectedDate}
+                            mode="date"
+                            filterDate={filterDate}
+                            minDate={minSelectableDate.toDate()}
+                            maxDate={new Date()}
+                            radius={PANEL_INNER_RADIUS}
+                            fullWidth
+                        />
+                    </View>
 
-                        <Text style={[styles.panelTitle, { marginTop: theme.spacing(3) }]} fontType="bold">{t('manager.reports.selectWorker')}</Text>
-                        <View style={styles.searchContainer}>
-                            <Ionicons name="search-outline" size={18} color={theme.colors.bodyText} style={styles.searchIcon} />
-                            <TextInput
-                                style={styles.searchInput}
-                                placeholder={t('manager.reports.searchWorkers')}
-                                value={searchTerm}
-                                onChangeText={setSearchTerm}
-                                placeholderTextColor={theme.colors.bodyText}
-                            />
-                        </View>
+                    <Text style={styles.panelTitle} fontType="medium">{t('manager.reports.selectWorker')}</Text>
+                    <View style={styles.searchContainer}>
+                        <Ionicons name="search-outline" size={16} color={theme.colors.bodyText} />
+                        <TextInput
+                            style={styles.searchInput}
+                            placeholder={t('manager.reports.searchWorkers')}
+                            value={searchTerm}
+                            onChangeText={setSearchTerm}
+                            placeholderTextColor={theme.colors.disabledText}
+                        />
+                    </View>
 
+                    {loadingActivity ? (
+                        <ActivityIndicator size="small" color={theme.colors.primary} style={{ marginTop: theme.spacing(2) }} />
+                    ) : (
                         <FlatList
-                            data={availableWorkers}
+                            data={sortedWorkers}
                             renderItem={renderWorkerItem}
                             keyExtractor={item => item.id}
                             contentContainerStyle={styles.workerListContent}
                             showsVerticalScrollIndicator={false}
                         />
-                    </View>
+                    )}
+                </View>
 
-                    {/* --- Right Panel: Report Details --- */}
-                    <View style={styles.rightPanel}>
-                        {selectedWorkerId ? (
-                             <WorkerDailyDetailsPanel workerId={selectedWorkerId} date={selectedDate} />
-                        ) : (
-                            <View style={styles.emptyState}>
-                                <Ionicons name="analytics-outline" size={64} color={theme.colors.borderColor} />
-                                <Text style={styles.emptyStateText} fontType="regular">{t('manager.reports.selectWorkerAndDate')}</Text>
-                            </View>
-                        )}
-                    </View>
+                <View style={[styles.panel, styles.rightPanel]}>
+                    {selectedWorkerId ? (
+                        <WorkerDailyDetailsPanel workerId={selectedWorkerId} date={selectedDate} />
+                    ) : (
+                        <View style={styles.emptyState}>
+                            <Ionicons name="analytics-outline" size={32} color={theme.colors.disabledText} />
+                            <Text style={styles.emptyStateText} fontType="regular">{t('manager.reports.selectWorkerAndDate')}</Text>
+                        </View>
+                    )}
                 </View>
             </View>
         </AnimatedScreen>
     );
 };
 
+// Concentric corners: panels are radius.lg with spacing(2) padding, so inner elements get 24 - 16 = 8.
+const PANEL_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
+
 const styles = StyleSheet.create({
     pageHeader: {
-        paddingVertical: theme.spacing(4),
+        paddingTop: theme.spacing(3),
+        paddingBottom: theme.spacing(3),
         paddingHorizontal: theme.spacing(2),
-        backgroundColor: theme.colors.background,
+        alignItems: 'flex-start',
+    },
+    backLink: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: theme.spacing(2),
+        gap: 2,
+        paddingVertical: 4,
+        paddingRight: theme.spacing(1),
+        marginBottom: theme.spacing(1.5),
+        ...Platform.select({ web: { cursor: 'pointer' } as any }),
     },
-    backButton: {
-        width: 40,
-        height: 40,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: theme.colors.cardBackground,
-        borderRadius: theme.radius.md,
-        borderWidth: 1,
-        borderColor: theme.colors.cardBorder,
-    },
-    pageTitle: {
-        fontSize: theme.fontSizes.xl,
-        color: theme.colors.headingText,
-        marginBottom: theme.spacing(0.5),
-    },
-    pageSubtitle: {
-        fontSize: theme.fontSizes.lg,
-        color: theme.colors.bodyText,
-    },
-    mainContentCard: {
-        flex: 1,
-        backgroundColor: theme.colors.cardBackground,
-        borderRadius: theme.radius.lg,
-        borderWidth: 1,
-        borderColor: theme.colors.borderColor,
-        marginHorizontal: theme.spacing(2),
-        marginBottom: theme.spacing(2),
-        overflow: 'hidden',
-        ...Platform.select({
-            web: {
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.05,
-                shadowRadius: 10,
-            },
-            native: {
-                elevation: 6,
-            },
-        }),
-    },
+    backLinkHovered: { opacity: 0.7 },
+    backLinkText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+    pageTitle: { fontSize: theme.fontSizes.xl, color: theme.colors.headingText, marginBottom: theme.spacing(0.5) },
+    pageSubtitle: { fontSize: theme.fontSizes.lg, color: theme.colors.bodyText },
     mainLayout: {
         flex: 1,
         flexDirection: 'row',
+        gap: theme.spacing(2),
+        marginHorizontal: theme.spacing(2),
+        marginBottom: theme.spacing(2),
     },
-    leftPanel: {
-        width: 300,
-        borderRightWidth: 1,
-        borderColor: theme.colors.borderColor,
-        backgroundColor: theme.colors.background,
-        padding: theme.spacing(2),
-    },
-    panelTitle: {
-        fontSize: theme.fontSizes.md,
-        color: theme.colors.headingText,
-        marginBottom: theme.spacing(1.5),
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-    },
-    datePickerContainer: {
-        backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.md,
-        padding: theme.spacing(1.5),
+    panel: {
+        backgroundColor: theme.colors.cardBackground,
+        borderRadius: theme.radius.lg,
         borderWidth: 1,
-        borderColor: theme.colors.borderColor,
+        borderColor: theme.colors.cardBorder,
+        overflow: 'hidden',
     },
+    leftPanel: { width: 280, padding: theme.spacing(2) },
+    rightPanel: { flex: 1 },
+    fieldLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginBottom: 4 },
+    datePickerContainer: { marginBottom: theme.spacing(2.5) },
+    panelTitle: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText, marginBottom: theme.spacing(1.5) },
     searchContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: theme.colors.pageBackground,
-        borderRadius: theme.radius.md,
-        borderWidth: 1,
-        borderColor: theme.colors.borderColor,
-        paddingHorizontal: theme.spacing(1),
+        gap: theme.spacing(1),
+        height: 40,
+        paddingHorizontal: theme.spacing(1.5),
         marginBottom: theme.spacing(2),
+        backgroundColor: theme.colors.pageBackground,
+        borderRadius: PANEL_INNER_RADIUS,
+        borderWidth: 1,
+        borderColor: theme.colors.cardBorder,
     },
-    searchIcon: {
-        marginRight: theme.spacing(0.5),
-    },
+    // Borderless, so the Input component leaves its size alone and the box above draws the shape.
     searchInput: {
         flex: 1,
-        height: 40,
+        height: '100%',
         color: theme.colors.headingText,
         fontSize: theme.fontSizes.sm,
+        ...Platform.select({ web: { outlineWidth: 0 } as any }),
     },
-    workerListContent: {
-        paddingBottom: theme.spacing(2),
-    },
+    workerListContent: { paddingBottom: theme.spacing(2) },
+    // Lists you pick from: plain rows, gray on hover, primaryMuted when selected.
     workerItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: theme.spacing(1.5),
-        borderRadius: theme.radius.md,
-        marginBottom: theme.spacing(1),
-        backgroundColor: theme.colors.pageBackground,
+        padding: theme.spacing(1.25),
+        borderRadius: PANEL_INNER_RADIUS,
+        marginBottom: theme.spacing(0.5),
+        backgroundColor: 'transparent',
+        ...Platform.select({ web: { cursor: 'pointer' } as any }),
     },
-    selectedWorkerItem: {
-        backgroundColor: theme.colors.primaryMuted,
-        borderColor: theme.colors.primary,
-        borderWidth: 1,
-    },
-    workerIcon: {
-        marginRight: theme.spacing(1.5),
-    },
-    workerInfo: {
-        flex: 1,
-    },
-    workerName: {
-        fontSize: theme.fontSizes.md,
-        color: theme.colors.headingText,
-    },
-    selectedWorkerText: {
-        color: theme.colors.primary,
-    },
-    disabledWorkerItem: {
-        opacity: 0.5,
-        backgroundColor: theme.colors.pageBackground,
-    },
-    disabledWorkerText: {
-        color: theme.colors.borderColor,
-    },
-    noDataText: {
-        fontSize: theme.fontSizes.sm,
-        color: theme.colors.borderColor,
-        marginTop: theme.spacing(0.25),
-    },
-    rightPanel: {
-        flex: 1,
-        backgroundColor: theme.colors.cardBackground,
-    },
+    workerItemHovered: { backgroundColor: theme.colors.pageBackground },
+    selectedWorkerItem: { backgroundColor: theme.colors.primaryMuted },
+    disabledWorkerItem: { opacity: 0.45, ...Platform.select({ web: { cursor: 'default' } as any }) },
+    avatar: { marginRight: theme.spacing(1.25) },
+    workerInfo: { flex: 1, minWidth: 0 },
+    workerName: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
+    selectedWorkerText: { color: theme.colors.primary },
+    workerSub: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
     emptyState: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        paddingVertical: theme.spacing(10),
+        gap: theme.spacing(1.5),
+        padding: theme.spacing(4),
     },
-    emptyStateText: {
-        marginTop: theme.spacing(2),
-        fontSize: theme.fontSizes.md,
-        color: theme.colors.bodyText,
-        textAlign: 'center',
-        maxWidth: 300,
-    },
+    emptyStateText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, textAlign: 'center', maxWidth: 300 },
 });
 
 export default DailyDetailedReport;

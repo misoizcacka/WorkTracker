@@ -361,6 +361,39 @@ export async function deleteSentLocationEvents(olderThanDays: number) {
   return db.runAsync(`DELETE FROM local_location_events WHERE synced <> 0 AND timestamp < ?`, cutoff.toISOString());
 }
 
+/**
+ * Counts local rows that have not reached the server yet: work sessions, breaks and location
+ * events. Sign-out refuses while this is above 0, so no working time is lost. Queued automatic
+ * check-ins are counted by the native module (getUnsentCount), so they are left out here.
+ */
+export async function countUnsentLocalRows(): Promise<number> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ n: number }>(
+    `SELECT
+       (SELECT COUNT(*) FROM local_work_sessions
+          WHERE synced = 0 AND id NOT IN (SELECT id FROM pending_auto_checkins WHERE status = 0)) +
+       (SELECT COUNT(*) FROM local_session_breaks WHERE synced = 0) +
+       (SELECT COUNT(*) FROM local_location_events WHERE synced = 0) AS n`
+  );
+  return row?.n ?? 0;
+}
+
+/**
+ * Removes everything this app stored locally for the signed-in worker (sign-out). Only call it
+ * after nothing is left to send (countUnsentLocalRows() and the native getUnsentCount() are 0).
+ */
+export async function clearLocalDatabase() {
+  const db = await getDb();
+  await db.execAsync(`
+    DELETE FROM local_assignments;
+    DELETE FROM local_work_sessions;
+    DELETE FROM local_location_events;
+    DELETE FROM pending_auto_checkins;
+    DELETE FROM pending_auto_checkouts;
+    DELETE FROM local_session_breaks;
+  `);
+}
+
 export async function markLocationEventsAsSynced(eventIds: string[]) {
   if (eventIds.length === 0) return;
   const db = await getDb();

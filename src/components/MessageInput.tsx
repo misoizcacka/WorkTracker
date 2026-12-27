@@ -8,9 +8,10 @@ import { theme } from '../theme';
 
 interface MessageInputProps {
   onSendMessage: (message: string, imageUris: string[]) => void;
+  placeholder?: string;
 }
 
-const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage }) => {
+const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage, placeholder = 'Type a message...' }) => {
   const [newMessage, setNewMessage] = useState('');
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
 
@@ -60,12 +61,11 @@ const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage }) => {
   };
 
   const renderSelectedImagePreview = ({ item }: { item: string }) => {
-    console.log("Rendering preview image with URI:", item); // Log 2
     return (
       <View style={styles.previewImageContainer}>
         <Image source={{ uri: item }} style={styles.previewImage} />
         <TouchableOpacity onPress={() => removeSelectedImage(item)} style={styles.removeImageButton} accessibilityRole="button">
-          <Ionicons name="close-circle" size={24} color={theme.colors.danger} />
+          <Ionicons name="close" size={14} color="white" />
         </TouchableOpacity>
       </View>
     );
@@ -88,16 +88,16 @@ const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage }) => {
           style={styles.input}
           value={newMessage}
           onChangeText={setNewMessage}
-          placeholder="Type a message..."
-          placeholderTextColor={theme.colors.bodyText}
+          placeholder={placeholder}
+          placeholderTextColor={theme.colors.disabledText}
           multiline
           onSubmitEditing={handleSend}
         />
         <TouchableOpacity onPress={handlePickImage} style={styles.iconButton} accessibilityRole="button">
-          <Ionicons name="image-outline" size={24} color={theme.colors.iconColor} />
+          <Ionicons name="image-outline" size={22} color={theme.colors.bodyText} />
         </TouchableOpacity>
         <TouchableOpacity onPress={handleSend} style={styles.sendButton} accessibilityRole="button">
-          <Ionicons name="paper-plane" size={20} color="white" />
+          <Ionicons name="arrow-up" size={18} color="white" />
         </TouchableOpacity>
       </View>
     </View>
@@ -105,18 +105,22 @@ const MessageInput: React.FC<MessageInputProps> = ({ onSendMessage }) => {
 };
 
 const styles = StyleSheet.create({
+  // Sits at the bottom of a card (radius.lg) with spacing(1.5) padding: 24 - 12 = 12.
   inputContainer: {
-    paddingTop: theme.spacing(1),
+    padding: theme.spacing(1.5),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
   },
   textInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    paddingHorizontal: theme.spacing(1),
-    minHeight: 45,
+    backgroundColor: theme.colors.pageBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: theme.nestedRadius(theme.radius.lg, theme.spacing(1.5)),
+    paddingLeft: theme.spacing(1),
+    paddingRight: 6,
+    minHeight: 48,
   },
   input: {
     flex: 1,
@@ -125,6 +129,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing(1),
     color: theme.colors.headingText,
     fontSize: 16,
+    paddingVertical: theme.spacing(1),
+    ...Platform.select({ web: { outlineWidth: 0 } as any }),
   },
   iconButton: {
     padding: theme.spacing(1),
@@ -140,7 +146,6 @@ const styles = StyleSheet.create({
   },
   previewList: {
     marginBottom: 8,
-    paddingHorizontal: 10,
   },
   previewImageContainer: {
     position: 'relative',
@@ -149,6 +154,7 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: theme.radius.sm,
     overflow: 'hidden',
+    backgroundColor: theme.colors.pageBackground,
   },
   previewImage: {
     width: '100%',
@@ -157,10 +163,14 @@ const styles = StyleSheet.create({
   },
   removeImageButton: {
     position: 'absolute',
-    top: -5,
-    right: -5,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 12,
+    top: 4,
+    right: 4,
+    width: 20,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: 10,
   },
 });
 

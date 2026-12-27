@@ -1,10 +1,9 @@
 import React from 'react';
-import { Modal, View, FlatList, TouchableOpacity, StyleSheet, SafeAreaView, Platform } from 'react-native';
+import { Modal, View, FlatList, TouchableOpacity, StyleSheet, SafeAreaView, useWindowDimensions } from 'react-native';
 import { theme } from '~/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { ProcessedAssignmentStepWithStatus } from '~/context/AssignmentsContext';
 import { Text } from './Themed';
-import { Card } from './Card';
 import { useTranslation } from 'react-i18next';
 
 interface AssignmentSelectionModalProps {
@@ -15,6 +14,12 @@ interface AssignmentSelectionModalProps {
   currentSelectedId: string | null;
 }
 
+// Dialog: radius.xl with spacing(3) padding, so the list items get the nested radius (16).
+const DIALOG_PADDING = theme.spacing(3);
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, DIALOG_PADDING);
+// Room the header (title, subtitle, padding and divider) takes inside the dialog.
+const HEADER_HEIGHT = 110;
+
 const AssignmentSelectionModal: React.FC<AssignmentSelectionModalProps> = ({
   isVisible,
   onClose,
@@ -23,41 +28,51 @@ const AssignmentSelectionModal: React.FC<AssignmentSelectionModalProps> = ({
   currentSelectedId,
 }) => {
   const { t } = useTranslation();
+  // A list in a box with only a percentage max height gets no real height and is cut off,
+  // so the list gets a max height in pixels: it fits its items and scrolls past that. The dialog
+  // itself has no max height, so a taller header (e.g. a subtitle on two lines) never hides list rows.
+  const { height: windowHeight } = useWindowDimensions();
+  const listMaxHeight = Math.round(windowHeight * 0.85) - HEADER_HEIGHT;
   const renderItem = ({ item }: { item: ProcessedAssignmentStepWithStatus }) => {
     const ass = item as any;
+    const isSelected = currentSelectedId === item.id;
+    const name = ass.type === 'project'
+      ? (ass.project?.name || t('worker.projects.unnamedProject'))
+      : (ass.location?.name || t('worker.projects.unnamedLocation'));
     return (
       <TouchableOpacity
-        style={[
-          styles.assignmentItem,
-          currentSelectedId === item.id && styles.selectedAssignmentItem,
-        ]}
+        style={[styles.item, isSelected && styles.itemSelected]}
         onPress={() => onSelectAssignment(item.id)}
+        activeOpacity={0.8}
       >
-        <View style={[styles.iconContainer, { backgroundColor: ass.project?.color || theme.colors.primary + '20' }]}>
-          <Ionicons 
-            name={ass.type === 'project' ? "business-outline" : "pin-outline"} 
-            size={20} 
-            color={currentSelectedId === item.id ? theme.colors.primary : theme.colors.bodyText} 
+        <View style={[
+          styles.iconContainer,
+          isSelected && styles.iconContainerSelected,
+          // The project's own color, as before, so workers recognise it.
+          ass.project?.color ? { backgroundColor: ass.project.color } : null,
+        ]}>
+          <Ionicons
+            name={ass.type === 'project' ? 'business-outline' : 'pin-outline'}
+            size={18}
+            color={theme.colors.headingText}
           />
         </View>
-        
+
         <View style={styles.textContainer}>
-          <Text style={styles.assignmentTitle} fontType="bold">
-            {ass.type === 'project' ? ass.project?.name : ass.location?.name}
-          </Text>
-          {ass.type === 'project' && ass.project?.address && (
-            <Text style={styles.assignmentAddress} numberOfLines={1}>{ass.project.address}</Text>
-          )}
-          {ass.start_time && (
+          <Text style={styles.itemTitle} fontType="bold" numberOfLines={1}>{name}</Text>
+          {ass.type === 'project' && ass.project?.address ? (
+            <Text style={styles.itemSubtitle} numberOfLines={1}>{ass.project.address}</Text>
+          ) : null}
+          {ass.start_time ? (
             <View style={styles.timeRow}>
-              <Ionicons name="time-outline" size={12} color={theme.colors.disabledText} />
-              <Text style={styles.assignmentTime}> {ass.start_time}</Text>
+              <Ionicons name="time-outline" size={12} color={theme.colors.iconColor} />
+              <Text style={styles.itemTime}>{String(ass.start_time).slice(0, 5)}</Text>
             </View>
-          )}
+          ) : null}
         </View>
 
-        {currentSelectedId === item.id ? (
-          <Ionicons name="checkmark-circle" size={24} color={theme.colors.primary} />
+        {isSelected ? (
+          <Ionicons name="checkmark-circle" size={22} color={theme.colors.headingText} />
         ) : (
           <Ionicons name="chevron-forward" size={18} color={theme.colors.disabledText} />
         )}
@@ -74,32 +89,34 @@ const AssignmentSelectionModal: React.FC<AssignmentSelectionModalProps> = ({
     >
       <View style={styles.overlay}>
         <SafeAreaView style={styles.centeredView}>
-          <Card style={styles.modalView}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle} fontType="bold">{t('worker.assignmentSelection.title')}</Text>
-                <Text style={styles.modalSubtitle}>{t('worker.assignmentSelection.subtitle')}</Text>
+          <View style={styles.dialog}>
+            <View style={styles.header}>
+              <View style={styles.flex}>
+                <Text style={styles.title} fontType="bold">{t('worker.assignmentSelection.title')}</Text>
+                <Text style={styles.subtitle}>{t('worker.assignmentSelection.subtitle')}</Text>
               </View>
               <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                <Ionicons name="close" size={24} color={theme.colors.bodyText} />
+                <Ionicons name="close" size={20} color={theme.colors.bodyText} />
               </TouchableOpacity>
             </View>
 
             <FlatList
-              data={assignments} // Removed internal filter to allow all assignments
+              data={assignments}
               renderItem={renderItem}
               keyExtractor={(item) => item.id}
-              style={styles.assignmentList}
-              contentContainerStyle={styles.assignmentListContent}
+              style={[styles.list, { maxHeight: listMaxHeight }]}
+              contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
-                  <Ionicons name="calendar-outline" size={48} color={theme.colors.borderColor} />
-                  <Text style={styles.emptyListText}>{t('worker.assignmentSelection.noAssignmentsToday')}</Text>
+                  <View style={styles.emptyIconWrap}>
+                    <Ionicons name="calendar-outline" size={28} color={theme.colors.disabledText} />
+                  </View>
+                  <Text style={styles.emptyText}>{t('worker.assignmentSelection.noAssignmentsToday')}</Text>
                 </View>
               }
             />
-          </Card>
+          </View>
         </SafeAreaView>
       </View>
     </Modal>
@@ -117,33 +134,33 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
-  modalView: {
-    width: '95%',
+  // Grows with the list; the list's pixel max height keeps it within about 85% of the screen.
+  dialog: {
+    width: '92%',
     maxWidth: 600,
-    height: '75%',
-    maxHeight: '80%',
-    minHeight: 400,
-    padding: 0, // Managed by internal views
-    borderRadius: theme.radius.xl,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    padding: theme.spacing(3),
     backgroundColor: theme.colors.cardBackground,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderRadius: theme.radius.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
   },
-  modalTitle: {
+  flex: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing(2),
+    padding: DIALOG_PADDING,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
+  },
+  title: {
     fontSize: theme.fontSizes.lg,
     color: theme.colors.headingText,
   },
-  modalSubtitle: {
-    fontSize: theme.fontSizes.xs,
+  subtitle: {
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
     marginTop: 2,
   },
@@ -155,59 +172,78 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  assignmentList: {
-    width: '100%',
+  list: {
+    flexGrow: 0,
   },
-  assignmentListContent: {
-    paddingBottom: theme.spacing(2),
+  listContent: {
+    padding: DIALOG_PADDING,
+    gap: theme.spacing(1),
   },
-  assignmentItem: {
+  // Choice items: white with the outline; the selected one is primaryMuted.
+  item: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: theme.spacing(2.5),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    gap: theme.spacing(1.5),
+    padding: theme.spacing(1.5),
+    borderRadius: INNER_RADIUS,
+    borderWidth: 1,
+    borderColor: theme.colors.borderColor,
+    backgroundColor: theme.colors.cardBackground,
   },
-  selectedAssignmentItem: {
-    backgroundColor: theme.colors.primary + '05',
+  itemSelected: {
+    backgroundColor: theme.colors.primaryMuted,
+    borderColor: theme.colors.primaryMuted,
   },
   iconContainer: {
     width: 40,
     height: 40,
     borderRadius: 20,
+    backgroundColor: theme.colors.pageBackground,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: theme.spacing(2),
+  },
+  iconContainerSelected: {
+    backgroundColor: theme.colors.cardBackground,
   },
   textContainer: {
     flex: 1,
   },
-  assignmentTitle: {
+  itemTitle: {
     fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
   },
-  assignmentAddress: {
-    fontSize: theme.fontSizes.xs,
+  itemSubtitle: {
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
     marginTop: 2,
   },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
     marginTop: 4,
   },
-  assignmentTime: {
-    fontSize: 11,
-    color: theme.colors.disabledText,
+  itemTime: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.iconColor,
   },
   emptyContainer: {
     alignItems: 'center',
-    paddingVertical: 40,
+    paddingVertical: theme.spacing(4),
   },
-  emptyListText: {
-    color: theme.colors.disabledText,
-    marginTop: 12,
+  emptyIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: theme.colors.pageBackground,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: theme.spacing(1.5),
+  },
+  emptyText: {
+    color: theme.colors.bodyText,
     fontSize: theme.fontSizes.sm,
+    textAlign: 'center',
   },
 });
 

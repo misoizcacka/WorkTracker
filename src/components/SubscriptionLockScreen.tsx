@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, Linking, Platform } from 'react-native';
 import { Text } from './Themed';
-import { Card } from './Card';
 import { Button } from './Button';
 import { theme } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +10,10 @@ import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-toast-message';
 import DeleteCompanyModal, { formatLongDate } from './DeleteCompanyModal';
 import { COMPANY_DELETION_ENABLED } from '../utils/featureFlags';
+
+// Card: radius.xl with spacing(3) padding, so the button gets the nested radius (16).
+const CARD_PADDING = theme.spacing(3);
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, CARD_PADDING);
 
 export const SubscriptionLockScreen = () => {
   const { userCompanyId, userCompanyName, userSubscriptionPeriodEnd, signOut, userRole } = useSession();
@@ -25,6 +28,14 @@ export const SubscriptionLockScreen = () => {
     : null;
 
   const isManagerOrOwner = userRole === 'manager' || userRole === 'owner';
+
+  // On a phone, sign-out refuses while hours or points are still waiting to be sent.
+  const handleSignOut = async () => {
+    const signedOut = await signOut();
+    if (!signedOut) {
+      Alert.alert(t('worker.account.unsentTitle'), t('worker.account.unsentMessage'));
+    }
+  };
 
   const handleManageBilling = async () => {
     if (!userCompanyId) return;
@@ -43,7 +54,8 @@ export const SubscriptionLockScreen = () => {
         }
       }
     } catch (err: any) {
-      Alert.alert("Error", err.message || "Failed to load billing portal.");
+      console.error('Billing portal failed:', err);
+      Alert.alert(t('common.error'), t('subscriptionLock.portalError'));
     } finally {
       setLoading(false);
     }
@@ -51,23 +63,21 @@ export const SubscriptionLockScreen = () => {
 
   return (
     <View style={styles.overlay}>
-      <Card style={styles.card}>
+      <View style={styles.card}>
         <View style={styles.iconContainer}>
-          <Ionicons name="card-outline" size={60} color={theme.colors.danger} />
+          <Ionicons name="card-outline" size={32} color={theme.colors.danger} />
         </View>
         
-        <Text style={styles.title} fontType="bold">Subscription Expired</Text>
+        <Text style={styles.title} fontType="bold">{t('subscriptionLock.title')}</Text>
         
         <Text style={styles.description} fontType="regular">
-          {isManagerOrOwner 
-            ? "Your company's subscription has expired or the last payment failed. Please update your billing information to continue using the platform."
-            : "Your company's subscription has expired. Please contact your manager or company owner to restore access."
-          }
+          {isManagerOrOwner ? t('subscriptionLock.descriptionManager') : t('subscriptionLock.descriptionWorker')}
         </Text>
 
         {isManagerOrOwner && (
           <Button size="lg"
-            title="Update Billing Information"
+            title={t('subscriptionLock.updateBilling')}
+            radius={INNER_RADIUS}
             onPress={handleManageBilling}
             loading={loading}
             disabled={loading}
@@ -87,8 +97,8 @@ export const SubscriptionLockScreen = () => {
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity onPress={() => signOut()} style={styles.logoutButton}>
-          <Text style={styles.logoutText} fontType="medium">Sign Out</Text>
+        <TouchableOpacity onPress={handleSignOut} style={styles.logoutButton}>
+          <Text style={styles.logoutText} fontType="medium">{t('subscriptionLock.signOut')}</Text>
         </TouchableOpacity>
 
         {isOwner && !!userCompanyId && (
@@ -102,11 +112,11 @@ export const SubscriptionLockScreen = () => {
             onDone={async () => {
               setDeleteVisible(false);
               Toast.show({ type: 'success', text1: t('manager.deleteCompany.deletedToast') });
-              await signOut();
+              await signOut({ force: true });
             }}
           />
         )}
-      </Card>
+      </View>
     </View>
   );
 };
@@ -114,7 +124,7 @@ export const SubscriptionLockScreen = () => {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: theme.colors.pageBackground,
     justifyContent: 'center',
     alignItems: 'center',
     padding: theme.spacing(3),
@@ -122,61 +132,63 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 450,
-    padding: theme.spacing(4),
+    padding: CARD_PADDING,
     alignItems: 'center',
     borderRadius: theme.radius.xl,
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
   },
   iconContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: theme.colors.danger + '10',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: theme.colors.errorBackground,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: theme.spacing(3),
+    marginTop: theme.spacing(1),
+    marginBottom: theme.spacing(2),
   },
   title: {
-    fontSize: 24,
+    fontSize: theme.fontSizes.xl,
     color: theme.colors.headingText,
-    marginBottom: theme.spacing(2),
+    marginBottom: theme.spacing(1),
     textAlign: 'center',
   },
   description: {
-    fontSize: 16,
+    fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
     textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: theme.spacing(4),
+    lineHeight: 22,
+    marginBottom: theme.spacing(3),
   },
   deletionNote: {
-    marginTop: theme.spacing(3),
-    fontSize: 14,
+    marginTop: theme.spacing(2),
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
     textAlign: 'center',
     lineHeight: 20,
   },
   deleteLink: {
-    marginTop: theme.spacing(2),
+    marginTop: theme.spacing(1),
     padding: theme.spacing(1),
   },
   deleteLinkText: {
-    fontSize: 14,
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.danger,
     textDecorationLine: 'underline',
     textAlign: 'center',
   },
   button: {
     width: '100%',
-    height: 56,
-    backgroundColor: theme.colors.primary,
   },
   logoutButton: {
-    marginTop: theme.spacing(3),
+    marginTop: theme.spacing(2),
     padding: theme.spacing(1),
   },
   logoutText: {
     color: theme.colors.bodyText,
-    fontSize: 14,
+    fontSize: theme.fontSizes.sm,
     textDecorationLine: 'underline',
   },
 });

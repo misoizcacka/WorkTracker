@@ -11,16 +11,34 @@ import com.google.android.gms.location.GeofencingEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class GeofenceBroadcastReceiver : BroadcastReceiver() {
     private val TAG = "GeofenceReceiver"
 
     companion object {
-        // Shared scope for all geofence events â” outlives individual receiver instances
+        // Shared scope for all geofence events - outlives individual receiver instances
         // (BroadcastReceiver is reinstantiated per event) but is bounded to the process.
         // SupervisorJob means one failed event doesn't cancel other in-flight events.
         private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        // Time the receiver waits for the uploads, so goAsync() stays well under the ~10 s limit.
+        private const val SEND_BUDGET_MS = 8_000L
+
+        /** IDs of the session geofences the service registered (today's active assignments). */
+        private fun registeredSessionFenceIds(prefs: android.content.SharedPreferences): List<String> = try {
+            val json = prefs.getString(Constants.SHARED_PREFS_KEY_GEOFENCE_ASSIGNMENTS, null)
+            if (json == null) emptyList() else {
+                val type = object : com.google.gson.reflect.TypeToken<List<GeofenceAssignment>>() {}.type
+                com.google.gson.Gson().fromJson<List<GeofenceAssignment>>(json, type)
+                    .filter { it.status != "completed" }
+                    .map { it.id }
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -127,21 +145,21 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                         
                         if (!canTriggerTransition) {
                             val qualityInfo = qualityResult?.let { "${it.source.label}, trust: ${it.trustScore}%" } ?: "too poor quality"
-                            Log.w(TAG, "âš ï¸ Geofence $eventType blocked by quality check: $qualityInfo")
+                            Log.w(TAG, "Geofence $eventType blocked by quality check: $qualityInfo")
                             LocationFileLogger.w(
                                 context,
                                 "Geofence",
-                                "âš ï¸ Geofence $eventType blocked: quality check failed (got: $qualityInfo)"
+                                "Geofence $eventType blocked: quality check failed (got: $qualityInfo)"
                             )
                             
                             // CRITICAL FIX: For EXIT events, trigger EXIT_PENDING mode to verify with GPS
                             // instead of just ignoring the exit signal
                             if (transition == Geofence.GEOFENCE_TRANSITION_EXIT) {
-                                Log.d(TAG, "ðŸ” Poor quality exit signal - triggering EXIT_PENDING mode for GPS verification")
+                                Log.d(TAG, "Poor quality exit signal - triggering EXIT_PENDING mode for GPS verification")
                                 LocationFileLogger.w(
                                     context,
                                     "Geofence",
-                                    "ðŸ” Possible exit detected (low quality signal) â’ activating EXIT_PENDING mode for GPS verification"
+                                    "Possible exit detected (low quality signal) -> activating EXIT_PENDING mode for GPS verification"
                                 )
                                 
                                 // Switch to EXIT_PENDING mode to force HIGH_ACCURACY GPS verification
@@ -163,25 +181,15 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                         }
                     }
                     
-                    // Switch tracking mode in the service
-                    val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
-                        action = if (transition == Geofence.GEOFENCE_TRANSITION_ENTER) 
-                            Constants.ACTION_STOP_ACTIVE_TRACKING 
-                        else 
-                            Constants.ACTION_START_ACTIVE_TRACKING
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        context.startForegroundService(serviceIntent)
-                    } else {
-                        context.startService(serviceIntent)
-                    }
-
                     // Synchronize manual fallback flags and filter geofences
                     val editor = sharedPrefs.edit()
                     // A confirmed transition ends any pending exit verification. A stale flag made the
                     // service skip EXIT_PENDING on the next possible exit.
                     editor.putBoolean(Constants.SHARED_PREFS_KEY_IS_EXIT_PENDING, false)
-                    
+
+                    // Still inside ANY registered session geofence after this transition?
+                    var stillInsideAny = true
+
                     // Filter triggeringIds based on enter/exit state
                     val validIds = if (transition == Geofence.GEOFENCE_TRANSITION_ENTER) {
                         // For ENTER: fire for all geofences (worker is entering)
@@ -193,35 +201,60 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                         val wasInside = triggeringIds.filter { id ->
                             sharedPrefs.getBoolean("manual_inside_$id", false)
                         }
-                        
+
                         if (wasInside.isEmpty()) {
-                            Log.w(TAG, "âš ï¸ Exit event triggered for geofences never entered: $triggeringIds. Ignoring.")
+                            Log.w(TAG, "Exit event triggered for geofences never entered: $triggeringIds. Ignoring.")
                             LocationFileLogger.w(
                                 context,
                                 "Geofence",
-                                "âš ï¸ Exit blocked: worker never entered geofences $triggeringIds"
+                                "Exit blocked: worker never entered geofences $triggeringIds"
                             )
                             return@launch  // Don't send any events
                         }
-                        
+
                         // Update flags only for geofences we're actually exiting
                         wasInside.forEach { editor.putBoolean("manual_inside_$it", false) }
-                        
-                        // Update global flag: still inside if ANY geofence remains active
-                        val stillInsideAny = triggeringIds.any { id ->
-                            sharedPrefs.getBoolean("manual_inside_$id", false) && id !in wasInside
+
+                        // Update global flag: still inside if ANY other registered session fence
+                        // (not only the triggering ones) is still marked inside.
+                        stillInsideAny = registeredSessionFenceIds(sharedPrefs).any { id ->
+                            id !in wasInside && sharedPrefs.getBoolean("manual_inside_$id", false)
                         }
                         editor.putBoolean(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE, stillInsideAny)
-                        
+
                         wasInside
                     }
-                    
+
                     editor.apply()
 
-                    validIds.forEach { id ->
-                        BackgroundLocationManager.sendGeofenceTransitionEvent(
-                            context, id, eventType, workerId, companyId, lat, lon, supabaseService, Constants.eventTimeFor(location), Constants.isMockLocation(location)
-                        )
+                    // Switch tracking mode in the service: PASSIVE on enter, or on an exit while the
+                    // worker is still inside another of today's sites; ACTIVE otherwise.
+                    val serviceIntent = Intent(context, PeriodicLocationTrackingService::class.java).apply {
+                        action = if (transition == Geofence.GEOFENCE_TRANSITION_ENTER || stillInsideAny)
+                            Constants.ACTION_STOP_ACTIVE_TRACKING
+                        else
+                            Constants.ACTION_START_ACTIVE_TRACKING
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(serviceIntent)
+                    } else {
+                        context.startService(serviceIntent)
+                    }
+
+                    // One send per geofence, concurrently. Each row is stored in SQLite before its
+                    // upload, so after SEND_BUDGET_MS the broadcast finishes anyway: unfinished uploads
+                    // keep running in receiverScope, or the queue retries them later.
+                    val eventTime = Constants.eventTimeFor(location)
+                    val isMock = Constants.isMockLocation(location)
+                    val sends = validIds.map { id ->
+                        receiverScope.launch {
+                            BackgroundLocationManager.sendGeofenceTransitionEvent(
+                                context, id, eventType, workerId, companyId, lat, lon, supabaseService, eventTime, isMock
+                            )
+                        }
+                    }
+                    if (withTimeoutOrNull(SEND_BUDGET_MS) { sends.joinAll() } == null) {
+                        Log.w(TAG, "Geofence sends still running after ${SEND_BUDGET_MS / 1000}s; finishing the broadcast.")
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error handling geofence transition: ${e.message}")

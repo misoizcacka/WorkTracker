@@ -1,7 +1,6 @@
 import React from 'react';
 import { Modal, View, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { Text } from './Themed';
-import { Card } from './Card';
 import { Button } from './Button';
 import { theme } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +16,10 @@ interface ConfirmationModalProps {
   type?: 'info' | 'warning' | 'danger';
 }
 
+// Dialog: radius.xl with spacing(3) padding, so the buttons get the nested radius (16).
+const DIALOG_PADDING = theme.spacing(3);
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, DIALOG_PADDING);
+
 export default function ConfirmationModal({
   visible,
   onClose,
@@ -27,8 +30,9 @@ export default function ConfirmationModal({
   cancelText,
   type = 'info',
 }: ConfirmationModalProps) {
-  const iconName = type === 'danger' ? 'alert-circle' : type === 'warning' ? 'warning' : 'information-circle';
-  const iconColor = type === 'danger' ? theme.colors.danger : type === 'warning' ? theme.colors.warning : theme.colors.primary;
+  const iconName = type === 'danger' ? 'alert-circle-outline' : type === 'warning' ? 'warning-outline' : 'information-circle-outline';
+  const iconColor = type === 'danger' ? theme.colors.danger : type === 'warning' ? theme.colors.warning : theme.colors.headingText;
+  const iconBackground = type === 'danger' ? theme.colors.errorBackground : type === 'warning' ? theme.colors.warningMuted : theme.colors.pageBackground;
 
   return (
     <Modal
@@ -38,40 +42,38 @@ export default function ConfirmationModal({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <Card style={styles.modal}>
+        <View style={styles.dialog}>
           <View style={styles.header}>
+            <View style={[styles.iconContainer, { backgroundColor: iconBackground }]}>
+              <Ionicons name={iconName} size={22} color={iconColor} />
+            </View>
+            <Text style={styles.title} fontType="bold">{title}</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color={theme.colors.headingText} />
+              <Ionicons name="close" size={20} color={theme.colors.bodyText} />
             </TouchableOpacity>
           </View>
 
-          <View style={styles.content}>
-            <View style={[styles.iconContainer, { backgroundColor: iconColor + '20' }]}>
-              <Ionicons name={iconName} size={48} color={iconColor} />
-            </View>
+          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} showsVerticalScrollIndicator={false}>
+            <Text style={styles.message}>{message}</Text>
+          </ScrollView>
 
-            <Text style={styles.title} fontType="bold">{title}</Text>
-
-            <ScrollView style={styles.messageContainer} showsVerticalScrollIndicator={false}>
-              <Text style={styles.message}>{message}</Text>
-            </ScrollView>
-          </View>
-
-          <View style={styles.actions}>
+          <View style={styles.footer}>
             <Button
               title={cancelText}
               onPress={onClose}
               type="outline"
-              style={styles.cancelButton}
+              radius={INNER_RADIUS}
+              style={styles.flex}
             />
             <Button
               title={confirmText}
               onPress={onConfirm}
               type={type === 'danger' ? 'danger' : 'primary'}
-              style={styles.confirmButton}
+              radius={INNER_RADIUS}
+              style={styles.flex}
             />
           </View>
-        </Card>
+        </View>
       </View>
     </Modal>
   );
@@ -85,64 +87,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: theme.spacing(2),
   },
-  modal: {
+  dialog: {
     width: '100%',
     maxWidth: 450,
     maxHeight: '80%',
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingHorizontal: theme.spacing(2),
-    paddingTop: theme.spacing(2),
+    alignItems: 'center',
+    gap: theme.spacing(1.5),
+    padding: DIALOG_PADDING,
+    paddingBottom: theme.spacing(2),
+  },
+  iconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  title: {
+    flex: 1,
+    fontSize: theme.fontSizes.lg,
+    color: theme.colors.headingText,
   },
   closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: theme.colors.pageBackground,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  content: {
-    padding: theme.spacing(3),
-    paddingTop: theme.spacing(1),
-    alignItems: 'center',
+  body: {
+    flexGrow: 0,
   },
-  iconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: theme.spacing(2),
-  },
-  title: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
-    textAlign: 'center',
-    marginBottom: theme.spacing(2),
-  },
-  messageContainer: {
-    maxHeight: 300,
-    width: '100%',
+  bodyContent: {
+    paddingHorizontal: DIALOG_PADDING,
+    paddingBottom: DIALOG_PADDING,
   },
   message: {
     fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
-    textAlign: 'center',
     lineHeight: 22,
   },
-  actions: {
+  footer: {
     flexDirection: 'row',
-    padding: theme.spacing(3),
-    paddingTop: theme.spacing(2),
-    gap: theme.spacing(2),
+    gap: theme.spacing(1.5),
+    padding: DIALOG_PADDING,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.divider,
   },
-  cancelButton: {
-    flex: 1,
-  },
-  confirmButton: {
+  flex: {
     flex: 1,
   },
 });

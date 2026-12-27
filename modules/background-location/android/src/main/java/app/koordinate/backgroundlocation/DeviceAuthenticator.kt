@@ -14,21 +14,25 @@ import javax.crypto.spec.SecretKeySpec
 
 class DeviceAuthenticator(private val context: Context) {
 
-    private val masterKeyAlias: String by lazy {
-        MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
-    }
-
-    private val sharedPreferences: SharedPreferences by lazy {
-        EncryptedSharedPreferences.create(
-            "secret_device_prefs",
-            masterKeyAlias,
-            context,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+    // Null if the Keystore or EncryptedSharedPreferences can't be opened (broken keystore after a
+    // backup restore, OEM bugs). Callers then see "no credentials" instead of crashing.
+    private val sharedPreferences: SharedPreferences? by lazy {
+        try {
+            EncryptedSharedPreferences.create(
+                PREFS_NAME,
+                MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC),
+                context,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not open encrypted device credentials: ${e.message}", e)
+            null
+        }
     }
 
     companion object {
+        private const val PREFS_NAME = "secret_device_prefs"
         private const val KEY_DEVICE_TOKEN = "device_token"
         private const val KEY_DEVICE_SECRET = "device_secret"
         private const val HMAC_ALGORITHM = "HmacSHA256"
@@ -37,21 +41,42 @@ class DeviceAuthenticator(private val context: Context) {
 
     // Public properties to get the stored values. They are now nullable.
     val deviceToken: String?
-        get() = sharedPreferences.getString(KEY_DEVICE_TOKEN, null)
+        get() = try { sharedPreferences?.getString(KEY_DEVICE_TOKEN, null) } catch (e: Exception) { null }
 
     private val deviceSecret: String?
-        get() = sharedPreferences.getString(KEY_DEVICE_SECRET, null)
+        get() = try { sharedPreferences?.getString(KEY_DEVICE_SECRET, null) } catch (e: Exception) { null }
 
     /**
      * Stores the device credentials securely.
      * This should be called from the module with credentials obtained from the backend.
      */
     fun storeCredentials(token: String, secret: String) {
-        sharedPreferences.edit()
+        val prefs = sharedPreferences
+        if (prefs == null) {
+            Log.e(TAG, "Encrypted storage unavailable, device credentials not stored.")
+            return
+        }
+        prefs.edit()
             .putString(KEY_DEVICE_TOKEN, token)
             .putString(KEY_DEVICE_SECRET, secret)
             .apply()
         Log.d(TAG, "Stored provided device credentials.")
+    }
+
+    /** Removes the stored device credentials (sign-out). Never throws. */
+    fun clear() {
+        try {
+            val prefs = sharedPreferences
+            if (prefs != null) {
+                prefs.edit().clear().commit()
+            } else {
+                // Couldn't be opened: drop the file so nothing undecryptable is left behind.
+                context.deleteSharedPreferences(PREFS_NAME)
+            }
+            Log.d(TAG, "Device credentials cleared.")
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not clear device credentials: ${e.message}")
+        }
     }
 
     /**

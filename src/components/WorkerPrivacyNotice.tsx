@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../context/AuthContext';
 import { acknowledgeWorkerNotice } from '../services/workerNotice';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button } from './Button';
 
 interface Props {
   onAccept: () => void;
@@ -49,7 +50,9 @@ export function WorkerPrivacyNotice({ onAccept }: Props) {
       >
         {/* Icon */}
         <View style={styles.iconWrap}>
-          <Ionicons name="shield-checkmark-outline" size={48} color={theme.colors.primary} />
+          <View style={styles.iconCircle}>
+            <Ionicons name="shield-checkmark-outline" size={32} color={theme.colors.headingText} />
+          </View>
         </View>
 
         <Text style={styles.title} fontType="bold">{t('worker.privacy.title')}</Text>
@@ -58,7 +61,7 @@ export function WorkerPrivacyNotice({ onAccept }: Props) {
         {sections.map((section, i) => (
           <View key={i} style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Ionicons name={section.icon} size={18} color={theme.colors.primary} />
+              <Ionicons name={section.icon} size={18} color={theme.colors.iconColor} />
               <Text style={styles.sectionHeading} fontType="bold">{section.heading}</Text>
             </View>
             <Text style={styles.sectionBody} fontType="regular">{section.body}</Text>
@@ -78,9 +81,13 @@ export function WorkerPrivacyNotice({ onAccept }: Props) {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, theme.spacing(2)) }]}>
-        <TouchableOpacity style={[styles.acceptButton, submitting && { opacity: 0.6 }]} onPress={handleAccept} disabled={submitting} activeOpacity={0.85}>
-          <Text style={styles.acceptButtonText} fontType="regular">{t('worker.privacy.confirm')}</Text>
-        </TouchableOpacity>
+        <Button
+          title={t('worker.privacy.confirm')}
+          onPress={handleAccept}
+          loading={submitting}
+          size="lg"
+          style={styles.acceptButton}
+        />
       </View>
     </View>
   );
@@ -99,8 +106,18 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing(3),
     marginTop: theme.spacing(2),
   },
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   title: {
-    fontSize: 26,
+    fontSize: 24,
     color: theme.colors.headingText,
     textAlign: 'center',
     marginBottom: theme.spacing(1.5),
@@ -115,10 +132,10 @@ const styles = StyleSheet.create({
   section: {
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.lg,
-    padding: theme.spacing(2.5),
-    marginBottom: theme.spacing(2),
+    padding: theme.spacing(2),
+    marginBottom: theme.spacing(1.5),
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -144,8 +161,9 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing(1),
   },
   policyLinkText: {
-    fontSize: 13,
-    color: theme.colors.primary,
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.headingText,
+    textDecorationLine: 'underline',
   },
   poweredBy: {
     fontSize: 11,
@@ -162,19 +180,9 @@ const styles = StyleSheet.create({
     paddingTop: theme.spacing(2),
     backgroundColor: theme.colors.pageBackground,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
   },
   acceptButton: {
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.lg,
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing(1),
-  },
-  acceptButtonText: {
-    color: '#fff',
-    fontSize: 16,
+    width: '100%',
   },
 });

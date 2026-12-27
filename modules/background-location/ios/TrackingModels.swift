@@ -31,6 +31,12 @@ struct SupabaseConfig: Codable {
   /// Work session ID, used to tell a new check-in from the same shift resuming.
   /// A `var` with a default, so existing `SupabaseConfig(url:key:locationName:accessToken:)` calls still work.
   var sessionId: String? = nil
+
+  /// Copy without the access token, for storing in UserDefaults (it goes into backups and the
+  /// native code never uses the token).
+  func withoutAccessToken() -> SupabaseConfig {
+    SupabaseConfig(url: url, key: key, locationName: locationName, accessToken: nil, sessionId: sessionId)
+  }
 }
 
 struct LocationEventRecord {
@@ -43,4 +49,7 @@ struct LocationEventRecord {
   let latitude: Double
   let longitude: Double
   let notes: String?
+  /// Work session the event was recorded in (nil for rows from older builds). Duplicate
+  /// enter/exit transitions are only checked within the same session.
+  var sessionId: String? = nil
 }

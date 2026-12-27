@@ -415,7 +415,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ visible,
                   latitude={previewLocation.latitude}
                   longitude={previewLocation.longitude}
                   radius={checkInRadius}
-                  height={160}
+                  height={220}
+                  cornerRadius={INNER_RADIUS}
                 />
               </View>
             )}
@@ -677,10 +678,6 @@ const styles = StyleSheet.create({
   coordField: { flex: 1 },
   mapPreview: {
     marginTop: theme.spacing(1.5),
-    borderRadius: INNER_RADIUS,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
   },
   radiusTitleRow: {
     flexDirection: 'row',

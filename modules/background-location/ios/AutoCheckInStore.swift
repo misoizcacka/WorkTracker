@@ -1,8 +1,6 @@
 import Foundation
 import SQLite3
 
-private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-
 //  Config sent by JS in startGeofenceMonitoring() 
 // Same shape as Android's AutoCheckInConfig. See AUTO_CHECKIN.md.
 
@@ -135,6 +133,11 @@ final class AutoCheckInStore {
   func clearConfigIfDisabled() {
     guard !isEnabled else { return }
     defaults.removeObject(forKey: Keys.config)
+  }
+
+  /// Sign-out: forgets the enabled flag, the config and the disabled reason.
+  func clearAll() {
+    [Keys.enabled, Keys.config, Keys.disabledReason].forEach(defaults.removeObject(forKey:))
   }
 }
 
@@ -285,11 +288,16 @@ final class AutoCheckInDb {
 
   private init() {}
 
-  static func isoUtc(_ date: Date) -> String {
+  /// ISO8601DateFormatter is thread-safe; one shared instance instead of one per call.
+  private static let isoFormatter: ISO8601DateFormatter = {
     let f = ISO8601DateFormatter()
     f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     f.timeZone = TimeZone(secondsFromGMT: 0)
-    return f.string(from: date)
+    return f
+  }()
+
+  static func isoUtc(_ date: Date) -> String {
+    isoFormatter.string(from: date)
   }
 
   /// The phone's local date, yyyy-MM-dd.
@@ -443,6 +451,34 @@ final class AutoCheckInDb {
   }
 
   func hasPending() -> Bool { !pending(limit: 1).isEmpty }
+
+  /// Queued auto check-ins plus queued auto check-outs (status 0), nil if the DB can't be read.
+  func queuedCount() -> Int? {
+    withDb(nil) { db -> Int? in
+      var total = 0
+      for sql in ["SELECT COUNT(*) FROM auto_checkins WHERE status = 0;",
+                  "SELECT COUNT(*) FROM auto_checkouts WHERE status = 0;"] {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+        total += Int(sqlite3_column_int(statement, 0))
+      }
+      return total
+    }
+  }
+
+  /// Sign-out: deletes every auto check-in, auto check-out and used site. Returns false on error.
+  @discardableResult
+  func deleteAll() -> Bool {
+    withDb(false) { db in
+      let a = execute(db, "DELETE FROM auto_checkins;", [])
+      let b = execute(db, "DELETE FROM auto_checkouts;", [])
+      let c = execute(db, "DELETE FROM used_sites;", [])
+      sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE);", nil, nil, nil)
+      return a >= 0 && b >= 0 && c >= 0
+    }
+  }
 
   /// Moves a row from status 0 to `status`. Returns true if the row changed.
   @discardableResult

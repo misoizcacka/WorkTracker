@@ -1,8 +1,9 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { TextInput } from '../Input';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { InvitesContext } from '~/context/InvitesContext';
 import { Button } from '../Button';
 import { Text } from '../Themed';
@@ -10,19 +11,28 @@ import { supabase } from '~/utils/supabase';
 import { Invite } from '~/types';
 import { theme } from '~/theme';
 import AnimatedScreen from '../AnimatedScreen';
-import { Card } from '../Card';
 import { Logo } from '../Logo';
 import { useSession } from '~/context/AuthContext';
 import * as SecureStore from 'expo-secure-store';
+import { INVITE_CARD_PADDING, INVITE_INNER_RADIUS } from './InviteCodeCard';
 
 export const WORKER_CREDENTIALS_KEY = 'worker_auth_credentials';
+
+const MIN_MANAGER_PASSWORD_LENGTH = 10;
 
 interface InviteAcceptanceScreenProps {
   token?: string;
 }
 
+/** Status code of a failed edge function call (supabase-js puts the Response in `context`). */
+function functionErrorStatus(error: unknown): number | null {
+  const status = (error as any)?.context?.status;
+  return typeof status === 'number' ? status : null;
+}
+
 export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
   const router = useRouter();
+  const { t } = useTranslation();
   const invitesContext = useContext(InvitesContext);
   const { refreshUser } = useSession();
 
@@ -42,7 +52,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
   useEffect(() => {
     const verifyToken = async () => {
       if (!token) {
-        setLoadError('No invite token was provided.');
+        setLoadError(t('invite.noToken'));
         setLoading(false);
         return;
       }
@@ -51,46 +61,45 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
         const fetchedInvite = await invitesContext?.getInviteByToken(token);
 
         if (!fetchedInvite) {
-          setLoadError('This invite is invalid.');
-          setLoading(false);
+          setLoadError(t('invite.invalid'));
           return;
         }
-
         if (fetchedInvite.used || fetchedInvite.status !== 'pending') {
-          setLoadError('This invite has already been used.');
-          setLoading(false);
+          setLoadError(t('invite.used'));
           return;
         }
-
         if (fetchedInvite.expires_at && new Date(fetchedInvite.expires_at) <= new Date()) {
-          setLoadError('This invite has expired. Ask your manager for a new link.');
-          setLoading(false);
+          setLoadError(t('invite.expired'));
           return;
         }
 
         setInvite(fetchedInvite);
-      } catch (_e) {
-        setLoadError('Something went wrong while loading your invite.');
+      } catch (err) {
+        console.error('Loading invite failed:', err);
+        setLoadError(t('invite.loadFailed'));
       } finally {
         setLoading(false);
       }
     };
 
     verifyToken();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, invitesContext]);
 
+  const isManager = invite?.role === 'manager';
+  const company = invite?.company_name?.trim() || '';
+  const employer = company || t('worker.privacy.employerFallback');
+  const roleKey = invite?.role === 'manager' ? 'roleManager' : 'roleWorker';
+
   const handleJoin = async () => {
-    if (!invite || !token) {
+    if (!invite || !token) return;
+
+    if (isManager && password.length < MIN_MANAGER_PASSWORD_LENGTH) {
+      setFormError(t('invite.passwordTooShort'));
       return;
     }
-
-    if (invite.role === 'manager' && password.length < 10) {
-      setFormError('Enter a password with at least 10 characters.');
-      return;
-    }
-
-    if (invite.role === 'manager' && password !== confirmPassword) {
-      setFormError('Passwords do not match.');
+    if (isManager && password !== confirmPassword) {
+      setFormError(t('invite.passwordMismatch'));
       return;
     }
 
@@ -101,12 +110,19 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
       const { data, error: acceptError } = await supabase.functions.invoke('accept-worker-invite', {
         body: {
           inviteToken: token,
-          password: invite.role === 'manager' ? password : undefined,
+          password: isManager ? password : undefined,
         },
       });
 
       if (acceptError) {
-        setFormError(acceptError.message || 'Could not accept this invite.');
+        console.error('accept-worker-invite failed:', acceptError);
+        const status = functionErrorStatus(acceptError);
+        // 400: the invite is used, expired or invalid. 409: a manager email already has an account.
+        setFormError(
+          status === 409 ? t('invite.accountExists')
+            : status === 400 ? t('invite.inviteGone')
+            : t('invite.joinFailed')
+        );
         return;
       }
 
@@ -114,7 +130,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
       const authPassword = (data as any)?.password as string | undefined;
 
       if (!authEmail || !authPassword) {
-        setFormError('The invite was accepted, but sign-in could not be completed.');
+        setFormError(t('invite.signInFailed'));
         return;
       }
 
@@ -124,13 +140,14 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
       });
 
       if (signInError) {
-        setFormError(signInError.message || 'Could not sign you in automatically.');
+        console.error('Sign-in after invite failed:', signInError);
+        setFormError(t('invite.signInFailed'));
         return;
       }
 
       // Persist credentials in SecureStore so the app can silently re-authenticate
       // if the session expires (e.g. after a device reboot or 60-day token expiry).
-      // Only workers need this — managers know their own password.
+      // Only workers need this: managers know their own password.
       if (invite.role === 'worker' && Platform.OS !== 'web') {
         try {
           await SecureStore.setItemAsync(
@@ -156,9 +173,18 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
         router.replace('/(manager)/account');
       }
     } catch (e: any) {
-      setFormError(e.message || 'Could not join the company.');
+      console.error('Joining failed:', e);
+      setFormError(t('invite.joinFailed'));
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const openLegal = (page: 'terms' | 'privacy') => {
+    if (Platform.OS === 'web') {
+      router.push(page === 'terms' ? '/(guest)/terms' : '/(guest)/privacy');
+    } else {
+      Linking.openURL(`https://koordinate.app/${page}`);
     }
   };
 
@@ -167,7 +193,7 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
       <AnimatedScreen>
         <View style={styles.stateScreen}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={styles.stateText} fontType="regular">Checking your invite...</Text>
+          <Text style={styles.stateText}>{t('invite.checking')}</Text>
         </View>
       </AnimatedScreen>
     );
@@ -177,20 +203,59 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
     return (
       <AnimatedScreen>
         <View style={styles.stateScreen}>
-          <Card style={styles.stateCard}>
+          <View style={[styles.card, styles.stateCard]}>
             <View style={styles.stateIcon}>
-              <Ionicons name="alert-circle-outline" size={28} color={theme.colors.danger} />
+              <Ionicons name="alert-circle-outline" size={26} color={theme.colors.danger} />
             </View>
-            <Text style={styles.errorTitle} fontType="bold">Invite Unavailable</Text>
-            <Text style={styles.errorText} fontType="regular">{loadError || 'This invite is no longer available.'}</Text>
-            <Button size="lg" onPress={() => router.push(Platform.OS === 'web' ? '/' : '/join')} type="secondary" style={styles.secondaryButton} textStyle={styles.secondaryButtonText}>
-              {Platform.OS === 'web' ? 'Return Home' : 'Use Invite Code'}
-            </Button>
-          </Card>
+            <Text style={styles.stateTitle} fontType="bold">{t('invite.unavailableTitle')}</Text>
+            <Text style={styles.stateMessage}>{loadError || t('invite.invalid')}</Text>
+            <Button
+              size="lg"
+              type="outline"
+              title={Platform.OS === 'web' ? t('invite.returnHome') : t('invite.useInviteCode')}
+              onPress={() => router.replace(Platform.OS === 'web' ? '/' : '/join')}
+              radius={INVITE_INNER_RADIUS}
+              style={styles.fullWidth}
+            />
+          </View>
         </View>
       </AnimatedScreen>
     );
   }
+
+  const passwordInvalid = isManager && (password.length < MIN_MANAGER_PASSWORD_LENGTH || password !== confirmPassword);
+
+  const renderPasswordField = (
+    value: string,
+    onChange: (value: string) => void,
+    visible: boolean,
+    toggle: () => void,
+    placeholder: string,
+  ) => (
+    <View style={styles.passwordBox}>
+      <TextInput
+        style={styles.passwordInput}
+        value={value}
+        onChangeText={(text) => {
+          onChange(text);
+          if (formError) setFormError(null);
+        }}
+        placeholder={placeholder}
+        placeholderTextColor={theme.colors.disabledText}
+        secureTextEntry={!visible}
+        autoCapitalize="none"
+        autoCorrect={false}
+        textContentType="newPassword"
+      />
+      <Pressable
+        onPress={toggle}
+        style={styles.passwordToggle}
+        accessibilityLabel={visible ? t('invite.hidePassword') : t('invite.showPassword')}
+      >
+        <Ionicons name={visible ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.colors.iconColor} />
+      </Pressable>
+    </View>
+  );
 
   return (
     <AnimatedScreen>
@@ -203,134 +268,94 @@ export function InviteAcceptanceScreen({ token }: InviteAcceptanceScreenProps) {
           </Link>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <Card style={styles.formCard}>
-            <View style={styles.formIntro}>
-              <View style={styles.formIntroBadge}>
-                <Ionicons name="briefcase-outline" size={18} color={theme.colors.primary} />
-              </View>
-              <Text style={styles.title} fontType="bold">
-                Join {invite.company_name}
-              </Text>
-              <Text style={styles.subtitle} fontType="regular">
-                {invite.role === 'manager'
-                  ? 'Confirm your details and choose your password to access the web dashboard.'
-                  : 'Confirm your details to continue.'}
-              </Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.card}>
+            <View style={styles.iconCircle}>
+              <Ionicons name="briefcase-outline" size={22} color={theme.colors.headingText} />
             </View>
+            <Text style={styles.title} fontType="bold">
+              {company ? t('invite.title', { company }) : t('invite.accessTitle')}
+            </Text>
+            <Text style={styles.subtitle}>
+              {isManager ? t('invite.subtitleManager') : t('invite.subtitleWorker')}
+            </Text>
 
-            <View style={styles.readonlyCard}>
-              <View style={styles.readonlyRow}>
-                <Text style={styles.readonlyLabel} fontType="bold">Name</Text>
-                <Text style={styles.readonlyValue} fontType="regular">{invite.full_name}</Text>
+            {/* The invite's details, read-only */}
+            <View style={styles.details}>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>{t('invite.name')}</Text>
+                <Text style={styles.detailValue} fontType="bold" numberOfLines={1}>{invite.full_name}</Text>
               </View>
-              <View style={styles.readonlyDivider} />
-              <View style={styles.readonlyRow}>
-                <Text style={styles.readonlyLabel} fontType="bold">Role</Text>
-                <Text style={styles.readonlyValue} fontType="regular">{invite.role}</Text>
+              <View style={[styles.detailRow, styles.detailDivider]}>
+                <Text style={styles.detailLabel}>{t('invite.role')}</Text>
+                <Text style={styles.detailValue} fontType="bold">{t(`manager.employees.${roleKey}`)}</Text>
               </View>
-              {invite.role === 'manager' && invite.email ? (
-                <>
-                  <View style={styles.readonlyDivider} />
-                  <View style={styles.readonlyRow}>
-                    <Text style={styles.readonlyLabel} fontType="bold">Email</Text>
-                    <Text style={[styles.readonlyValue, styles.emailValue]} fontType="regular">{invite.email}</Text>
-                  </View>
-                </>
+              {isManager && invite.email ? (
+                <View style={[styles.detailRow, styles.detailDivider]}>
+                  <Text style={styles.detailLabel}>{t('invite.email')}</Text>
+                  <Text style={styles.detailValue} fontType="bold" numberOfLines={1}>{invite.email}</Text>
+                </View>
               ) : null}
             </View>
 
-            {invite.role === 'manager' ? (
+            {isManager ? (
               <View style={styles.passwordSection}>
-                <Text style={styles.inputLabel} fontType="bold">Password</Text>
-                <View style={styles.passwordInputContainer}>
-                  <TextInput
-                    style={styles.passwordInput}
-                    value={password}
-                    onChangeText={(value) => {
-                      setPassword(value);
-                      if (formError) {
-                        setFormError(null);
-                      }
-                    }}
-                    placeholder="Create your password"
-                    placeholderTextColor={theme.colors.bodyText}
-                    secureTextEntry={!passwordVisible}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    textContentType="newPassword"
-                  />
-                  <Pressable onPress={() => setPasswordVisible((current) => !current)} style={styles.passwordToggle}>
-                    <Ionicons
-                      name={passwordVisible ? 'eye-off-outline' : 'eye-outline'}
-                      size={20}
-                      color={theme.colors.bodyText}
-                    />
-                  </Pressable>
-                </View>
-                <View style={[styles.passwordInputContainer, styles.confirmPasswordInputContainer]}>
-                  <TextInput
-                    style={styles.passwordInput}
-                    value={confirmPassword}
-                    onChangeText={(value) => {
-                      setConfirmPassword(value);
-                      if (formError) {
-                        setFormError(null);
-                      }
-                    }}
-                    placeholder="Confirm your password"
-                    placeholderTextColor={theme.colors.bodyText}
-                    secureTextEntry={!confirmPasswordVisible}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    textContentType="newPassword"
-                  />
-                  <Pressable onPress={() => setConfirmPasswordVisible((current) => !current)} style={styles.passwordToggle}>
-                    <Ionicons
-                      name={confirmPasswordVisible ? 'eye-off-outline' : 'eye-outline'}
-                      size={20}
-                      color={theme.colors.bodyText}
-                    />
-                  </Pressable>
-                </View>
-                <Text style={styles.passwordHint} fontType="regular">Use at least 10 characters.</Text>
+                <Text style={styles.sectionLabel} fontType="bold">{t('invite.password')}</Text>
+                {renderPasswordField(password, setPassword, passwordVisible, () => setPasswordVisible(v => !v), t('invite.passwordPlaceholder'))}
+                <View style={styles.passwordGap} />
+                {renderPasswordField(confirmPassword, setConfirmPassword, confirmPasswordVisible, () => setConfirmPasswordVisible(v => !v), t('invite.confirmPlaceholder'))}
+                <Text style={styles.passwordHint}>{t('invite.passwordHint')}</Text>
+              </View>
+            ) : (
+              // GDPR Art. 13: say up front that location is recorded. The full notice follows
+              // right after joining, before anything is recorded.
+              <View style={styles.notice}>
+                <Ionicons name="location-outline" size={16} color={theme.colors.iconColor} />
+                <Text style={styles.noticeText}>{t('invite.locationNotice', { company: employer })}</Text>
+              </View>
+            )}
+
+            {formError ? (
+              <View style={styles.errorBox}>
+                <Ionicons name="alert-circle-outline" size={16} color={theme.colors.errorText} />
+                <Text style={styles.errorText}>{formError}</Text>
               </View>
             ) : null}
 
-            {formError && <Text style={styles.formErrorText} fontType="regular">{formError}</Text>}
-
-            {/* GDPR Art. 13 notice — must appear before data collection begins */}
-            <View style={styles.privacyNotice}>
-              <Ionicons name="location-outline" size={16} color={theme.colors.primary} style={{ marginTop: 2 }} />
-              <Text style={styles.privacyNoticeText} fontType="regular">
-                {invite.company_name || 'Your employer'} can see your GPS location, which the app records in the background while you are checked in to a work session.
-              </Text>
-            </View>
-
-            <Text style={styles.legalConsent} fontType="regular">
-              By joining, you agree to Koordinate's{' '}
-              <Link href={Platform.OS === 'web' ? '/(guest)/terms' : 'https://koordinate.app/terms'} asChild>
-                <Text style={styles.legalLink} fontType="regular">Terms of Service</Text>
-              </Link>
-              {' and '}
-              <Link href={Platform.OS === 'web' ? '/(guest)/privacy' : 'https://koordinate.app/privacy'} asChild>
-                <Text style={styles.legalLink} fontType="regular">Privacy Policy</Text>
-              </Link>
-              .
-            </Text>
-
-            <Button size="lg"
+            <Button
+              size="lg"
+              title={t('invite.continue')}
               onPress={handleJoin}
-              disabled={isSubmitting || (invite.role === 'manager' && (password.length < 10 || password !== confirmPassword))}
+              loading={isSubmitting}
+              disabled={isSubmitting || passwordInvalid}
+              radius={INVITE_INNER_RADIUS}
               style={styles.joinButton}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.joinButtonText} fontType="regular">Continue</Text>
-              )}
-            </Button>
-          </Card>
+            />
+
+            {/* Workers are not Koordinate's customers: they do not agree to the Terms. The
+                employer is the controller; the Privacy Policy is information only. Managers
+                act for the customer, so they accept the Terms on its behalf. */}
+            <Text style={styles.legalText}>
+              {isManager ? t('invite.managerLegal', { company: employer }) : t('invite.workerLegal', { company: employer })}
+            </Text>
+            <View style={styles.legalLinks}>
+              {isManager ? (
+                <>
+                  <TouchableOpacity onPress={() => openLegal('terms')} hitSlop={8}>
+                    <Text style={styles.legalLink}>{t('invite.termsLink')}</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.legalDot}>·</Text>
+                </>
+              ) : null}
+              <TouchableOpacity onPress={() => openLegal('privacy')} hitSlop={8}>
+                <Text style={styles.legalLink}>{t('invite.privacyLink')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </ScrollView>
       </View>
     </AnimatedScreen>
@@ -344,118 +369,113 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: theme.spacing(6),
-    paddingHorizontal: theme.spacing(4),
+    paddingHorizontal: theme.spacing(3),
     paddingBottom: theme.spacing(2),
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
     alignItems: 'center',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: theme.spacing(3),
-    paddingBottom: theme.spacing(4),
+    paddingBottom: theme.spacing(6),
   },
-  formCard: {
+  card: {
     width: '100%',
-    maxWidth: 640,
+    maxWidth: 480,
     alignSelf: 'center',
-    padding: theme.spacing(3.5),
+    backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.xl,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    padding: INVITE_CARD_PADDING,
   },
-  formIntro: {
+  fullWidth: {
+    width: '100%',
+  },
+  iconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: theme.colors.pageBackground,
+    alignSelf: 'center',
     alignItems: 'center',
-    marginBottom: theme.spacing(3),
-  },
-  formIntroBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: theme.colors.primary + '12',
     justifyContent: 'center',
-    alignItems: 'center',
     marginBottom: theme.spacing(2),
   },
   title: {
-    fontSize: 24,
+    fontSize: theme.fontSizes.xl,
     color: theme.colors.headingText,
-    marginBottom: theme.spacing(1),
-  },
-  subtitle: {
-    fontSize: 15,
-    color: theme.colors.bodyText,
-    lineHeight: 22,
     textAlign: 'center',
   },
-  readonlyCard: {
-    backgroundColor: theme.colors.background,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    borderRadius: theme.radius.lg,
+  subtitle: {
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.bodyText,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginTop: theme.spacing(1),
     marginBottom: theme.spacing(3),
-    overflow: 'hidden',
   },
-  readonlyRow: {
-    paddingHorizontal: theme.spacing(2.5),
-    paddingVertical: theme.spacing(2),
+  details: {
+    backgroundColor: theme.colors.pageBackground,
+    borderRadius: INVITE_INNER_RADIUS,
+    paddingHorizontal: theme.spacing(2),
+    marginBottom: theme.spacing(2),
   },
-  readonlyLabel: {
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(2),
+    paddingVertical: theme.spacing(1.5),
+  },
+  detailDivider: {
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.divider,
+  },
+  detailLabel: {
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.bodyText,
+  },
+  detailValue: {
+    flexShrink: 1,
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+    textAlign: 'right',
+  },
+  // Small section labels, the same as in the dialogs.
+  sectionLabel: {
     fontSize: theme.fontSizes.xs,
     color: theme.colors.bodyText,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  readonlyValue: {
-    color: theme.colors.headingText,
-    fontSize: 15,
-    textTransform: 'capitalize',
-  },
-  emailValue: {
-    textTransform: 'none',
-  },
-  readonlyDivider: {
-    height: 1,
-    backgroundColor: theme.colors.borderColor,
-  },
-  formErrorText: {
-    color: theme.colors.errorText,
-    textAlign: 'left',
-    marginBottom: theme.spacing(2),
+    letterSpacing: 0.6,
+    marginBottom: theme.spacing(1),
   },
   passwordSection: {
     marginBottom: theme.spacing(2),
   },
-  inputLabel: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: theme.spacing(1),
-  },
-  passwordInputContainer: {
-    minHeight: 52,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.background,
+  // Inputs: light gray with the light outline. The box draws the frame, the field inside is borderless.
+  passwordBox: {
     flexDirection: 'row',
     alignItems: 'center',
+    height: 48,
+    borderRadius: INVITE_INNER_RADIUS,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    backgroundColor: theme.colors.pageBackground,
   },
-  confirmPasswordInputContainer: {
-    marginTop: theme.spacing(1.25),
+  passwordGap: {
+    height: theme.spacing(1),
   },
   passwordInput: {
     flex: 1,
-    minHeight: 52,
+    height: '100%',
     paddingHorizontal: theme.spacing(2),
     color: theme.colors.headingText,
     fontSize: 15,
   },
   passwordToggle: {
-    minHeight: 52,
-    width: 52,
+    height: '100%',
+    width: 48,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -464,44 +484,61 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.xs,
     marginTop: theme.spacing(0.75),
   },
-  joinButton: {
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.lg,
-    marginTop: theme.spacing(1),
-    height: 52,
-    justifyContent: 'center',
-  },
-  joinButtonText: {
-    color: 'white',
-    fontSize: 15,
-  },
-  legalConsent: {
-    fontSize: 12,
-    color: theme.colors.disabledText,
-    textAlign: 'center',
-    marginBottom: theme.spacing(2),
-    lineHeight: 18,
-  },
-  legalLink: {
-    fontSize: 12,
-    color: theme.colors.primary,
-  },
-  privacyNotice: {
+  notice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: theme.spacing(1),
-    backgroundColor: theme.colors.primaryMuted,
-    borderWidth: 1,
-    borderColor: theme.colors.primary + '30',
-    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.pageBackground,
+    borderRadius: INVITE_INNER_RADIUS,
     padding: theme.spacing(1.5),
     marginBottom: theme.spacing(2),
   },
-  privacyNoticeText: {
+  noticeText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
+    lineHeight: 19,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing(1),
+    backgroundColor: theme.colors.errorBackground,
+    borderRadius: INVITE_INNER_RADIUS,
+    padding: theme.spacing(1.5),
+    marginBottom: theme.spacing(2),
+  },
+  errorText: {
+    flex: 1,
+    fontSize: theme.fontSizes.sm,
+    color: theme.colors.errorText,
     lineHeight: 18,
+  },
+  joinButton: {
+    width: '100%',
+  },
+  legalText: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    textAlign: 'center',
+    lineHeight: 17,
+    marginTop: theme.spacing(2),
+  },
+  legalLinks: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    marginTop: theme.spacing(0.75),
+  },
+  legalLink: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.headingText,
+    textDecorationLine: 'underline',
+  },
+  legalDot: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.disabledText,
   },
   stateScreen: {
     flex: 1,
@@ -511,43 +548,33 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.pageBackground,
   },
   stateCard: {
-    width: '100%',
-    maxWidth: 460,
-    padding: theme.spacing(4),
     alignItems: 'center',
-    borderRadius: theme.radius.xl,
   },
   stateIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: theme.colors.danger + '14',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: theme.colors.errorBackground,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: theme.spacing(2),
   },
   stateText: {
     marginTop: theme.spacing(2),
-    fontSize: 15,
+    fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
   },
-  errorTitle: {
-    fontSize: 22,
-    color: theme.colors.errorText,
-    marginBottom: 8,
+  stateTitle: {
+    fontSize: theme.fontSizes.xl,
+    color: theme.colors.headingText,
+    marginBottom: theme.spacing(1),
     textAlign: 'center',
   },
-  errorText: {
-    fontSize: 15,
+  stateMessage: {
+    fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
     textAlign: 'center',
-    marginBottom: 20,
-  },
-  secondaryButton: {
-    borderRadius: theme.radius.md,
-    minHeight: 46,
-  },
-  secondaryButtonText: {
-    color: theme.colors.primary,
+    lineHeight: 21,
+    marginBottom: theme.spacing(3),
   },
 });

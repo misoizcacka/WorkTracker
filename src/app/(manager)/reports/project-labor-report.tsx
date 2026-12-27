@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo, useContext, useCallback } from 'react';
-import { View, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Platform, FlatList } from 'react-native';
+import { View, ScrollView, Pressable, ActivityIndicator, StyleSheet, Platform, FlatList } from 'react-native';
 import { TextInput } from '../../../components/Input';
 import { Text } from '../../../components/Themed';
 import AnimatedScreen from '../../../components/AnimatedScreen';
-import { Card } from '../../../components/Card';
+import { SkeletonBlock, SkeletonGroup } from '../../../components/Skeleton';
 import { useProjects } from '../../../context/ProjectsContext';
 import { supabase } from '../../../utils/supabase';
 import { Project } from '~/types';
@@ -27,7 +27,9 @@ const ProjectLaborReport = () => {
   const { t } = useTranslation();
   const { loadProjectsPage } = useProjects();
   const { employees } = useContext(EmployeesContext) as EmployeesContextType;
-  const { userCompanyCountry } = useSession();
+  const { userCompanyCountry, userRole } = useSession();
+  // Labor cost uses hourly rates, which only owners may see (the database blanks them for managers).
+  const showPay = userRole === 'owner';
   const currency = getCurrencySymbol(userCompanyCountry);
   const visibleWorkerIds = useMemo(() => new Set(employees.filter(employee => employee.role === 'worker').map(employee => employee.id)), [employees]);
   
@@ -118,16 +120,11 @@ const ProjectLaborReport = () => {
   const renderProjectItem = ({ item }: { item: Project }) => {
     const isSelected = selectedProject?.id === item.id;
     return (
-      <TouchableOpacity 
-        onPress={() => setSelectedProject(item)} 
-        style={[styles.projectItem, isSelected && styles.selectedProjectItem]}
+      <Pressable
+        onPress={() => setSelectedProject(item)}
+        style={(state: any) => [styles.projectItem, state.hovered && !isSelected && styles.projectItemHovered, isSelected && styles.selectedProjectItem]}
       >
-        <Ionicons 
-          name="briefcase-outline" 
-          size={20} 
-          color={isSelected ? theme.colors.primary : theme.colors.bodyText} 
-          style={styles.projectIcon}
-        />
+        <View style={[styles.projectDot, { backgroundColor: item.color || theme.colors.primary }]} />
         <View style={styles.projectInfo}>
           <Text style={[styles.projectName, isSelected && styles.selectedProjectText]} fontType="medium" numberOfLines={1}>
             {item.name}
@@ -137,399 +134,285 @@ const ProjectLaborReport = () => {
           </Text>
         </View>
         {isSelected && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
-      </TouchableOpacity>
+      </Pressable>
     );
   };
 
   return (
     <AnimatedScreen>
       <View style={styles.pageHeader}>
-        <TouchableOpacity onPress={() => router.push('/reports')} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={theme.colors.headingText} />
-        </TouchableOpacity>
-        <View>
-          <Text style={styles.pageTitle} fontType="bold">{t('manager.reports.projectLaborPageTitle')}</Text>
-          <Text style={styles.pageSubtitle}>{t('manager.reports.projectLaborPageSubtitle')}</Text>
-        </View>
+        <Pressable onPress={() => router.push('/reports')} style={(state: any) => [styles.backLink, state.hovered && styles.backLinkHovered]}>
+          <Ionicons name="chevron-back" size={16} color={theme.colors.bodyText} />
+          <Text style={styles.backLinkText} fontType="medium">{t('manager.reports.title')}</Text>
+        </Pressable>
+        <Text style={styles.pageTitle} fontType="bold">{t('manager.reports.projectLaborPageTitle')}</Text>
+        <Text style={styles.pageSubtitle}>{t('manager.reports.projectLaborPageSubtitle')}</Text>
       </View>
 
-      <View style={styles.mainContentCard}>
-        <View style={styles.mainLayout}>
-          {/* --- Left Panel: Project List --- */}
-          <View style={styles.leftPanel}>
-            <Text style={styles.panelTitle} fontType="bold">{t('manager.reports.projects')}</Text>
-            <View style={styles.searchContainer}>
-              <Ionicons name="search-outline" size={18} color={theme.colors.bodyText} style={styles.searchIcon} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder={t('manager.reports.searchProjects')}
-                value={searchTerm}
-                onChangeText={setSearchTerm}
-                placeholderTextColor={theme.colors.bodyText}
-              />
-            </View>
-            
-            {loadingProjects && page === 0 ? (
-              <ActivityIndicator size="small" color={theme.colors.primary} style={styles.loader} />
-            ) : (
-              <FlatList
-                data={projects}
-                renderItem={renderProjectItem}
-                keyExtractor={item => item.id}
-                contentContainerStyle={styles.projectListContent}
-                showsVerticalScrollIndicator={false}
-                onEndReached={() => loadMore(false)}
-                onEndReachedThreshold={0.5}
-                ListFooterComponent={
-                  loadingProjects && page > 0 ? (
-                    <ActivityIndicator size="small" color={theme.colors.primary} style={{ marginVertical: 16 }} />
-                  ) : null
-                }
-                ListEmptyComponent={
-                  !loadingProjects ? (
-                    <View style={{ padding: 20, alignItems: 'center' }}>
-                      <Ionicons name="search-outline" size={32} color={theme.colors.bodyText} />
-                      <Text style={{ marginTop: 8, color: theme.colors.bodyText }} fontType="regular">
-                        {searchTerm ? t('manager.reports.noProjectsFound') : t('manager.reports.noProjects')}
-                      </Text>
-                    </View>
-                  ) : null
-                }
-              />
-            )}
+      {/* Two cards on the gray page, like corrections: pick a project left, see its labor right. */}
+      <View style={styles.mainLayout}>
+        <View style={[styles.panel, styles.leftPanel]}>
+          <Text style={styles.panelTitle} fontType="medium">{t('manager.reports.projects')}</Text>
+          <View style={styles.searchContainer}>
+            <Ionicons name="search-outline" size={16} color={theme.colors.bodyText} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder={t('manager.reports.searchProjects')}
+              value={searchTerm}
+              onChangeText={setSearchTerm}
+              placeholderTextColor={theme.colors.disabledText}
+            />
           </View>
 
-          {/* --- Right Panel: Report Details --- */}
-          <View style={styles.rightPanel}>
-            {selectedProject ? (
-              <ScrollView contentContainerStyle={styles.detailsContent} showsVerticalScrollIndicator={false}>
-                {/* --- Project Header Stats --- */}
-                <View style={styles.statsRow}>
-                  <View style={styles.projectHeaderInfo}>
-                    <Text style={styles.projectTitle} fontType="bold">{selectedProject.name}</Text>
-                    <Text style={styles.projectAddress} fontType="regular">{selectedProject.address}</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statBox}>
-                    <Text style={styles.statLabel} fontType="bold">{t('manager.reports.totalHours')}</Text>
-                    <Text style={styles.statValue} fontType="bold">{totalProjectHours.toFixed(2)}h</Text>
-                  </View>
-                  <View style={styles.statDivider} />
-                  <View style={styles.statBox}>
-                    <Text style={[styles.statLabel, { color: theme.colors.success }]} fontType="bold">{t('manager.reports.laborCost')}</Text>
-                    <Text style={[styles.statValue, { color: theme.colors.success }]} fontType="bold">
-                      {hasAnyCost ? `${currency}${totalProjectCost.toFixed(2)}` : '—'}
-                    </Text>
-                    {!hasAnyCost && (
-                      <Text style={styles.statHint}>{t('manager.reports.noRatesSet')}</Text>
-                    )}
+          {loadingProjects && page === 0 ? (
+            <SkeletonGroup>
+              {[0, 1, 2, 3, 4].map(i => (
+                <View key={i} style={styles.projectItem}>
+                  <View style={styles.projectInfo}>
+                    <SkeletonBlock width="70%" height={12} />
+                    <SkeletonBlock width="50%" height={10} style={{ marginTop: 6 }} />
                   </View>
                 </View>
+              ))}
+            </SkeletonGroup>
+          ) : (
+            <FlatList
+              data={projects}
+              renderItem={renderProjectItem}
+              keyExtractor={item => item.id}
+              contentContainerStyle={styles.projectListContent}
+              showsVerticalScrollIndicator={false}
+              onEndReached={() => loadMore(false)}
+              onEndReachedThreshold={0.5}
+              ListFooterComponent={
+                loadingProjects && page > 0 ? (
+                  <ActivityIndicator size="small" color={theme.colors.primary} style={{ marginVertical: 16 }} />
+                ) : null
+              }
+              ListEmptyComponent={
+                !loadingProjects ? (
+                  <Text style={styles.listEmptyText} fontType="regular">
+                    {searchTerm ? t('manager.reports.noProjectsFound') : t('manager.reports.noProjects')}
+                  </Text>
+                ) : null
+              }
+            />
+          )}
+        </View>
 
-                {/* --- Labor Table --- */}
-                <View style={styles.tableContainer}>
-                  <View style={styles.tableHeader}>
-                    <Text style={[styles.tableHeaderText, styles.colWorker]} fontType="bold">{t('manager.reports.workerName')}</Text>
-                    <Text style={[styles.tableHeaderText, styles.colHours]} fontType="bold">{t('manager.reports.hoursLogged')}</Text>
-                    <Text style={[styles.tableHeaderText, styles.colCost]} fontType="bold">{t('manager.reports.laborCost')}</Text>
+        <View style={[styles.panel, styles.rightPanel]}>
+          {selectedProject ? (
+            <ScrollView contentContainerStyle={styles.detailsContent} showsVerticalScrollIndicator={false}>
+              <View style={styles.detailsHeader}>
+                <View style={styles.projectHeaderInfo}>
+                  <View style={styles.projectTitleRow}>
+                    <View style={[styles.projectDotLarge, { backgroundColor: selectedProject.color || theme.colors.primary }]} />
+                    <Text style={styles.projectTitle} fontType="bold" numberOfLines={1}>{selectedProject.name}</Text>
                   </View>
-
-                  {loading ? (
-                    <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginVertical: theme.spacing(4) }} />
-                  ) : reportData.length === 0 ? (
-                    <Text style={styles.noDataText} fontType="regular">{t('manager.reports.noLaborData')}</Text>
-                  ) : (
-                    reportData.map((row) => (
-                      <View key={row.worker_id} style={styles.tableRow}>
-                        <Text style={[styles.tableCell, styles.colWorker]} fontType="medium">{row.worker_name}</Text>
-                        <View style={[styles.tableCell, styles.colHours]}>
-                          <View style={styles.hoursBadge}>
-                            <Text style={styles.hoursBadgeText} fontType="bold">{row.hours_on_project.toFixed(2)}</Text>
-                          </View>
-                        </View>
-                        <View style={[styles.tableCell, styles.colCost]}>
-                          {row.total_labor_cost !== null ? (
-                            <Text style={[styles.tableCellText, { color: theme.colors.success }]} fontType="bold">
-                              {currency}{row.total_labor_cost.toFixed(2)}
-                            </Text>
-                          ) : (
-                            <Text style={[styles.tableCellText, { color: theme.colors.disabledText }]} fontType="regular">
-                              {t('manager.reports.noRate')}
-                            </Text>
-                          )}
-                        </View>
-                      </View>
-                    ))
+                  {selectedProject.address ? (
+                    <Text style={styles.projectAddress} fontType="regular" numberOfLines={1}>{selectedProject.address}</Text>
+                  ) : null}
+                </View>
+                <View style={styles.statsRow}>
+                  <View style={styles.statItem}>
+                    <Text style={styles.statValue} fontType="bold">{loading ? '—' : `${totalProjectHours.toFixed(2)}h`}</Text>
+                    <Text style={styles.statLabel}>{t('manager.reports.totalHours')}</Text>
+                  </View>
+                  {showPay && (
+                    <View style={styles.statItem}>
+                      <Text style={styles.statValue} fontType="bold">
+                        {loading ? '—' : hasAnyCost ? `${currency}${totalProjectCost.toFixed(2)}` : '—'}
+                      </Text>
+                      <Text style={styles.statLabel}>{t('manager.reports.laborCost')}</Text>
+                    </View>
                   )}
                 </View>
-              </ScrollView>
-            ) : (
-              <View style={styles.emptyState}>
-                <Ionicons name="briefcase-outline" size={64} color={theme.colors.borderColor} />
-                <Text style={styles.emptyStateText} fontType="regular">{t('manager.reports.selectProject')}</Text>
               </View>
-            )}
-          </View>
+              {showPay && !loading && reportData.length > 0 && !hasAnyCost && (
+                <Text style={styles.statHint}>{t('manager.reports.noRatesSet')}</Text>
+              )}
+
+              <View style={styles.tableHeader}>
+                <Text style={[styles.tableHeaderText, styles.colWorker]} fontType="bold">{t('manager.reports.workerName')}</Text>
+                <Text style={[styles.tableHeaderText, styles.colHours]} fontType="bold">{t('manager.reports.hoursLogged')}</Text>
+                {showPay && <Text style={[styles.tableHeaderText, styles.colCost]} fontType="bold">{t('manager.reports.laborCost')}</Text>}
+              </View>
+
+              {loading ? (
+                <SkeletonGroup>
+                  {[0, 1, 2, 3].map(i => (
+                    <View key={i} style={styles.tableRow}>
+                      <View style={styles.colWorker}><SkeletonBlock width={160} height={12} /></View>
+                      <View style={styles.colHours}><SkeletonBlock width={50} height={12} /></View>
+                      {showPay && <View style={styles.colCost}><SkeletonBlock width={60} height={12} /></View>}
+                    </View>
+                  ))}
+                </SkeletonGroup>
+              ) : reportData.length === 0 ? (
+                <Text style={styles.noDataText} fontType="regular">{t('manager.reports.noLaborData')}</Text>
+              ) : (
+                reportData.map((row) => (
+                  <View key={row.worker_id} style={styles.tableRow}>
+                    <Text style={[styles.tableCellText, styles.cellStrong, styles.colWorker]} fontType="medium" numberOfLines={1}>{row.worker_name}</Text>
+                    <Text style={[styles.tableCellText, styles.cellStrong, styles.colHours]} fontType="bold">{row.hours_on_project.toFixed(2)}</Text>
+                    {showPay && (
+                      <Text
+                        style={[styles.tableCellText, styles.colCost, row.total_labor_cost !== null ? styles.cellStrong : styles.cellEmpty]}
+                        fontType={row.total_labor_cost !== null ? 'medium' : 'regular'}
+                      >
+                        {row.total_labor_cost !== null ? `${currency}${row.total_labor_cost.toFixed(2)}` : t('manager.reports.noRate')}
+                      </Text>
+                    )}
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          ) : (
+            <View style={styles.emptyState}>
+              <Ionicons name="briefcase-outline" size={32} color={theme.colors.disabledText} />
+              <Text style={styles.emptyStateText} fontType="regular">{t('manager.reports.selectProject')}</Text>
+            </View>
+          )}
         </View>
       </View>
     </AnimatedScreen>
   );
 };
 
+// Concentric corners: panels are radius.lg with spacing(2) padding, so inner elements get 24 - 16 = 8.
+const PANEL_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
+
 const styles = StyleSheet.create({
   pageHeader: {
-    paddingVertical: theme.spacing(4),
+    paddingTop: theme.spacing(3),
+    paddingBottom: theme.spacing(3),
     paddingHorizontal: theme.spacing(2),
-    backgroundColor: theme.colors.background,
+    alignItems: 'flex-start',
+  },
+  backLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing(2),
+    gap: 2,
+    paddingVertical: 4,
+    paddingRight: theme.spacing(1),
+    marginBottom: theme.spacing(1.5),
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-  },
-  pageTitle: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(0.5),
-  },
-  pageSubtitle: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.bodyText,
-  },
-  mainContentCard: {
-    flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    marginHorizontal: theme.spacing(2),
-    marginBottom: theme.spacing(2),
-    overflow: 'hidden',
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-      },
-      native: {
-        elevation: 6,
-      },
-    }),
-  },
+  backLinkHovered: { opacity: 0.7 },
+  backLinkText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  pageTitle: { fontSize: theme.fontSizes.xl, color: theme.colors.headingText, marginBottom: theme.spacing(0.5) },
+  pageSubtitle: { fontSize: theme.fontSizes.lg, color: theme.colors.bodyText },
   mainLayout: {
     flex: 1,
     flexDirection: 'row',
-  },
-  leftPanel: {
-    width: 300,
-    borderRightWidth: 1,
-    borderColor: theme.colors.borderColor,
-    backgroundColor: theme.colors.background,
-    padding: theme.spacing(2),
-    maxHeight: '100%', // Enable scrolling
-  },
-  panelTitle: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.headingText,
+    gap: theme.spacing(2),
+    marginHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
   },
+  panel: {
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
+  },
+  leftPanel: { width: 280, padding: theme.spacing(2) },
+  rightPanel: { flex: 1 },
+  panelTitle: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText, marginBottom: theme.spacing(2) },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    paddingHorizontal: theme.spacing(1),
+    gap: theme.spacing(1),
+    height: 40,
+    paddingHorizontal: theme.spacing(1.5),
     marginBottom: theme.spacing(2),
+    backgroundColor: theme.colors.pageBackground,
+    borderRadius: PANEL_INNER_RADIUS,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
   },
-  searchIcon: {
-    marginRight: theme.spacing(0.5),
-  },
+  // Borderless, so the Input component leaves its size alone and the box above draws the shape.
   searchInput: {
     flex: 1,
-    height: 40,
+    height: '100%',
     color: theme.colors.headingText,
     fontSize: theme.fontSizes.sm,
+    ...Platform.select({ web: { outlineWidth: 0 } as any }),
   },
-  projectListContent: {
-    paddingBottom: theme.spacing(2),
-  },
+  projectListContent: { paddingBottom: theme.spacing(2) },
+  listEmptyText: { padding: theme.spacing(2), textAlign: 'center', color: theme.colors.disabledText, fontSize: theme.fontSizes.sm },
+  // Lists you pick from: plain rows, gray on hover, primaryMuted when selected.
   projectItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: theme.spacing(1.5),
-    borderRadius: theme.radius.md,
-    marginBottom: theme.spacing(1),
-    backgroundColor: theme.colors.pageBackground,
-  },
-  selectedProjectItem: {
-    backgroundColor: theme.colors.primaryMuted,
-    borderColor: theme.colors.primary,
-    borderWidth: 1,
-  },
-  projectIcon: {
-    marginRight: theme.spacing(1.5),
-  },
-  projectInfo: {
-    flex: 1,
-  },
-  projectName: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-  },
-  selectedProjectText: {
-    color: theme.colors.primary,
-  },
-  projectSubtext: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-  },
-  rightPanel: {
-    flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-  },
-  detailsContent: {
-    padding: theme.spacing(3),
-  },
-  statsRow: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing(2.5),
-    marginBottom: theme.spacing(3),
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    alignItems: 'center',
-  },
-  projectHeaderInfo: {
-    flex: 2,
-  },
-  projectTitle: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
+    padding: theme.spacing(1.25),
+    borderRadius: PANEL_INNER_RADIUS,
     marginBottom: theme.spacing(0.5),
+    backgroundColor: 'transparent',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  projectAddress: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-  },
-  statDivider: {
-    width: 1,
-    height: '70%',
-    backgroundColor: theme.colors.borderColor,
-    marginHorizontal: theme.spacing(3),
-  },
-  statBox: {
-    flex: 1,
+  projectItemHovered: { backgroundColor: theme.colors.pageBackground },
+  selectedProjectItem: { backgroundColor: theme.colors.primaryMuted },
+  projectDot: { width: 10, height: 10, borderRadius: 5, marginRight: theme.spacing(1.25) },
+  projectInfo: { flex: 1, minWidth: 0 },
+  projectName: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
+  selectedProjectText: { color: theme.colors.primary },
+  projectSubtext: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
+  detailsContent: { padding: theme.spacing(2) },
+  detailsHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: theme.spacing(2),
+    marginBottom: theme.spacing(1),
   },
-  statLabel: {
+  projectHeaderInfo: { flex: 1, minWidth: 200 },
+  projectTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1) },
+  projectDotLarge: { width: 12, height: 12, borderRadius: 6 },
+  projectTitle: { fontSize: theme.fontSizes.xl, color: theme.colors.headingText, flexShrink: 1 },
+  projectAddress: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, marginTop: 4 },
+  // Same totals as in the corrections header: value on top, label below.
+  statsRow: { flexDirection: 'row', gap: theme.spacing(3) },
+  statItem: { alignItems: 'flex-end' },
+  statValue: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+  statLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
+  statHint: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, textAlign: 'right', marginBottom: theme.spacing(1) },
+  tableHeader: {
+    flexDirection: 'row',
+    paddingVertical: theme.spacing(2),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
+  },
+  tableHeaderText: {
     fontSize: theme.fontSizes.xs,
     color: theme.colors.bodyText,
     textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: theme.spacing(0.5),
-  },
-  statValue: {
-    fontSize: 24,
-    color: theme.colors.primary,
-  },
-  statHint: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-    marginTop: theme.spacing(0.5),
-    fontStyle: 'italic',
-  },
-  tableContainer: {
-    flex: 1,
-  },
-  tableHeader: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.pageBackground,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    paddingVertical: theme.spacing(2),
-    borderTopLeftRadius: theme.radius.md,
-    borderTopRightRadius: theme.radius.md,
-  },
-  tableHeaderText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
-    paddingHorizontal: theme.spacing(2),
-  },
-  tableBodyScroll: {
-    paddingBottom: theme.spacing(2),
+    letterSpacing: 0.5,
+    paddingHorizontal: theme.spacing(1),
   },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    paddingVertical: theme.spacing(2),
+    borderBottomColor: theme.colors.divider,
+    paddingVertical: theme.spacing(1.75),
   },
-  tableCell: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-    paddingHorizontal: theme.spacing(2),
-  },
-  colWorker: {
-    flex: 3,
-  },
-  colHours: {
-    flex: 1,
-    alignItems: 'flex-end',
-    textAlign: 'right',
-  },
-  colCost: {
-    flex: 1.5,
-    alignItems: 'flex-end',
-    textAlign: 'right',
-  },
-  tableCellText: {
-    fontSize: theme.fontSizes.md,
-  },
-  hoursBadge: {
-    backgroundColor: theme.colors.primaryMuted,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-    borderRadius: theme.radius.pill,
-  },
-  hoursBadgeText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSizes.md,
-  },
-  noDataText: {
-    textAlign: 'center',
-    paddingVertical: theme.spacing(6),
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-  },
+  tableCellText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText },
+  cellStrong: { color: theme.colors.headingText },
+  cellEmpty: { color: theme.colors.disabledText },
+  colWorker: { flex: 3, paddingHorizontal: theme.spacing(1) },
+  colHours: { flex: 1, paddingHorizontal: theme.spacing(1), textAlign: 'right', alignItems: 'flex-end' },
+  colCost: { flex: 1.5, paddingHorizontal: theme.spacing(1), textAlign: 'right', alignItems: 'flex-end' },
+  noDataText: { textAlign: 'center', paddingVertical: theme.spacing(6), fontSize: theme.fontSizes.md, color: theme.colors.bodyText },
   emptyState: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: theme.spacing(10),
+    gap: theme.spacing(1.5),
+    padding: theme.spacing(4),
   },
-  emptyStateText: {
-    marginTop: theme.spacing(2),
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-    textAlign: 'center',
-    maxWidth: 300,
-  },
-  loader: {
-    marginTop: theme.spacing(4),
-  }
+  emptyStateText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, textAlign: 'center', maxWidth: 300 },
 });
 
 export default ProjectLaborReport;

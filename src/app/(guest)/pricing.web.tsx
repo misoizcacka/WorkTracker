@@ -124,7 +124,7 @@ export default function PricingPage() {
               </Text>
               <View style={styles.faqGrid}>
                 {[
-                  { q: 'pricing.faq1Q', a: 'pricing.faq1A', params: { baseFee: BASE_MONTHLY_FEE, perWorkerFee: PRICE_PER_WORKER } },
+                  { q: 'pricing.faq1Q', a: 'pricing.faq1A', params: { baseFee: BASE_MONTHLY_FEE, perWorkerFee: PRICE_PER_WORKER, exampleTotal: BASE_MONTHLY_FEE + 10 * PRICE_PER_WORKER } },
                   { q: 'pricing.faq2Q', a: 'pricing.faq2A' },
                   { q: 'pricing.faq3Q', a: 'pricing.faq3A' },
                   { q: 'pricing.faq4Q', a: 'pricing.faq4A' },

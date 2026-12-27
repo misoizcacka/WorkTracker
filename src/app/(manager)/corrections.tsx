@@ -38,6 +38,9 @@ const CorrectionsPage = () => {
     const [isModalVisible, setModalVisible] = useState(false);
     const [editingSession, setEditingSession] = useState<WorkSession | null>(null);
     const [editBreak, setEditBreak] = useState('');
+    // Minutes the worker recorded with the break button, per session id (from work_session_breaks).
+    // The worker enters the break total at check-out and may change it; both values are shown.
+    const [recordedBreaks, setRecordedBreaks] = useState<Record<string, number>>({});
     const [editCorrection, setEditCorrection] = useState('');
     const [editStartTime, setEditStartTime] = useState<Date>(new Date());
     const [editEndTime, setEditEndTime] = useState<Date | null>(null);
@@ -90,8 +93,35 @@ const CorrectionsPage = () => {
             setSessions([]);
         } else {
             setSessions(data || []);
+            await fetchRecordedBreaks(data || []);
         }
         setLoading(false);
+    };
+
+    const fetchRecordedBreaks = async (rows: WorkSession[]) => {
+        const ids = rows.map(s => s.id);
+        if (ids.length === 0) {
+            setRecordedBreaks({});
+            return;
+        }
+        const { data, error } = await supabase
+            .from('work_session_breaks')
+            .select('session_id, start_time, end_time')
+            .in('session_id', ids);
+        if (error) {
+            console.warn('Could not load recorded breaks:', error.message);
+            setRecordedBreaks({});
+            return;
+        }
+        const endOf = Object.fromEntries(rows.map(s => [s.id, s.end_time]));
+        const totals: Record<string, number> = {};
+        for (const b of data || []) {
+            // An open break counts until the session ended (or until now for an open session).
+            const end = b.end_time ?? endOf[b.session_id] ?? new Date().toISOString();
+            const minutes = Math.max(0, moment(end).diff(moment(b.start_time), 'minutes'));
+            totals[b.session_id] = (totals[b.session_id] ?? 0) + minutes;
+        }
+        setRecordedBreaks(totals);
     };
 
     useEffect(() => {
@@ -278,6 +308,14 @@ const CorrectionsPage = () => {
                     {session.total_break_minutes ? (
                         <Text style={styles.tableCellText} fontType="regular">{t('manager.corrections.minutesShort', { value: session.total_break_minutes })}</Text>
                     ) : dash}
+                    {!isActive && recordedBreaks[session.id] !== undefined && recordedBreaks[session.id] !== (session.total_break_minutes || 0) ? (
+                        <View style={styles.breakDiff} accessibilityLabel={t('manager.corrections.breakChangedA11y', { value: recordedBreaks[session.id] })}>
+                            <Ionicons name="alert-circle-outline" size={12} color={theme.statusColors.pendingText} />
+                            <Text style={styles.breakDiffText} fontType="regular">
+                                {t('manager.corrections.breakRecorded', { value: recordedBreaks[session.id] })}
+                            </Text>
+                        </View>
+                    ) : null}
                 </View>
                 <View style={styles.tableCell}>
                     {session.correction_minutes ? (
@@ -472,6 +510,11 @@ const CorrectionsPage = () => {
                                     placeholder={t('manager.corrections.breakPlaceholder')}
                                 />
                                 <Text style={styles.fieldHint}>{t('manager.corrections.breakMinutesHint')}</Text>
+                                {editingSession && recordedBreaks[editingSession.id] !== undefined ? (
+                                    <Text style={styles.fieldHint}>
+                                        {t('manager.corrections.breakRecordedHint', { value: recordedBreaks[editingSession.id] })}
+                                    </Text>
+                                ) : null}
                             </View>
 
                             <Text style={styles.sectionLabel} fontType="bold">{t('manager.corrections.correctionMinutes')}</Text>
@@ -768,6 +811,9 @@ const styles = StyleSheet.create({
     timeCol: { flex: 1.8 },
     timeLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
     tableCellEmpty: { color: theme.colors.disabledText },
+    // The worker changed the break time recorded with the break button.
+    breakDiff: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+    breakDiffText: { fontSize: theme.fontSizes.xs, color: theme.statusColors.pendingText },
     tableRowHovered: { backgroundColor: theme.colors.pageBackground },
     statsRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(3) },
     statItem: { alignItems: 'flex-end' },

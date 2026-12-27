@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.location.Location
-import android.os.PowerManager
 import android.util.Log
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -29,56 +28,47 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
     }
     
     override fun onReceive(context: Context, intent: Intent) {
-        // Acquire short wake lock to ensure we complete the check before device sleeps again
-        val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        val wakeLock = powerManager.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "koordinate:force_check_wakelock"
-        )
-        
-        try {
-            // Hold wake lock for max 10 seconds (GPS timeout)
-            wakeLock.acquire(10_000L)
-            
-            Log.d(TAG, " Force-check alarm fired - waking device to verify geofence state")
-            LocationFileLogger.i(context, "ForceCheck", " Periodic force-check alarm fired")
-            
-            val sharedPrefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+        // No wake lock: goAsync() below keeps the device awake until pendingResult.finish().
+        Log.d(TAG, "Force-check alarm fired - waking device to verify geofence state")
+        LocationFileLogger.i(context, "ForceCheck", "Periodic force-check alarm fired")
 
-            if (TrackingStarter.isPaused(context)) {
-                LocationFileLogger.d(context, "ForceCheck", "Skipped - on a break")
-                ForceCheckAlarmScheduler.cancelAlarm(context)
-                return
-            }
-            // Check if we're still in PASSIVE mode
-            val isInsideGeofence = sharedPrefs.getBoolean(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE, false)
-            if (!isInsideGeofence) {
-                Log.d(TAG, "Not in PASSIVE mode - skipping force-check")
-                LocationFileLogger.d(context, "ForceCheck", "Skipped - not in PASSIVE mode")
-                ForceCheckAlarmScheduler.cancelAlarm(context)
-                return
-            }
-            
-            // Perform force-check in background coroutine
-            val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-            val pendingResult = goAsync() // Keep receiver alive for async work
-            
-            scope.launch {
-                try {
-                    performForceCheck(context, sharedPrefs)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error in force-check: ${e.message}", e)
-                    LocationFileLogger.e(context, "ForceCheck", "Error: ${e.message}")
-                } finally {
-                    // Reschedule next alarm
-                    ForceCheckAlarmScheduler.scheduleNextAlarm(context)
-                    pendingResult.finish()
-                }
-            }
-        } finally {
-            // Wake lock will be released automatically after 10s timeout or when manually released
-            if (wakeLock.isHeld) {
-                wakeLock.release()
+        val sharedPrefs = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+
+        if (TrackingStarter.isPaused(context)) {
+            LocationFileLogger.d(context, "ForceCheck", "Skipped - on a break")
+            ForceCheckAlarmScheduler.cancelAlarm(context)
+            return
+        }
+        // Check if we're still in PASSIVE mode
+        val isInsideGeofence = sharedPrefs.getBoolean(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE, false)
+        if (!isInsideGeofence) {
+            Log.d(TAG, "Not in PASSIVE mode - skipping force-check")
+            LocationFileLogger.d(context, "ForceCheck", "Skipped - not in PASSIVE mode")
+            ForceCheckAlarmScheduler.cancelAlarm(context)
+            return
+        }
+        // The service got a fused fix recently and checks it itself: no extra high-accuracy fix.
+        val sinceFusedMs = System.currentTimeMillis() - sharedPrefs.getLong(Constants.KEY_LAST_FUSED_EVENT_TIME, 0L)
+        if (sinceFusedMs in 0 until Constants.PERIODIC_FORCE_CHECK_INTERVAL_MS) {
+            LocationFileLogger.d(context, "ForceCheck", "Skipped - fused fix ${sinceFusedMs / 1000}s ago")
+            ForceCheckAlarmScheduler.scheduleNextAlarm(context)
+            return
+        }
+
+        // Perform force-check in background coroutine
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val pendingResult = goAsync() // Keep receiver alive for async work
+
+        scope.launch {
+            try {
+                performForceCheck(context, sharedPrefs)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error in force-check: ${e.message}", e)
+                LocationFileLogger.e(context, "ForceCheck", "Error: ${e.message}")
+            } finally {
+                // Reschedule next alarm
+                ForceCheckAlarmScheduler.scheduleNextAlarm(context)
+                pendingResult.finish()
             }
         }
     }
@@ -147,25 +137,28 @@ class ForceCheckAlarmReceiver : BroadcastReceiver() {
             emptyList()
         }
         
-        val currentAssignment = assignments.find { it.id == currentAssignmentId }
-        if (currentAssignment == null) {
-            Log.w(TAG, "Current assignment not found in geofence list")
+        // Inside = inside ANY of the session's active geofences (any of today's sites), same as the service.
+        val activeFences = assignments.filter { it.status != "completed" }
+        if (activeFences.isEmpty()) {
+            Log.w(TAG, "No active geofences in the list")
             return
         }
-        
-        // Calculate distance to geofence center
-        val geofenceLocation = Location("geofence").apply {
-            latitude = currentAssignment.latitude
-            longitude = currentAssignment.longitude
+        val nearest = activeFences.minByOrNull { fence ->
+            location.distanceTo(Location("geofence").apply { latitude = fence.latitude; longitude = fence.longitude }) - fence.radius
+        }!!
+        val distance = location.distanceTo(Location("geofence").apply {
+            latitude = nearest.latitude
+            longitude = nearest.longitude
+        })
+        val isInside = activeFences.any { fence ->
+            location.distanceTo(Location("geofence").apply { latitude = fence.latitude; longitude = fence.longitude }) <= fence.radius
         }
-        val distance = location.distanceTo(geofenceLocation)
-        val isInside = distance <= currentAssignment.radius
-        
-        Log.d(TAG, "Distance to geofence: ${distance.toInt()}m (radius: ${currentAssignment.radius.toInt()}m) - ${if (isInside) "INSIDE" else "OUTSIDE"}")
+
+        Log.d(TAG, "Nearest geofence: ${distance.toInt()}m (radius: ${nearest.radius.toInt()}m) - ${if (isInside) "INSIDE" else "OUTSIDE"}")
         LocationFileLogger.i(
             context,
             "ForceCheck",
-            "Distance: ${distance.toInt()}m | Radius: ${currentAssignment.radius.toInt()}m | Status: ${if (isInside) "INSIDE " else "OUTSIDE "}"
+            "Nearest site: ${distance.toInt()}m | Radius: ${nearest.radius.toInt()}m | Status: ${if (isInside) "INSIDE" else "OUTSIDE"}"
         )
         
         if (!isInside) {

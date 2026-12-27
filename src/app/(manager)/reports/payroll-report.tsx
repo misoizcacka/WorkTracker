@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Platform, Pressable } from 'react-native';
 import { Text } from '../../../components/Themed';
 import AnimatedScreen from '../../../components/AnimatedScreen';
 import { theme } from '../../../theme';
@@ -11,8 +11,8 @@ import * as XLSX from 'xlsx-js-style';
 import { exportWorkbookToExcel } from '../../../utils/exportHelpers';
 import { EmployeesContext, EmployeesContextType } from '../../../context/EmployeesContext';
 import { useSession } from '../../../context/AuthContext';
-import SegmentedControl from '../../../components/SegmentedControl';
-import { useControlScale } from '../../../components/controlScale';
+import { Button } from '../../../components/Button';
+import { SkeletonBlock, SkeletonGroup } from '../../../components/Skeleton';
 import CrossPlatformDatePicker from '../../../components/CrossPlatformDatePicker';
 import { getCurrencySymbol } from '../../../utils/currency';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +31,6 @@ interface PayrollReportItem {
 }
 
 const PayrollReport = () => {
-  const scale = useControlScale();
   const router = useRouter();
   const { t } = useTranslation();
   const { employees } = useContext(EmployeesContext) as EmployeesContextType;
@@ -575,468 +574,360 @@ const PayrollReport = () => {
     await exportWorkbookToExcel(wb, fileName);
   };
 
-  const tableMinWidth = 1300; // Increased from 1200 for extra time_off column
+  const tableMinWidth = showPay ? 1040 : 860;
+
+  const openTimesheet = (workerId: string) => {
+    const startOfPeriod = dateMode === 'month'
+      ? moment({ year: selectedYear, month: selectedMonth - 1 }).startOf('month')
+      : moment(startDate);
+    router.push(`/reports/worker-timesheet?workerId=${workerId}&month=${startOfPeriod.format('YYYY-MM')}`);
+  };
+
+  const stats = [
+    { key: 'work', label: t('manager.reports.totalWorkHours'), value: `${totalWorkHours.toFixed(2)}h` },
+    { key: 'off', label: t('manager.reports.timeOffHours'), value: `${totalTimeOffHours.toFixed(2)}h` },
+    { key: 'break', label: t('manager.reports.totalBreak'), value: `${totalBreakMinutes}m` },
+    {
+      key: 'corr',
+      label: t('manager.reports.totalCorrection'),
+      value: `${totalCorrectionMinutes > 0 ? '+' : ''}${totalCorrectionMinutes}m`,
+      color: totalCorrectionMinutes > 0 ? theme.statusColors.successText : totalCorrectionMinutes < 0 ? theme.colors.errorText : undefined,
+    },
+    { key: 'payable', label: t('manager.reports.payableHours'), value: `${totalPayableHours.toFixed(2)}h`, strong: true },
+    ...(showPay ? [{ key: 'pay', label: t('manager.reports.totalPayable'), value: `${currency}${totalPayableMoney.toFixed(2)}`, strong: true }] : []),
+  ];
+
+  const TableHeader = () => (
+    <View style={styles.tableHeader}>
+      <Text style={[styles.tableHeaderText, styles.colEmployee]} fontType="bold">{t('manager.reports.employeeName')}</Text>
+      <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.workedHours')}</Text>
+      <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.timeOffHours')}</Text>
+      <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.breakMin')}</Text>
+      <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.correctionMin')}</Text>
+      <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.payableHours')}</Text>
+      {showPay && <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.hourlyRate')}</Text>}
+      {showPay && <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.totalPay')}</Text>}
+      <View style={styles.colChevron} />
+    </View>
+  );
 
   return (
     <AnimatedScreen>
       <View style={styles.pageHeader}>
-        <TouchableOpacity onPress={() => router.push('/reports')} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={theme.colors.headingText} />
-        </TouchableOpacity>
-        <View>
-          <Text style={styles.pageTitle} fontType="bold">{t('manager.reports.payrollPageTitle')}</Text>
-          <Text style={styles.pageSubtitle}>{t('manager.reports.payrollPageSubtitle')}</Text>
-        </View>
+        <Pressable onPress={() => router.push('/reports')} style={(state: any) => [styles.backLink, state.hovered && styles.backLinkHovered]}>
+          <Ionicons name="chevron-back" size={16} color={theme.colors.bodyText} />
+          <Text style={styles.backLinkText} fontType="medium">{t('manager.reports.title')}</Text>
+        </Pressable>
+        <Text style={styles.pageTitle} fontType="bold">{t('manager.reports.payrollPageTitle')}</Text>
+        <Text style={styles.pageSubtitle}>{t('manager.reports.payrollPageSubtitle')}</Text>
       </View>
 
-      <View style={styles.mainContentCard}>
-        {/* --- Unified Control Bar --- */}
-        <View style={styles.controlBar}>
-          {/* Left: Segmented Control */}
-          <SegmentedControl
-            values={[t('manager.reports.monthly'), t('manager.reports.customRange')]}
-            selectedIndex={selectedSegmentIndex}
-            onChange={(event) => {
-              const index = event.nativeEvent.selectedSegmentIndex;
-              setSelectedSegmentIndex(index);
-              setDateMode(index === 0 ? 'month' : 'custom');
-            }}
-            style={styles.segmentedControl}
-          />
+      <View style={styles.page}>
+        {/* Totals for the period, as small cards on the gray page. */}
+        <View style={styles.statsRow}>
+          {stats.map(stat => (
+            <View key={stat.key} style={[styles.statCard, stat.strong && styles.statCardStrong]}>
+              <Text style={styles.statLabel} fontType="regular" numberOfLines={1}>{stat.label}</Text>
+              {loading ? (
+                <SkeletonGroup><SkeletonBlock width={70} height={20} style={{ marginTop: 6 }} /></SkeletonGroup>
+              ) : (
+                <Text style={[styles.statValue, stat.color ? { color: stat.color } : null]} fontType="bold" numberOfLines={1}>{stat.value}</Text>
+              )}
+            </View>
+          ))}
+        </View>
 
-          {/* Center: Date Selector */}
-          {dateMode === 'month' ? (
-            <View style={styles.monthNavigator}>
-              <TouchableOpacity style={styles.monthNavButton} onPress={handlePrevMonth}>
-                <Ionicons name="chevron-back" size={24} color={theme.colors.primary} />
-              </TouchableOpacity>
-              <Text style={styles.monthDisplayText} fontType="bold">
-                {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
-              </Text>
-              <TouchableOpacity style={styles.monthNavButton} onPress={handleNextMonth}>
-                <Ionicons name="chevron-forward" size={24} color={theme.colors.primary} />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.unifiedSelectorPlain}>
-              <View style={styles.datePickerWrapper}>
-                <Text style={styles.dateButtonLabel}>{t('manager.reports.from')}</Text>
-                <CrossPlatformDatePicker
-                  date={startDate}
-                  onDateChange={(date) => setStartDate(date)}
-                  maxDate={endDate}
-                />
+        <View style={styles.card}>
+          {/* Period and export */}
+          <View style={styles.controlBar}>
+            <View style={styles.periodControls}>
+              <View style={styles.segmented}>
+                {[t('manager.reports.monthly'), t('manager.reports.customRange')].map((label, index) => {
+                  const isActive = selectedSegmentIndex === index;
+                  return (
+                    <Pressable
+                      key={label}
+                      onPress={() => {
+                        setSelectedSegmentIndex(index);
+                        setDateMode(index === 0 ? 'month' : 'custom');
+                      }}
+                      style={(state: any) => [styles.segment, state.hovered && !isActive && styles.segmentHovered, isActive && styles.segmentActive]}
+                    >
+                      <Text style={[styles.segmentText, isActive && styles.segmentTextActive]} fontType="medium">{label}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-              
-              <Ionicons name="arrow-forward" size={14} color={theme.colors.disabledText} style={{ marginHorizontal: theme.spacing(1) }} />
-              
-              <View style={styles.datePickerWrapper}>
-                <Text style={styles.dateButtonLabel}>{t('manager.reports.to')}</Text>
-                <CrossPlatformDatePicker
-                  date={endDate}
-                  onDateChange={(date) => setEndDate(date)}
-                />
-              </View>
+
+              {dateMode === 'month' ? (
+                <View style={styles.monthNavigator}>
+                  <TouchableOpacity style={styles.monthNavButton} onPress={handlePrevMonth}>
+                    <Ionicons name="chevron-back" size={18} color={theme.colors.headingText} />
+                  </TouchableOpacity>
+                  <Text style={styles.monthDisplayText} fontType="bold">
+                    {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
+                  </Text>
+                  <TouchableOpacity style={styles.monthNavButton} onPress={handleNextMonth}>
+                    <Ionicons name="chevron-forward" size={18} color={theme.colors.headingText} />
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.rangeRow}>
+                  <Text style={styles.rangeLabel}>{t('manager.reports.from')}</Text>
+                  <CrossPlatformDatePicker
+                    date={startDate}
+                    onDateChange={(date) => setStartDate(date)}
+                    maxDate={endDate}
+                    radius={CARD_INNER_RADIUS}
+                  />
+                  <Text style={styles.rangeLabel}>{t('manager.reports.to')}</Text>
+                  <CrossPlatformDatePicker
+                    date={endDate}
+                    onDateChange={(date) => setEndDate(date)}
+                    minDate={startDate}
+                    radius={CARD_INNER_RADIUS}
+                  />
+                </View>
+              )}
             </View>
-          )}
-          
-          {/* Right: Export Button */}
-          <View style={styles.controlSection}>
-            <TouchableOpacity 
-              style={[
-                styles.exportButton,
-                { height: scale.md.height, borderRadius: scale.radius, paddingHorizontal: scale.md.paddingHorizontal, paddingVertical: 0 },
-                reportData.length === 0 && styles.exportButtonDisabled,
-              ]}
-              onPress={() => setExportMenuOpen(!exportMenuOpen)}
-              disabled={reportData.length === 0}
-            >
-              <Ionicons 
-                name="download-outline" 
-                size={16} 
-                color={reportData.length === 0 ? theme.colors.disabledText : theme.colors.primary} 
+
+            <View style={styles.exportSection}>
+              <Button
+                type="outline"
+                title={t('manager.reports.export')}
+                onPress={() => setExportMenuOpen(!exportMenuOpen)}
+                disabled={reportData.length === 0}
+                radius={CARD_INNER_RADIUS}
+                icon={<Ionicons name="download-outline" size={16} color={reportData.length === 0 ? theme.colors.disabledText : theme.colors.headingText} />}
               />
-              <Text 
-                style={[
-                  styles.exportButtonText,
-                  styles.exportButtonPrimaryText,
-                  reportData.length === 0 && styles.exportButtonTextDisabled
-                ]} 
-                fontType="medium"
-              >
-                {t('manager.reports.export')}
-              </Text>
-              <Ionicons 
-                name={exportMenuOpen ? "chevron-up" : "chevron-down"} 
-                size={16} 
-                color={reportData.length === 0 ? theme.colors.disabledText : theme.colors.primary} 
-              />
-            </TouchableOpacity>
-            
-            {exportMenuOpen && reportData.length > 0 && (
-              <View style={styles.exportDropdown}>
-                <TouchableOpacity 
-                  style={styles.exportDropdownItem}
-                  onPress={() => {
-                    handleExportExcel();
-                    setExportMenuOpen(false);
-                  }}
-                >
-                  <Ionicons name="document-outline" size={18} color={theme.colors.success} />
-                  <View style={styles.exportDropdownTextContainer}>
-                    <Text style={styles.exportDropdownTitle} fontType="medium">{t('manager.reports.excelReport')}</Text>
-                    <Text style={styles.exportDropdownDesc} fontType="regular">{t('manager.reports.excelReportDesc')}</Text>
-                  </View>
-                </TouchableOpacity>
-                
-                {showDATEVExport && (
-                  <>
-                    <View style={styles.exportDropdownDivider} />
-                    <TouchableOpacity 
-                      style={styles.exportDropdownItem}
+              {exportMenuOpen && reportData.length > 0 && (
+                <View style={styles.exportDropdown}>
+                  <Pressable
+                    style={(state: any) => [styles.exportDropdownItem, state.hovered && styles.exportDropdownItemHovered]}
+                    onPress={() => {
+                      handleExportExcel();
+                      setExportMenuOpen(false);
+                    }}
+                  >
+                    <Ionicons name="document-outline" size={18} color={theme.colors.iconColor} />
+                    <View style={styles.exportDropdownTextContainer}>
+                      <Text style={styles.exportDropdownTitle} fontType="medium">{t('manager.reports.excelReport')}</Text>
+                      <Text style={styles.exportDropdownDesc} fontType="regular">{t('manager.reports.excelReportDesc')}</Text>
+                    </View>
+                  </Pressable>
+                  {showDATEVExport && (
+                    <Pressable
+                      style={(state: any) => [styles.exportDropdownItem, styles.exportDropdownItemBorder, state.hovered && styles.exportDropdownItemHovered]}
                       onPress={() => {
                         handleExportDATEV();
                         setExportMenuOpen(false);
                       }}
                     >
-                      <Ionicons name="document-text-outline" size={18} color={theme.colors.primary} />
+                      <Ionicons name="document-text-outline" size={18} color={theme.colors.iconColor} />
                       <View style={styles.exportDropdownTextContainer}>
                         <Text style={styles.exportDropdownTitle} fontType="medium">{t('manager.reports.datevCsv')}</Text>
                         <Text style={styles.exportDropdownDesc} fontType="regular">{t('manager.reports.datevCsvDesc')}</Text>
                       </View>
-                    </TouchableOpacity>
-                  </>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Payroll table; a row opens that worker's timesheet. */}
+          <View style={styles.tableContainer}>
+            <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1 }}>
+              <View style={{ minWidth: tableMinWidth, flex: 1 }}>
+                <TableHeader />
+                {loading ? (
+                  <SkeletonGroup>
+                    {[0, 1, 2, 3, 4].map(i => (
+                      <View key={i} style={styles.tableRow}>
+                        <View style={styles.colEmployee}><SkeletonBlock width={140} height={12} /></View>
+                        {Array.from({ length: showPay ? 7 : 5 }).map((_, c) => (
+                          <View key={c} style={styles.colNumeric}><SkeletonBlock width={40} height={12} /></View>
+                        ))}
+                        <View style={styles.colChevron} />
+                      </View>
+                    ))}
+                  </SkeletonGroup>
+                ) : reportData.length === 0 ? (
+                  <View style={styles.noData}>
+                    <Text style={styles.noDataText} fontType="regular">{t('manager.reports.noLaborData')}</Text>
+                  </View>
+                ) : (
+                  <ScrollView style={{ flex: 1 }}>
+                    {reportData.map((item) => {
+                      const rate = item.effective_hourly_rate ?? null;
+                      const totalPay = item.total_pay ?? null;
+                      const correction = item.total_correction_minutes || 0;
+                      return (
+                        <Pressable
+                          key={item.worker_id}
+                          onPress={() => openTimesheet(item.worker_id)}
+                          style={(state: any) => [styles.tableRow, state.hovered && styles.tableRowHovered]}
+                        >
+                          <View style={[styles.colEmployee, styles.employeeCell]}>
+                            <Text style={styles.employeeName} fontType="medium" numberOfLines={1}>{item.worker_name}</Text>
+                            {item.employee_number ? <Text style={styles.employeeNumber}>#{item.employee_number}</Text> : null}
+                          </View>
+                          <Text style={[styles.tableCell, styles.colNumeric]}>{item.total_work_hours.toFixed(2)}</Text>
+                          <Text style={[styles.tableCell, styles.colNumeric, !item.time_off_hours && styles.cellEmpty]}>
+                            {item.time_off_hours ? item.time_off_hours.toFixed(2) : '—'}
+                          </Text>
+                          <Text style={[styles.tableCell, styles.colNumeric, !item.total_break_minutes && styles.cellEmpty]}>
+                            {item.total_break_minutes || '—'}
+                          </Text>
+                          <View style={styles.colNumeric}>
+                            {correction ? (
+                              <View style={[styles.correctionPill, correction > 0 ? styles.correctionPlus : styles.correctionMinus]}>
+                                <Text style={[styles.correctionPillText, { color: correction > 0 ? theme.statusColors.successText : theme.colors.errorText }]} fontType="medium">
+                                  {correction > 0 ? '+' : ''}{correction}
+                                </Text>
+                              </View>
+                            ) : (
+                              <Text style={[styles.tableCell, styles.cellEmpty]}>—</Text>
+                            )}
+                          </View>
+                          <Text style={[styles.tableCell, styles.colNumeric, styles.cellStrong]} fontType="bold">{item.payable_hours.toFixed(2)}</Text>
+                          {showPay && (
+                            <Text style={[styles.tableCell, styles.colNumeric, rate === null && styles.cellEmpty]}>
+                              {rate !== null ? `${currency}${rate.toFixed(2)}` : '—'}
+                            </Text>
+                          )}
+                          {showPay && (
+                            <Text style={[styles.tableCell, styles.colNumeric, totalPay !== null ? styles.cellStrong : styles.cellEmpty]} fontType={totalPay !== null ? 'bold' : 'regular'}>
+                              {totalPay !== null ? `${currency}${totalPay.toFixed(2)}` : '—'}
+                            </Text>
+                          )}
+                          <View style={styles.colChevron}>
+                            <Ionicons name="chevron-forward" size={16} color={theme.colors.disabledText} />
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
                 )}
               </View>
-            )}
-          </View>
-        </View>
-
-        {/* --- High-Level Stats (Summary on Top) --- */}
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel} fontType="regular">{t('manager.reports.totalWorkHours')}</Text>
-            <Text style={styles.statValue} fontType="bold">{totalWorkHours.toFixed(2)}h</Text>
-          </View>
-          <View style={[styles.statBox, styles.statDivider]}>
-            <Text style={styles.statLabel} fontType="regular">{t('manager.reports.totalBreak')}</Text>
-            <Text style={styles.statValue} fontType="bold">{totalBreakMinutes}m</Text>
-          </View>
-          <View style={[styles.statBox, styles.statDivider]}>
-            <Text style={styles.statLabel} fontType="regular">{t('manager.reports.totalCorrection')}</Text>
-            <Text style={styles.statValue} fontType="bold">{totalCorrectionMinutes}m</Text>
-          </View>
-          <View style={[styles.statBox, showPay && styles.statDivider]}>
-            <Text style={[styles.statLabel, { color: theme.colors.primary }]} fontType="bold">{t('manager.reports.payableHours')}</Text>
-            <Text style={[styles.statValue, { color: theme.colors.primary }]} fontType="bold">{totalPayableHours.toFixed(2)}h</Text>
-          </View>
-          {showPay && (
-          <View style={styles.statBox}>
-            <Text style={[styles.statLabel, { color: theme.colors.success }]} fontType="bold">{t('manager.reports.totalPayable')}</Text>
-            <Text style={[styles.statValue, { color: theme.colors.success, fontSize: 24 }]} fontType="bold">
-              {currency}{totalPayableMoney.toFixed(2)}
-            </Text>
-          </View>
-          )}
-        </View>
-
-        {/* --- Payroll Table --- */}
-        <View style={styles.tableContainer}>
-            <ScrollView 
-              horizontal 
-              showsHorizontalScrollIndicator={true}
-              contentContainerStyle={{ flexGrow: 1 }}
-            >
-            <View style={{ minWidth: tableMinWidth, flex: 1 }}>
-                <View style={styles.tableHeader}>
-                <Text style={[styles.tableHeaderText, styles.colEmployee]} fontType="bold">{t('manager.reports.employeeName')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.workedHours')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.timeOffHours')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.breakMin')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.correctionMin')}</Text>
-                <Text style={[styles.tableHeaderText, styles.colPayable]} fontType="bold">{t('manager.reports.payableHours')}</Text>
-                {showPay && <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.hourlyRate')}</Text>}
-                {showPay && <Text style={[styles.tableHeaderText, styles.colNumeric]} fontType="bold">{t('manager.reports.totalPay')}</Text>}
-                <Text style={[styles.tableHeaderText, styles.colAction]} fontType="bold">{t('manager.reports.details')}</Text>
-                </View>
-                {loading ? (
-                <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginVertical: theme.spacing(4) }} />
-                ) : reportData.length === 0 ? (
-                <Text style={styles.noDataText} fontType="regular">{t('manager.reports.noLaborData')}</Text>
-                ) : (
-                <ScrollView 
-                    style={{ flex: 1 }}
-                    contentContainerStyle={styles.tableBodyScroll}
-                >
-                    {reportData.map((item) => (
-                    <View key={item.worker_id} style={styles.tableRow}>
-                        <Text style={[styles.tableCell, styles.colEmployee]} fontType="medium">{item.worker_name}</Text>
-                        <Text style={[styles.tableCell, styles.colNumeric]} fontType="regular">{item.total_work_hours.toFixed(2)}</Text>
-                        <Text style={[styles.tableCell, styles.colNumeric]} fontType="regular">{(item.time_off_hours || 0).toFixed(2)}</Text>
-                        <Text style={[styles.tableCell, styles.colNumeric]} fontType="regular">{item.total_break_minutes}</Text>
-                        <Text style={[styles.tableCell, styles.colNumeric, { color: item.total_correction_minutes >= 0 ? theme.colors.success : theme.colors.danger }]} fontType="medium">
-                            {item.total_correction_minutes >= 0 ? '+' : ''}{item.total_correction_minutes}
-                        </Text>
-                        <View style={[styles.tableCell, styles.colPayable]}>
-                            <View style={styles.payableBadge}>
-                                <Text style={styles.payableBadgeText} fontType="bold">{item.payable_hours.toFixed(2)}</Text>
-                            </View>
-                        </View>
-                        {showPay && (() => {
-                            const rate = item.effective_hourly_rate ?? null;
-                            const totalPay = item.total_pay ?? null;
-                            return (
-                              <>
-                                <Text
-                                  style={[styles.tableCell, styles.colNumeric, {
-                                    color: rate !== null ? theme.colors.headingText : theme.colors.disabledText
-                                  }]}
-                                  fontType={rate !== null ? 'medium' : 'regular'}
-                                >
-                                  {rate !== null ? `${currency}${rate.toFixed(2)}` : '—'}
-                                </Text>
-                                <Text
-                                  style={[styles.tableCell, styles.colNumeric, {
-                                    color: totalPay !== null ? theme.colors.success : theme.colors.disabledText
-                                  }]}
-                                  fontType={totalPay !== null ? 'bold' : 'regular'}
-                                >
-                                  {totalPay !== null ? `${currency}${totalPay.toFixed(2)}` : '—'}
-                                </Text>
-                              </>
-                            );
-                        })()}
-                        <View style={[styles.tableCell, styles.colAction]}>
-                            <TouchableOpacity
-                              style={styles.actionButton}
-                              onPress={() => {
-                                const startOfPeriod = dateMode === 'month' 
-                                  ? moment({ year: selectedYear, month: selectedMonth - 1 }).startOf('month')
-                                  : moment(startDate);
-                                const endOfPeriod = dateMode === 'month'
-                                  ? moment({ year: selectedYear, month: selectedMonth - 1 }).endOf('month')
-                                  : moment(endDate);
-                                router.push(`/reports/worker-timesheet?workerId=${item.worker_id}&month=${startOfPeriod.format('YYYY-MM')}`);
-                              }}
-                            >
-                              <Ionicons name="eye-outline" size={16} color={theme.colors.primary} />
-                            </TouchableOpacity>
-                        </View>
-                    </View>                    ))}
-                </ScrollView>
-                )}
-            </View>
             </ScrollView>
+          </View>
         </View>
       </View>
     </AnimatedScreen>
   );
 };
 
+// Concentric corners: the card is radius.lg with spacing(2) padding, so controls in it get 24 - 16 = 8.
+const CARD_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
+
 const styles = StyleSheet.create({
   pageHeader: {
-    paddingVertical: theme.spacing(4),
+    paddingTop: theme.spacing(3),
+    paddingBottom: theme.spacing(3),
     paddingHorizontal: theme.spacing(2),
-    backgroundColor: theme.colors.background,
+    alignItems: 'flex-start',
+  },
+  backLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing(2),
+    gap: 2,
+    paddingVertical: 4,
+    paddingRight: theme.spacing(1),
+    marginBottom: theme.spacing(1.5),
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-  },
-  pageTitle: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(0.5),
-  },
-  pageSubtitle: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.bodyText,
-  },
-  mainContentCard: {
+  backLinkHovered: { opacity: 0.7 },
+  backLinkText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  pageTitle: { fontSize: theme.fontSizes.xl, color: theme.colors.headingText, marginBottom: theme.spacing(0.5) },
+  pageSubtitle: { fontSize: theme.fontSizes.lg, color: theme.colors.bodyText },
+  page: { flex: 1, marginHorizontal: theme.spacing(2), marginBottom: theme.spacing(2), gap: theme.spacing(2) },
+  // Stats
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing(2) },
+  statCard: {
     flex: 1,
+    minWidth: 150,
+    paddingVertical: theme.spacing(2),
+    paddingHorizontal: theme.spacing(2),
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    padding: theme.spacing(3),
-    marginHorizontal: theme.spacing(2),
-    marginBottom: theme.spacing(2),
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-      },
-      native: {
-        elevation: 6,
-      },
-    }),
+    borderColor: theme.colors.cardBorder,
   },
-  headerControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing(3),
-    flexWrap: 'wrap',
-    gap: theme.spacing(2),
-    zIndex: 100,
+  statCardStrong: { backgroundColor: theme.colors.primaryMuted, borderColor: theme.colors.primaryMuted },
+  statLabel: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  statValue: { fontSize: theme.fontSizes.xl, color: theme.colors.headingText, marginTop: 6 },
+  // Main card
+  card: {
+    flex: 1,
+    padding: theme.spacing(2),
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
   },
   controlBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing(3),
     flexWrap: 'wrap',
-    gap: theme.spacing(2),
-    width: '100%',
+    gap: theme.spacing(1.5),
+    marginBottom: theme.spacing(1),
     zIndex: 100,
   },
-  segmentedControl: {
-    width: 280,
+  periodControls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: theme.spacing(1.5) },
+  segmented: {
+    flexDirection: 'row',
+    height: 40,
+    padding: 3,
+    gap: 2,
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: CARD_INNER_RADIUS,
   },
+  segment: {
+    paddingHorizontal: theme.spacing(1.5),
+    justifyContent: 'center',
+    borderRadius: theme.nestedRadius(CARD_INNER_RADIUS, 3),
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
+  },
+  segmentHovered: { backgroundColor: theme.colors.pageBackground },
+  segmentActive: { backgroundColor: theme.colors.primaryMuted },
+  segmentText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  segmentTextActive: { color: theme.colors.primary },
   monthNavigator: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.lg,
-    paddingVertical: theme.spacing(0.5),
-    paddingHorizontal: theme.spacing(1.5),
+    height: 40,
+    paddingHorizontal: theme.spacing(0.5),
+    backgroundColor: theme.colors.cardBackground,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: CARD_INNER_RADIUS,
   },
-  monthNavButton: {
-    padding: theme.spacing(1),
-  },
-  monthDisplayText: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-    marginHorizontal: theme.spacing(1.5),
-  },
-  unifiedSelectorPlain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(1.5),
-  },
-  arrowButton: {
-    padding: theme.spacing(0.5),
-  },
-  selectorContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-    paddingHorizontal: theme.spacing(1),
-    minWidth: 160,
-    justifyContent: 'center',
-  },
-  selectorText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
-  },
-  dateButton: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: theme.spacing(0.5),
-  },
-  dateButtonLabel: {
-    fontSize: 10,
-    color: theme.colors.disabledText,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  dateButtonValue: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(0.75),
-    paddingVertical: theme.spacing(0.5),
-    paddingHorizontal: theme.spacing(1),
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.sm,
-  },
-  dateButtonText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
-  },
-  dateInputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(0.75),
-  },
-  miniLabel: {
-    fontSize: 10,
-    color: theme.colors.disabledText,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-  },
-  controlSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    position: 'relative',
-    zIndex: 9999,
-  },
-  exportActions: {
-    flexDirection: 'row',
-    gap: theme.spacing(1),
-    position: 'relative',
-    zIndex: 101,
-  },
-  exportButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(0.75),
-    paddingVertical: theme.spacing(0.75),
-    paddingHorizontal: theme.spacing(1.5),
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: theme.colors.primary + '40',
-    backgroundColor: theme.colors.primary + '10',
-  },
-  exportButtonDisabled: {
-    borderColor: theme.colors.borderColor,
-    backgroundColor: theme.colors.pageBackground,
-    opacity: 0.5,
-  },
-  exportButtonText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.success,
-  },
-  exportButtonPrimaryText: {
-    color: theme.colors.primary,
-  },
-  exportButtonTextDisabled: {
-    color: theme.colors.disabledText,
-  },
+  monthNavButton: { padding: theme.spacing(1), borderRadius: theme.nestedRadius(CARD_INNER_RADIUS, theme.spacing(0.5)) },
+  monthDisplayText: { fontSize: theme.fontSizes.md, color: theme.colors.headingText, width: 140, textAlign: 'center' },
+  rangeRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1) },
+  rangeLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText },
+  exportSection: { position: 'relative', zIndex: 101 },
   exportDropdown: {
     position: 'absolute',
     top: '100%',
     right: 0,
     marginTop: theme.spacing(0.5),
+    minWidth: 260,
     backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.md,
+    borderRadius: CARD_INNER_RADIUS,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    minWidth: 240,
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius: 12,
-      },
-      native: {
-        elevation: 8,
-      },
-    }),
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
+    ...theme.shadow.soft,
     zIndex: 9999,
   },
   exportDropdownItem: {
@@ -1045,135 +936,53 @@ const styles = StyleSheet.create({
     gap: theme.spacing(1.5),
     paddingVertical: theme.spacing(1.5),
     paddingHorizontal: theme.spacing(2),
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  exportDropdownTextContainer: {
-    flex: 1,
-  },
-  exportDropdownTitle: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
-    marginBottom: 2,
-  },
-  exportDropdownDesc: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-  },
-  exportDropdownDivider: {
-    height: 1,
-    backgroundColor: theme.colors.borderColor,
-    marginHorizontal: theme.spacing(1),
-  },
-  statsRow: {
+  exportDropdownItemBorder: { borderTopWidth: 1, borderTopColor: theme.colors.divider },
+  exportDropdownItemHovered: { backgroundColor: theme.colors.pageBackground },
+  exportDropdownTextContainer: { flex: 1 },
+  exportDropdownTitle: { fontSize: theme.fontSizes.sm, color: theme.colors.headingText, marginBottom: 2 },
+  exportDropdownDesc: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText },
+  // Table
+  tableContainer: { flex: 1 },
+  tableHeader: {
     flexDirection: 'row',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing(2),
-    marginBottom: theme.spacing(3),
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    zIndex: 1,
-  },
-  statBox: {
-    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 140,
+    paddingVertical: theme.spacing(2),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
   },
-  statDivider: {
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  statLabel: {
+  tableHeaderText: {
     fontSize: theme.fontSizes.xs,
     color: theme.colors.bodyText,
     textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: theme.spacing(0.5),
-  },
-  statValue: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
-  },
-  tableContainer: {
-    flex: 1,
-  },
-  tableHeader: {
-    flexDirection: 'row',
-    backgroundColor: theme.colors.pageBackground,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    paddingVertical: theme.spacing(2),
-    borderTopLeftRadius: theme.radius.md,
-    borderTopRightRadius: theme.radius.md,
-  },
-  tableHeaderText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
-    paddingHorizontal: theme.spacing(2),
-  },
-  tableBodyScroll: {
-    paddingBottom: theme.spacing(2),
+    letterSpacing: 0.5,
+    paddingHorizontal: theme.spacing(1.5),
   },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: theme.spacing(1.75),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    paddingVertical: theme.spacing(2),
+    borderBottomColor: theme.colors.divider,
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  tableCell: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-    paddingHorizontal: theme.spacing(2),
-  },
-  colEmployee: {
-    flex: 3,
-  },
-  colNumeric: {
-    flex: 2,
-    textAlign: 'center',
-  },
-  colPayable: {
-    flex: 2,
-    alignItems: 'center',
-  },
-  colAction: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionButton: {
-    width: 30,
-    height: 30,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: theme.colors.cardBackground,
-  },
-  payableBadge: {
-    backgroundColor: theme.colors.primaryMuted,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-    borderRadius: theme.radius.pill,
-  },
-  payableBadgeText: {
-    color: theme.colors.primary,
-    fontSize: theme.fontSizes.md,
-  },
-  noDataText: {
-    textAlign: 'center',
-    paddingVertical: theme.spacing(6),
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-  },
-  datePickerWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-  },
+  tableRowHovered: { backgroundColor: theme.colors.pageBackground },
+  tableCell: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText },
+  cellEmpty: { color: theme.colors.disabledText },
+  cellStrong: { color: theme.colors.headingText },
+  colEmployee: { flex: 2.5, paddingHorizontal: theme.spacing(1.5) },
+  colNumeric: { flex: 1.2, paddingHorizontal: theme.spacing(1.5), alignItems: 'flex-start' },
+  colChevron: { width: 40, alignItems: 'center' },
+  employeeCell: { justifyContent: 'center' },
+  employeeName: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
+  employeeNumber: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
+  correctionPill: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius.pill },
+  correctionPlus: { backgroundColor: theme.statusColors.successBackground },
+  correctionMinus: { backgroundColor: theme.colors.errorBackground },
+  correctionPillText: { fontSize: theme.fontSizes.sm },
+  noData: { alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing(6) },
+  noDataText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, textAlign: 'center' },
 });
 
 export default PayrollReport;

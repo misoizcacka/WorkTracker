@@ -55,10 +55,10 @@ class LocationDbHelper(private val context: Context) {
             db.execSQL(CREATE_LOCAL_LOCATION_EVENTS_TABLE_SQL)
             Log.d("LocationDbHelper", "Table $TABLE_NAME created.")
         } else if (!columnExists(db, TABLE_NAME, COLUMN_COMPANY_ID)) {
-            rebuildLocationEventsTable(db, copyLegacyRows = false)
-            Log.d("LocationDbHelper", "Rebuilt $TABLE_NAME without copying legacy rows missing $COLUMN_COMPANY_ID.")
+            rebuildLocationEventsTable(db, hasCompanyColumn = false)
+            Log.d("LocationDbHelper", "Rebuilt $TABLE_NAME with $COLUMN_COMPANY_ID, unsent legacy rows kept.")
         } else if (!columnIsNotNull(db, TABLE_NAME, COLUMN_COMPANY_ID)) {
-            rebuildLocationEventsTable(db, copyLegacyRows = true)
+            rebuildLocationEventsTable(db, hasCompanyColumn = true)
             Log.d("LocationDbHelper", "Rebuilt $TABLE_NAME to require $COLUMN_COMPANY_ID.")
         }
         return db
@@ -141,7 +141,6 @@ class LocationDbHelper(private val context: Context) {
             val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             // Timestamps are stored as UTC — must parse with UTC or non-UTC devices will
             // produce wrong epoch milliseconds and send events with incorrect created_at.
-            dateFormat.timeZone = TimeZone.getTimeZone("UTC")
             dateFormat.timeZone = TimeZone.getTimeZone("UTC")
             while (cursor.moveToNext()) {
                 try {
@@ -227,20 +226,44 @@ class LocationDbHelper(private val context: Context) {
         return false
     }
 
-    private fun rebuildLocationEventsTable(db: SQLiteDatabase, copyLegacyRows: Boolean) {
+    /**
+     * Recreates the table with company_id NOT NULL. Rows that already have a company are copied.
+     * Unsent rows without one (older builds had no column, or left it empty) are copied with the
+     * company of the tracked session, or "" if none is known: they still upload (or get rejected
+     * and kept) instead of being lost. Sent rows without a company are dropped.
+     */
+    private fun rebuildLocationEventsTable(db: SQLiteDatabase, hasCompanyColumn: Boolean) {
+        val fallbackCompany = context.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(Constants.KEY_COMPANY_ID, null) ?: ""
         db.beginTransaction()
         try {
             db.execSQL("ALTER TABLE $TABLE_NAME RENAME TO ${TABLE_NAME}_legacy")
             db.execSQL(CREATE_LOCAL_LOCATION_EVENTS_TABLE_SQL)
-            if (copyLegacyRows) {
-                db.execSQL(
-                    """
-                    INSERT INTO $TABLE_NAME (id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced)
-                    SELECT id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced
-                    FROM ${TABLE_NAME}_legacy
-                    WHERE company_id IS NOT NULL
-                    """.trimIndent()
-                )
+            try {
+                if (hasCompanyColumn) {
+                    db.execSQL(
+                        """
+                        INSERT OR IGNORE INTO $TABLE_NAME (id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced)
+                        SELECT id, timestamp, COALESCE(company_id, ?), type, assignment_id, worker_id, latitude, longitude, notes, synced
+                        FROM ${TABLE_NAME}_legacy
+                        WHERE company_id IS NOT NULL OR synced = 0
+                        """.trimIndent(),
+                        arrayOf<Any>(fallbackCompany)
+                    )
+                } else {
+                    db.execSQL(
+                        """
+                        INSERT OR IGNORE INTO $TABLE_NAME (id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced)
+                        SELECT id, timestamp, ?, type, assignment_id, worker_id, latitude, longitude, notes, synced
+                        FROM ${TABLE_NAME}_legacy
+                        WHERE synced = 0
+                        """.trimIndent(),
+                        arrayOf<Any>(fallbackCompany)
+                    )
+                }
+            } catch (e: Exception) {
+                // Legacy table without the expected columns: nothing can be copied.
+                Log.e("LocationDbHelper", "Could not copy legacy rows: ${e.message}")
             }
             db.execSQL("DROP TABLE ${TABLE_NAME}_legacy")
             db.setTransactionSuccessful()
@@ -254,8 +277,8 @@ class LocationDbHelper(private val context: Context) {
             return false
         }
 
-        // Only look at transitions within the last 2 minutes (debug; use 10min in production).
-        val windowMs = 2 * 60 * 1000L
+        // Only look at transitions within the last 10 minutes (production value).
+        val windowMs = 10 * 60 * 1000L
         val cutoffTime = Date(System.currentTimeMillis() - windowMs)
         val cutoffFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
         cutoffFmt.timeZone = TimeZone.getTimeZone("UTC")

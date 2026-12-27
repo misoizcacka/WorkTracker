@@ -17,15 +17,20 @@ object LocationFileLogger {
     private const val LOG_FILE_NAME = "location_tracking.log"
     private const val OLD_LOG_FILE_NAME = "location_tracking_old.log"
     private const val MAX_LOG_SIZE_BYTES = 5 * 1024 * 1024  // 5MB max
+    // Neither file keeps entries much older than this (checked at most once per hour, on write).
+    private const val MAX_LOG_AGE_MS = 7L * 24 * 60 * 60 * 1000
+    private const val AGE_CHECK_INTERVAL_MS = 60L * 60 * 1000
+    private var lastAgeCheckMs = 0L
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
 
     // Numbers with 4+ decimals are coordinates in these logs (distances and accuracy are whole meters).
     // Round them to 2 decimals (~1 km) so the log files don't record a worker's precise movements (GDPR).
-    private val preciseNumber = Regex("""-?\d{1,3}\.\d{4,}""")
+    // Accepts ',' too: String.format without a locale writes "48,137154" on German/Swedish phones.
+    private val preciseNumber = Regex("""-?\d{1,3}[.,]\d{4,}""")
 
     internal fun redact(message: String): String =
         preciseNumber.replace(message) { m ->
-            m.value.toDoubleOrNull()?.let { String.format(Locale.US, "%.2f", it) } ?: m.value
+            m.value.replace(',', '.').toDoubleOrNull()?.let { String.format(Locale.US, "%.2f", it) } ?: m.value
         }
     
     /**
@@ -52,17 +57,50 @@ object LocationFileLogger {
             
             // Check file size, rotate if too big
             if (logFile.exists() && logFile.length() > MAX_LOG_SIZE_BYTES) {
-                val backupFile = File(context.filesDir, OLD_LOG_FILE_NAME)
-                if (backupFile.exists()) {
-                    backupFile.delete()
-                }
-                logFile.renameTo(backupFile)
+                rotate(context, logFile)
             }
+            enforceAgeLimit(context, logFile)
             
             logFile.appendText(logLine)
         } catch (e: Exception) {
             Log.e("LocationFileLogger", "Failed to write log: ${e.message}")
         }
+    }
+
+    private fun rotate(context: Context, logFile: File) {
+        val backupFile = File(context.filesDir, OLD_LOG_FILE_NAME)
+        if (backupFile.exists()) {
+            backupFile.delete()
+        }
+        logFile.renameTo(backupFile)
+    }
+
+    /**
+     * Age limit, at most once per hour: deletes the rotated file if it was last written more than
+     * 7 days ago, and rotates the current file if its first entry is more than 7 days old.
+     */
+    private fun enforceAgeLimit(context: Context, logFile: File) {
+        val now = System.currentTimeMillis()
+        if (now - lastAgeCheckMs < AGE_CHECK_INTERVAL_MS) return
+        lastAgeCheckMs = now
+        val backupFile = getOldLogFile(context)
+        if (backupFile.exists() && now - backupFile.lastModified() > MAX_LOG_AGE_MS) {
+            backupFile.delete()
+        }
+        if (logFile.exists() && logFile.length() > 0) {
+            val createdMs = firstEntryTime(logFile) ?: logFile.lastModified()
+            if (now - createdMs > MAX_LOG_AGE_MS) rotate(context, logFile)
+        }
+    }
+
+    /** Time of the first line ("[yyyy-MM-dd HH:mm:ss.SSS] ..."), or null if it can't be read. */
+    private fun firstEntryTime(logFile: File): Long? = try {
+        val first = logFile.bufferedReader().use { it.readLine() }
+        if (first != null && first.startsWith("[") && first.length > 24) {
+            dateFormat.parse(first.substring(1, 24))?.time
+        } else null
+    } catch (e: Exception) {
+        null
     }
     
     /**
@@ -134,6 +172,17 @@ object LocationFileLogger {
             Log.e("LocationFileLogger", "Failed to clear logs: ${e.message}")
         }
     }
+
+    /** Deletes the current and the rotated log file without writing a new line (sign-out). */
+    @Synchronized
+    fun deleteAllLogs(context: Context) {
+        try {
+            getLogFile(context).delete()
+            getOldLogFile(context).delete()
+        } catch (e: Exception) {
+            Log.e("LocationFileLogger", "Failed to delete logs: ${e.message}")
+        }
+    }
     
     /**
      * Get log statistics
@@ -155,10 +204,10 @@ object LocationFileLogger {
                 "current_size_bytes" to currentSize,
                 "old_size_bytes" to oldSize,
                 "total_size_bytes" to totalSize,
-                "current_size_mb" to String.format("%.2f", currentSize / 1024.0 / 1024.0),
-                "total_size_mb" to String.format("%.2f", totalSize / 1024.0 / 1024.0),
+                "current_size_mb" to String.format(Locale.US, "%.2f", currentSize / 1024.0 / 1024.0),
+                "total_size_mb" to String.format(Locale.US, "%.2f", totalSize / 1024.0 / 1024.0),
                 "line_count" to currentLines,
-                "max_size_mb" to String.format("%.2f", MAX_LOG_SIZE_BYTES / 1024.0 / 1024.0)
+                "max_size_mb" to String.format(Locale.US, "%.2f", MAX_LOG_SIZE_BYTES / 1024.0 / 1024.0)
             )
         } catch (e: Exception) {
             mapOf("error" to e.message.toString())

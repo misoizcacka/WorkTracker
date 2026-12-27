@@ -1,13 +1,26 @@
 import Foundation
 import SQLite3
 
-private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+/// SQLite's SQLITE_TRANSIENT (copy the bound text). Not imported from C; shared by the module's DB code.
+let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 final class LocationDbHelper {
   static let shared = LocationDbHelper()
 
   private let tableName = "local_location_events"
   private let transitionEventTypes = Set(["enter_geofence", "exit_geofence"])
+
+  /// After this many failed uploads that the server answered with 401/403/404, a row is marked
+  /// rejected so it can't stall the queue forever.
+  static let maxAuthFailureAttempts = 20
+
+  /// ISO8601DateFormatter is thread-safe; one shared instance instead of one per call.
+  private static let isoFormatter: ISO8601DateFormatter = {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
+    return formatter
+  }()
 
   /// Path of the native-only database file, see databaseURL().
   private let databasePath: String
@@ -16,7 +29,7 @@ final class LocationDbHelper {
     databasePath = LocationDbHelper.databaseURL().path
   }
 
-  //  Database path 
+  // Database path
   // Native code has its own file: Library/Application Support/BackgroundLocation/native.db.
   // expo-sqlite bundles its own SQLite library, and two SQLite libraries must never open the same
   // file in one process (one closing its connection drops the other's locks, which can corrupt
@@ -39,7 +52,7 @@ final class LocationDbHelper {
     return directory.appendingPathComponent("native.db")
   }
 
-  //  Public API 
+  // Public API
 
   @discardableResult
   func insertLocationEvent(_ event: LocationEventRecord) -> Bool {
@@ -56,15 +69,16 @@ final class LocationDbHelper {
   }
 
   private func insert(_ event: LocationEventRecord, into db: OpaquePointer) -> Bool {
-    if shouldSkipTransitionInsert(db: db, assignmentId: event.assignmentId, type: event.type) {
+    let sessionId = (event.sessionId?.isEmpty == false) ? event.sessionId : nil
+    if shouldSkipTransitionInsert(db: db, assignmentId: event.assignmentId, type: event.type, sessionId: sessionId) {
       NSLog("LocationDbHelper: skipping duplicate transition \(event.type) for assignment \(event.assignmentId)")
       return false
     }
 
     let sql = """
       INSERT OR IGNORE INTO \(tableName)
-      (id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0);
+      (id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced, session_id, attempts)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0);
     """
 
     var statement: OpaquePointer?
@@ -80,6 +94,7 @@ final class LocationDbHelper {
     sqlite3_bind_double(statement, 7, event.latitude)
     sqlite3_bind_double(statement, 8, event.longitude)
     bind(text: event.notes, to: 9, in: statement)
+    bind(text: sessionId, to: 10, in: statement)
 
     return sqlite3_step(statement) == SQLITE_DONE && sqlite3_changes(db) > 0
   }
@@ -90,8 +105,39 @@ final class LocationDbHelper {
   /// Kept on the device for diagnosis and recovery, but never retried so it can't block the queue.
   static let syncStatusRejected: Int32 = 2
 
-  func markSynced(id: String) {
+  /// Returns false if the row could not be updated.
+  @discardableResult
+  func markSynced(id: String) -> Bool {
     setSyncStatus(id: id, status: LocationDbHelper.syncStatusSynced)
+  }
+
+  /// Returns false if the row could not be updated.
+  @discardableResult
+  func markRejected(id: String) -> Bool {
+    setSyncStatus(id: id, status: LocationDbHelper.syncStatusRejected)
+  }
+
+  /// Counts one more failed upload of a queued row. Returns the new number of attempts, or nil on error.
+  @discardableResult
+  func incrementAttempts(id: String) -> Int? {
+    guard let db = openDatabase() else { return nil }
+    defer { sqlite3_close(db) }
+    guard prepareDatabase(db) else { return nil }
+
+    var statement: OpaquePointer?
+    let update = "UPDATE \(tableName) SET attempts = attempts + 1 WHERE id = ?;"
+    guard sqlite3_prepare_v2(db, update, -1, &statement, nil) == SQLITE_OK else { return nil }
+    bind(text: id, to: 1, in: statement)
+    let updated = sqlite3_step(statement) == SQLITE_DONE && sqlite3_changes(db) > 0
+    sqlite3_finalize(statement)
+    guard updated else { return nil }
+
+    var select: OpaquePointer?
+    guard sqlite3_prepare_v2(db, "SELECT attempts FROM \(tableName) WHERE id = ?;", -1, &select, nil) == SQLITE_OK else { return nil }
+    defer { sqlite3_finalize(select) }
+    bind(text: id, to: 1, in: select)
+    guard sqlite3_step(select) == SQLITE_ROW else { return nil }
+    return Int(sqlite3_column_int(select, 0))
   }
 
   /// Deletes events that already reached the server (synced or rejected) and are older than
@@ -111,22 +157,33 @@ final class LocationDbHelper {
     return Int(sqlite3_changes(db))
   }
 
-  func markRejected(id: String) {
-    setSyncStatus(id: id, status: LocationDbHelper.syncStatusRejected)
+  /// Sign-out: deletes every location event, sent or not. Returns false on error.
+  @discardableResult
+  func deleteAllEvents() -> Bool {
+    guard let db = openDatabase() else { return false }
+    defer { sqlite3_close(db) }
+    guard prepareDatabase(db) else { return false }
+    let deleted = sqlite3_exec(db, "DELETE FROM \(tableName);", nil, nil, nil) == SQLITE_OK
+    // Also drop the deleted pages from the write-ahead log.
+    sqlite3_exec(db, "PRAGMA wal_checkpoint(TRUNCATE);", nil, nil, nil)
+    return deleted
   }
 
-  private func setSyncStatus(id: String, status: Int32) {
-    guard let db = openDatabase() else { return }
+  private func setSyncStatus(id: String, status: Int32) -> Bool {
+    guard let db = openDatabase() else { return false }
     defer { sqlite3_close(db) }
-    guard prepareDatabase(db) else { return }
+    guard prepareDatabase(db) else { return false }
+    return setSyncStatus(db: db, id: id, status: status)
+  }
 
+  private func setSyncStatus(db: OpaquePointer?, id: String, status: Int32) -> Bool {
     let sql = "UPDATE \(tableName) SET synced = ? WHERE id = ?;"
     var statement: OpaquePointer?
-    guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return }
+    guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return false }
     defer { sqlite3_finalize(statement) }
     sqlite3_bind_int(statement, 1, status)
     bind(text: id, to: 2, in: statement)
-    sqlite3_step(statement)
+    return sqlite3_step(statement) == SQLITE_DONE && sqlite3_changes(db) > 0
   }
 
   func unsyncedEvents(limit: Int = 25) -> [LocationEventRecord] {
@@ -135,7 +192,7 @@ final class LocationDbHelper {
     guard prepareDatabase(db) else { return [] }
 
     let sql = """
-      SELECT id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes
+      SELECT id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, session_id
       FROM \(tableName)
       WHERE synced = 0
       ORDER BY timestamp ASC
@@ -147,18 +204,21 @@ final class LocationDbHelper {
     sqlite3_bind_int(statement, 1, Int32(limit))
 
     var events: [LocationEventRecord] = []
+    // Rows that can never be uploaded (missing values, unreadable timestamp). Marked rejected below,
+    // otherwise they would be read again on every flush.
+    var unusableIds: [String] = []
     while sqlite3_step(statement) == SQLITE_ROW {
-      guard let idC = sqlite3_column_text(statement, 0),
-            let timestampC = sqlite3_column_text(statement, 1),
+      guard let idC = sqlite3_column_text(statement, 0) else { continue }
+      let id = String(cString: idC)
+      guard let timestampC = sqlite3_column_text(statement, 1),
             let companyIdC = sqlite3_column_text(statement, 2),
             let typeC = sqlite3_column_text(statement, 3),
             let assignmentIdC = sqlite3_column_text(statement, 4),
-            let workerIdC = sqlite3_column_text(statement, 5) else {
+            let workerIdC = sqlite3_column_text(statement, 5),
+            let createdAt = date(from: String(cString: timestampC)) else {
+        unusableIds.append(id)
         continue
       }
-
-      let timestamp = String(cString: timestampC)
-      guard let createdAt = date(from: timestamp) else { continue }
 
       let notes: String?
       if let notesC = sqlite3_column_text(statement, 8) {
@@ -166,9 +226,10 @@ final class LocationDbHelper {
       } else {
         notes = nil
       }
+      let sessionId = sqlite3_column_text(statement, 9).map { String(cString: $0) }
 
       events.append(LocationEventRecord(
-        id: String(cString: idC),
+        id: id,
         createdAt: createdAt,
         companyId: String(cString: companyIdC),
         workerId: String(cString: workerIdC),
@@ -176,28 +237,55 @@ final class LocationDbHelper {
         type: String(cString: typeC),
         latitude: sqlite3_column_double(statement, 6),
         longitude: sqlite3_column_double(statement, 7),
-        notes: notes
+        notes: notes,
+        sessionId: sessionId
       ))
+    }
+    sqlite3_reset(statement)
+
+    for id in unusableIds {
+      NSLog("LocationDbHelper: event \(id) has unusable values - marking rejected")
+      _ = setSyncStatus(db: db, id: id, status: LocationDbHelper.syncStatusRejected)
     }
 
     return events
   }
 
-  /// Returns the total count of unsynced events — used by getDiagnostics().
-  func unsyncedEventCount() -> Int {
-    guard let db = openDatabase() else { return 0 }
+  /// Sync status of one event (0 = queued, syncStatusSynced, syncStatusRejected), nil if the row
+  /// doesn't exist (e.g. deleted at sign-out) or the DB can't be read.
+  func syncStatus(id: String) -> Int32? {
+    guard let db = openDatabase() else { return nil }
     defer { sqlite3_close(db) }
-    guard prepareDatabase(db) else { return 0 }
+    guard prepareDatabase(db) else { return nil }
+
+    var statement: OpaquePointer?
+    guard sqlite3_prepare_v2(db, "SELECT synced FROM \(tableName) WHERE id = ?;", -1, &statement, nil) == SQLITE_OK else { return nil }
+    defer { sqlite3_finalize(statement) }
+    bind(text: id, to: 1, in: statement)
+    guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+    return sqlite3_column_int(statement, 0)
+  }
+
+  /// Returns the total count of unsynced events. Used by getDiagnostics().
+  func unsyncedEventCount() -> Int {
+    unsyncedEventCountOrNil() ?? 0
+  }
+
+  /// Number of events not yet accepted or rejected by the server, nil if the DB can't be read.
+  func unsyncedEventCountOrNil() -> Int? {
+    guard let db = openDatabase() else { return nil }
+    defer { sqlite3_close(db) }
+    guard prepareDatabase(db) else { return nil }
 
     let sql = "SELECT COUNT(*) FROM \(tableName) WHERE synced = 0;"
     var statement: OpaquePointer?
-    guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return 0 }
+    guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
     defer { sqlite3_finalize(statement) }
-    guard sqlite3_step(statement) == SQLITE_ROW else { return 0 }
+    guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
     return Int(sqlite3_column_int(statement, 0))
   }
 
-  //  Private helpers 
+  // Private helpers
 
   /// Opens the native-only SQLite file. Also used by AutoCheckInDb for its tables.
   /// The caller closes it with sqlite3_close.
@@ -218,53 +306,68 @@ final class LocationDbHelper {
   private func prepareDatabase(_ db: OpaquePointer?) -> Bool {
     let createSQL = createTableSQL()
     guard sqlite3_exec(db, createSQL, nil, nil, nil) == SQLITE_OK else { return false }
-    return ensureCompanyIdIsRequired(db)
+    guard ensureCompanyIdIsRequired(db) else { return false }
+    return ensureColumns(db)
   }
 
-  private func ensureCompanyIdIsRequired(_ db: OpaquePointer?) -> Bool {
+  /// Names of the table's columns, nil on error.
+  private func columnNames(_ db: OpaquePointer?) -> [String: Bool]? {
     let pragmaSQL = "PRAGMA table_info(\(tableName));"
     var statement: OpaquePointer?
-    guard sqlite3_prepare_v2(db, pragmaSQL, -1, &statement, nil) == SQLITE_OK else { return false }
+    guard sqlite3_prepare_v2(db, pragmaSQL, -1, &statement, nil) == SQLITE_OK else { return nil }
     defer { sqlite3_finalize(statement) }
-
-    var hasCompanyId = false
-    var companyIdNotNull = false
-
+    // Column name -> NOT NULL flag.
+    var columns: [String: Bool] = [:]
     while sqlite3_step(statement) == SQLITE_ROW {
       if let nameC = sqlite3_column_text(statement, 1) {
-        let name = String(cString: nameC)
-        if name == "company_id" {
-          hasCompanyId = true
-          companyIdNotNull = sqlite3_column_int(statement, 3) == 1
-        }
+        columns[String(cString: nameC)] = sqlite3_column_int(statement, 3) == 1
       }
     }
+    return columns
+  }
 
-    guard !hasCompanyId || !companyIdNotNull else { return true }
+  /// Old tables have no company_id column, or a nullable one. Migrate them without losing queued
+  /// rows: rows without a company get "" (the server rejects them, which ends their retries).
+  private func ensureCompanyIdIsRequired(_ db: OpaquePointer?) -> Bool {
+    guard let columns = columnNames(db) else { return false }
 
-    if !hasCompanyId {
-      let rebuildSQL = """
-        BEGIN IMMEDIATE;
-        ALTER TABLE \(tableName) RENAME TO \(tableName)_legacy;
-        \(createTableSQL())
-        DROP TABLE \(tableName)_legacy;
-        COMMIT;
-      """
-      return sqlite3_exec(db, rebuildSQL, nil, nil, nil) == SQLITE_OK
+    if columns["company_id"] == nil {
+      // ADD COLUMN may be NOT NULL only with a non-null default.
+      let sql = "ALTER TABLE \(tableName) ADD COLUMN company_id TEXT NOT NULL DEFAULT '';"
+      return sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
     }
+    if columns["company_id"] == true { return true }
 
+    // Nullable company_id: rebuild with NOT NULL, keeping every row.
     let rebuildSQL = """
       BEGIN IMMEDIATE;
       ALTER TABLE \(tableName) RENAME TO \(tableName)_legacy;
       \(createTableSQL())
       INSERT INTO \(tableName) (id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced)
-      SELECT id, timestamp, company_id, type, assignment_id, worker_id, latitude, longitude, notes, synced
-      FROM \(tableName)_legacy
-      WHERE company_id IS NOT NULL;
+      SELECT id, timestamp, COALESCE(company_id, ''), type, assignment_id, worker_id, latitude, longitude, notes, synced
+      FROM \(tableName)_legacy;
       DROP TABLE \(tableName)_legacy;
       COMMIT;
     """
-    return sqlite3_exec(db, rebuildSQL, nil, nil, nil) == SQLITE_OK
+    let ok = sqlite3_exec(db, rebuildSQL, nil, nil, nil) == SQLITE_OK
+    if !ok { sqlite3_exec(db, "ROLLBACK;", nil, nil, nil) }
+    return ok
+  }
+
+  /// Columns added after the first release: session_id (duplicate transition check per session)
+  /// and attempts (failed uploads).
+  private func ensureColumns(_ db: OpaquePointer?) -> Bool {
+    guard let columns = columnNames(db) else { return false }
+    if columns["session_id"] == nil {
+      sqlite3_exec(db, "ALTER TABLE \(tableName) ADD COLUMN session_id TEXT;", nil, nil, nil)
+    }
+    if columns["attempts"] == nil {
+      sqlite3_exec(db, "ALTER TABLE \(tableName) ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;", nil, nil, nil)
+    }
+    if columns["session_id"] != nil && columns["attempts"] != nil { return true }
+    // Another connection may have added a column at the same time (the ALTER then fails): check again.
+    guard let updated = columnNames(db) else { return false }
+    return updated["session_id"] != nil && updated["attempts"] != nil
   }
 
   private func createTableSQL() -> String {
@@ -279,18 +382,24 @@ final class LocationDbHelper {
       latitude REAL NOT NULL,
       longitude REAL NOT NULL,
       notes TEXT,
-      synced INTEGER DEFAULT 0 NOT NULL
+      synced INTEGER DEFAULT 0 NOT NULL,
+      session_id TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0
     );
     """
   }
 
-  private func shouldSkipTransitionInsert(db: OpaquePointer?, assignmentId: String, type: String) -> Bool {
+  /// True if the last enter/exit of this assignment in the same work session has the same type.
+  /// Transitions of other sessions don't count (a new session starts with a fresh enter).
+  private func shouldSkipTransitionInsert(db: OpaquePointer?, assignmentId: String, type: String, sessionId: String?) -> Bool {
     guard transitionEventTypes.contains(type) else { return false }
 
+    // `IS ?` also matches NULL = NULL (rows of older builds without a session id).
     let sql = """
       SELECT type
       FROM \(tableName)
       WHERE assignment_id = ?
+        AND session_id IS ?
         AND type IN ('enter_geofence', 'exit_geofence')
       ORDER BY timestamp DESC
       LIMIT 1;
@@ -299,6 +408,7 @@ final class LocationDbHelper {
     guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { return false }
     defer { sqlite3_finalize(statement) }
     bind(text: assignmentId, to: 1, in: statement)
+    bind(text: sessionId, to: 2, in: statement)
 
     guard sqlite3_step(statement) == SQLITE_ROW,
           let typeC = sqlite3_column_text(statement, 0) else {
@@ -317,16 +427,10 @@ final class LocationDbHelper {
   }
 
   private func isoString(from date: Date) -> String {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    formatter.timeZone = TimeZone(secondsFromGMT: 0)
-    return formatter.string(from: date)
+    LocationDbHelper.isoFormatter.string(from: date)
   }
 
   private func date(from isoString: String) -> Date? {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    formatter.timeZone = TimeZone(secondsFromGMT: 0)
-    return formatter.date(from: isoString)
+    LocationDbHelper.isoFormatter.date(from: isoString)
   }
 }

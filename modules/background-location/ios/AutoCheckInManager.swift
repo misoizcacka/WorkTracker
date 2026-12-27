@@ -171,20 +171,36 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   /// Called on the main thread by IOSBackgroundLocationManager when an auto check-in region is "inside".
   func handleRegionInside(_ region: CLRegion) {
     let siteKey = String(region.identifier.dropFirst(AutoCheckInStore.regionIdPrefix.count))
+    // The arrival time: the check-in starts here, not after the position sampling below.
+    let enteredAt = Date()
     // A relaunched app only gets a few seconds; ask for more to finish the fix and the upload.
     let task = BackgroundTask.begin("KoordAutoCheckIn")
     Task {
       await self.checkLock.lock()
-      self.isChecking = true
-      await self.checkIn(siteKey: siteKey)
-      self.isChecking = false
+      self.setChecking(true)
+      await self.checkIn(siteKey: siteKey, enteredAt: enteredAt)
+      self.setChecking(false)
       await self.checkLock.unlock()
       task.end()
     }
   }
 
-  /// True while an arrival is being checked (position sampling etc.). Read by getDiagnostics.
-  private(set) var isChecking = false
+  /// True while an arrival is being checked (position sampling etc.). Read by getDiagnostics
+  /// from another thread, so guarded by a lock.
+  var isChecking: Bool {
+    checkingLock.lock()
+    defer { checkingLock.unlock() }
+    return checking
+  }
+  private var checking = false
+  private let checkingLock = NSLock()
+
+  /// Sync so the lock isn't taken directly in an async context.
+  private func setChecking(_ value: Bool) {
+    checkingLock.lock()
+    checking = value
+    checkingLock.unlock()
+  }
 
   /// Checked in = a session is tracked natively, or today's auto check-in is queued or on the
   /// server and its tracking hasn't ended.
@@ -192,7 +208,12 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     IOSBackgroundLocationManager.shared.isTrackingSession || db.hasActiveCheckIn(localDate: today)
   }
 
-  private func checkIn(siteKey: String) async {
+  /// Automatic check-in is still on and configured (re-checked after each wait in checkIn).
+  private func stillEnabled() -> Bool {
+    store.isEnabled && store.config != nil
+  }
+
+  private func checkIn(siteKey: String, enteredAt: Date) async {
     // 1. Enabled and configured.
     guard store.isEnabled, let config = store.config else { return }
     // Location "Always" and notifications are still allowed; otherwise switch off.
@@ -239,10 +260,17 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
       log("Not checked in automatically: already checked in")
       return
     }
+    // Switched off (or signed out) while the position was sampled: stop here.
+    guard stillEnabled() else {
+      log("Not checked in: automatic check-in was turned off meanwhile")
+      return
+    }
 
     // 7. Record the check-in locally first, so it survives no signal and a killed process.
+    //    Start time: the region entry, or the accepted fix if that is earlier (a cached fix inside
+    //    the site), not the time after sampling. Never in the future.
     let sessionId = UUID().uuidString.lowercased()
-    let startDate = Date()
+    let startDate = min(enteredAt, fix.timestamp, Date())
     let startTime = AutoCheckInDb.isoUtc(startDate)
     let payloadObject: [String: Any] = [
       "id": sessionId,
@@ -275,6 +303,15 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
         return GeofenceAssignment(id: a.id, latitude: s.latitude, longitude: s.longitude, radius: s.radius,
                                   type: a.refType, status: a.id == assignment.id ? "active" : "pending")
       }
+    // Switched off (or signed out) since the row was saved: withdraw the queued check-in and
+    // don't start tracking. A row that was already uploaded stays as it is.
+    guard stillEnabled() else {
+      await uploadLock.lock()
+      _ = db.updateQueued(sessionId, to: AutoCheckInDb.statusCancelled)
+      await uploadLock.unlock()
+      log("Not checked in: automatic check-in was turned off meanwhile")
+      return
+    }
     do {
       try tracker.start(
         workerId: config.workerId,
@@ -467,7 +504,7 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
     return sent
   }
 
-  /// The app cancels a queued auto check-in (the worker checked in by hand). Status 0  5 only.
+  /// The app cancels a queued auto check-in (the worker checked in by hand). Status 0 to 5 only.
   func cancel(id: String) async -> Bool {
     await uploadLock.lock()
     let changed = db.updateQueued(id, to: AutoCheckInDb.statusCancelled)
@@ -561,8 +598,8 @@ final class AutoCheckInManager: NSObject, CLLocationManagerDelegate {
   }
 }
 
-/// Async mutex: callers wait in order instead of being turned away.
-private actor AsyncLock {
+/// Async mutex: callers wait in order instead of being turned away. Also used by SupabaseService.
+actor AsyncLock {
   private var locked = false
   private var waiters: [CheckedContinuation<Void, Never>] = []
 

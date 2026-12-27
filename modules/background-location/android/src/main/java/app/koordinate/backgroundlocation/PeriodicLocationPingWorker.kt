@@ -85,10 +85,20 @@ class PeriodicLocationPingWorker(appContext: Context, workerParams: WorkerParame
             }
             Log.d("LocationUpdateWorker", "TrackingService restart initiated.")
         } catch (e: Exception) {
-            // On Android 12+ this can throw ForegroundServiceStartNotAllowedException if the
-            // app is in a fully background state with no visible activity/notification.
-            // Nothing we can do here — the next WorkManager run will try again.
+            // On Android 12+ this usually throws ForegroundServiceStartNotAllowedException: a
+            // worker in the background may not start a foreground service. Nothing we can do here;
+            // the next WorkManager run, a geofence event or the next app open will try again.
+            // Logged to the diagnostics file once per session so it isn't repeated every 15 min.
             Log.e("LocationUpdateWorker", "Failed to restart TrackingService: ${e.message}")
+            val prefs = applicationContext.getSharedPreferences(Constants.SHARED_PREFS_NAME, Context.MODE_PRIVATE)
+            if (!prefs.getBoolean(Constants.KEY_FGS_RESTART_BLOCKED_LOGGED, false)) {
+                prefs.edit().putBoolean(Constants.KEY_FGS_RESTART_BLOCKED_LOGGED, true).apply()
+                LocationFileLogger.e(
+                    applicationContext, "Watchdog",
+                    "Tracking service was not running and Android refused to restart it from the background " +
+                        "(${e.javaClass.simpleName}). Tracking resumes on the next geofence event or app open."
+                )
+            }
         }
     }
 

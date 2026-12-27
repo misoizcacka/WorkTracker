@@ -1,18 +1,26 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { Text } from '~/components/Themed';
+import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import moment from 'moment';
 
-import { Card } from '~/components/Card';
+import { useTranslation } from 'react-i18next';
 import { theme } from '~/theme';
 import { supabase } from '~/utils/supabase';
 import { MapView } from '~/components/MapView';
 import { Region } from 'react-native-maps';
 import { WorkerLocation } from '~/components/map-types';
 import { EmployeesContext, EmployeesContextType } from '~/context/EmployeesContext';
+import { useSession } from '~/context/AuthContext';
+import { useRouter } from 'expo-router';
+import { Button } from '~/components/Button';
+import { fetchRouteReplayEnabled } from '~/services/privacySettings';
 
 const viewerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+// Concentric corners: the panel is radius.lg with spacing(2) padding, so the map gets 24 - 16 = 8.
+const PANEL_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
 
 // Define distinct colors for each work session (matching useMapGeoJSON.ts)
 const sessionColors = [
@@ -66,6 +74,16 @@ const haversineDistance = (lat1: number, lon1: number, lat2: number, lon2: numbe
 
 const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPanelProps) => {
   const { getEmployeeById } = React.useContext(EmployeesContext) as EmployeesContextType;
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { userCompanyId, userRole } = useSession()!;
+  // null while loading. When off, the database only returns arrivals and departures.
+  const [replayEnabled, setReplayEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!userCompanyId) return;
+    fetchRouteReplayEnabled(userCompanyId).then(setReplayEnabled).catch(() => setReplayEnabled(false));
+  }, [userCompanyId]);
   const [events, setEvents] = useState<DailyEvent[]>([]);
   const [workSessions, setWorkSessions] = useState<WorkSession[]>([]);
   const [dailySummary, setDailySummary] = useState<DailySummary | null>(null);
@@ -163,7 +181,6 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
         console.error('Error fetching work sessions:', error);
         setWorkSessions([]);
       } else {
-        console.log('📊 Location Replay: Fetched work sessions:', data?.length || 0, 'sessions');
         setWorkSessions(data || []);
       }
     };
@@ -362,10 +379,10 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
     
     // If current event is a geofence transition, show it immediately
     if (inferredLocation.event_type === 'enter_geofence') {
-      return inferredLocation.ref_name ? `Entered ${inferredLocation.ref_name}` : null;
+      return inferredLocation.ref_name ? t('manager.locationReplay.entered', { name: inferredLocation.ref_name }) : null;
     }
     if (inferredLocation.event_type === 'exit_geofence') {
-      return inferredLocation.ref_name ? `Left ${inferredLocation.ref_name}` : null;
+      return inferredLocation.ref_name ? t('manager.locationReplay.left', { name: inferredLocation.ref_name }) : null;
     }
     
     // For tracking events, look back to find the last geofence event before this time
@@ -386,31 +403,47 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
     
     if (!lastGeofenceEvent) {
       // No geofence event before this time, assume in transit
-      return 'In transit';
+      return t('manager.locationReplay.inTransit');
     }
     
     // If last geofence was enter, we're at that location
     if (lastGeofenceEvent.event_type === 'enter_geofence') {
-      return lastGeofenceEvent.ref_name ? `At ${lastGeofenceEvent.ref_name}` : 'At location';
+      return lastGeofenceEvent.ref_name ? t('manager.locationReplay.at', { name: lastGeofenceEvent.ref_name }) : t('manager.locationReplay.atLocation');
     }
     
     // If last geofence was exit, we're in transit
-    return 'In transit';
-  }, [inferredLocation, events]);
+    return t('manager.locationReplay.inTransit');
+  }, [inferredLocation, events, t]);
+
+  if (replayEnabled === false) {
+    return (
+      <View style={styles.centered}>
+        <Ionicons name="lock-closed-outline" size={32} color={theme.colors.disabledText} />
+        <Text style={styles.disabledTitle} fontType="medium">{t('manager.privacySettings.disabledTitle')}</Text>
+        <Text style={styles.centeredText} fontType="regular">
+          {userRole === 'owner' ? t('manager.privacySettings.disabledOwner') : t('manager.privacySettings.disabledManager')}
+        </Text>
+        {userRole === 'owner' && (
+          <Button type="outline" title={t('manager.privacySettings.openSettings')} onPress={() => router.push('/(manager)/account')} />
+        )}
+      </View>
+    );
+  }
 
   if (!workerId || !date) {
     return (
-      <Card style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: theme.spacing(3) }}>
-        <Text style={{ color: theme.colors.bodyText, fontSize: 18 }} fontType="regular">Select a worker and date to view location replay.</Text>
-      </Card>
+      <View style={styles.centered}>
+        <Ionicons name="map-outline" size={32} color={theme.colors.disabledText} />
+        <Text style={styles.centeredText} fontType="regular">{t('manager.locationReplay.selectWorkerHint')}</Text>
+      </View>
     );
   }
 
   if (!getEmployeeById(workerId)) {
     return (
-      <Card style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: theme.spacing(3) }}>
-        <Text style={{ color: theme.colors.bodyText, fontSize: 18 }} fontType="regular">You do not have access to this worker.</Text>
-      </Card>
+      <View style={styles.centered}>
+        <Text style={styles.centeredText} fontType="regular">{t('manager.locationReplay.noAccess')}</Text>
+      </View>
     );
   }
 
@@ -421,13 +454,11 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
       ) : (
           <>
               {(events.length === 0 || !dailySummary) ? (
-                  <Card style={{flex: 1, justifyContent: 'center', alignItems: 'center', padding: theme.spacing(3)}}>
-                    <Text style={{ color: theme.colors.bodyText, fontSize: 16, textAlign: 'center' }} fontType="regular">
-                      No location data found for this worker on this date.
-                    </Text>
-                  </Card>
+                  <View style={styles.centered}>
+                    <Text style={styles.centeredText} fontType="regular">{t('manager.locationReplay.noLocationData')}</Text>
+                  </View>
               ) : (
-                  <Card style={styles.mapCard}>
+                  <View style={styles.mapCard}>
                       <View style={styles.mapViewContainer}>
                           <MapView
                               style={{ flex: 1 }}
@@ -445,7 +476,7 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
                       {dailySummary && sliderMinTime !== null && sliderMaxTime !== null && (
                           <View style={styles.timelineSliderContainer}>
                               <Text style={styles.timelineSliderLabel} fontType="regular">
-                                  Time: {temporarySelectedMapTime ? new Intl.DateTimeFormat(undefined, {
+                                  {t('manager.locationReplay.time')}: {temporarySelectedMapTime ? new Intl.DateTimeFormat(undefined, {
                                       timeZone: viewerTimeZone,
                                       hour: '2-digit',
                                       minute: '2-digit',
@@ -494,7 +525,7 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
                                   value={temporarySelectedMapTime || sliderMinTime}
                                   onValueChange={(val) => { setTemporarySelectedMapTime(val); setSelectedMapTime(val); }}
                                   minimumTrackTintColor={theme.colors.primary}
-                                  maximumTrackTintColor={theme.colors.borderColor}
+                                  maximumTrackTintColor={theme.colors.cardBorder}
                                   thumbTintColor={theme.colors.primary}
                                 />
                                 
@@ -531,24 +562,28 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
                               <View style={styles.legendContainer}>
                                 <View style={styles.legendItem}>
                                   <View style={[styles.legendDot, { backgroundColor: theme.colors.success }]} />
-                                  <Text style={styles.legendText}>Entered Location</Text>
+                                  <Text style={styles.legendText}>{t('manager.locationReplay.legendEntered')}</Text>
                                 </View>
                                 <View style={styles.legendItem}>
                                   <View style={[styles.legendDot, { backgroundColor: theme.colors.danger }]} />
-                                  <Text style={styles.legendText}>Exited Location</Text>
+                                  <Text style={styles.legendText}>{t('manager.locationReplay.legendExited')}</Text>
                                 </View>
                                 {workSessions.map((session, index) => (
                                   <View key={session.id} style={styles.legendItem}>
                                     <View style={[styles.legendDot, { backgroundColor: sessionColors[index % sessionColors.length] }]} />
                                     <Text style={styles.legendText}>
-                                      Session {index + 1} ({moment(session.start_time).format('HH:mm')} - {session.end_time ? moment(session.end_time).format('HH:mm') : 'now'})
+                                      {t('manager.locationReplay.sessionLabel', {
+                                        n: index + 1,
+                                        start: moment(session.start_time).format('HH:mm'),
+                                        end: session.end_time ? moment(session.end_time).format('HH:mm') : t('manager.locationReplay.now'),
+                                      })}
                                     </Text>
                                   </View>
                                 ))}
                               </View>
                           </View>
                       )}
-                  </Card>
+                  </View>
               )}
           </>
       )}
@@ -557,17 +592,27 @@ const LocationReplayMapOnlyPanel = ({ workerId, date }: LocationReplayMapOnlyPan
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: theme.colors.pageBackground, padding: theme.spacing(3) },
+    // Sits inside the white panel card of the page.
+    container: { flex: 1, padding: theme.spacing(2) },
+    centered: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: theme.spacing(1.5),
+        padding: theme.spacing(3),
+    },
+    centeredText: { color: theme.colors.bodyText, fontSize: theme.fontSizes.md, textAlign: 'center', maxWidth: 360 },
+    disabledTitle: { color: theme.colors.headingText, fontSize: theme.fontSizes.lg },
     mapCard: {
         flex: 1,
-        padding: theme.spacing(2),
         minHeight: 400,
     },
     mapViewContainer: {
         flex: 1,
-        borderRadius: theme.radius.md,
+        borderRadius: PANEL_INNER_RADIUS,
         overflow: 'hidden',
-        marginBottom: theme.spacing(2),
+        borderWidth: 1,
+        borderColor: theme.colors.cardBorder,
     },
     timelineSliderContainer: {
         marginTop: theme.spacing(2),
@@ -638,7 +683,8 @@ const styles = StyleSheet.create({
         marginTop: theme.spacing(2),
         paddingTop: theme.spacing(2),
         borderTopWidth: 1,
-        borderTopColor: theme.colors.borderColor,
+        borderTopColor: theme.colors.divider,
+        flexWrap: 'wrap',
     },
     legendItem: {
         flexDirection: 'row',

@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Used by BootReceiver, the receivers' wake-ups and the auto check-in/out notifications.
+         Declared here so the module doesn't depend on the app manifest for them. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
         <service
             android:name="app.koordinate.backgroundlocation.PeriodicLocationTrackingService"

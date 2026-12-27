@@ -13,9 +13,11 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
 /**
- * Uploads queued auto check-ins and auto check-outs when the app isn't running (no signal at the
- * time, server down, session not on the server yet). Enqueued after every insert and every
- * retryable upload result.
+ * Background upload of everything queued natively (auto check-ins, auto check-outs, location
+ * events) when the app isn't running (no signal at the time, server down, session not on the
+ * server yet). One unique job that waits for a network; enqueued after every insert of an auto
+ * check-in/out and whenever an upload fails retryably. Runs the shared
+ * SupabaseService.flushPendingEvents().
  */
 class AutoCheckInUploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -35,13 +37,25 @@ class AutoCheckInUploadWorker(context: Context, params: WorkerParameters) : Coro
                 Log.e(TAG, "Could not schedule auto check-in upload: ${e.message}")
             }
         }
+
+        fun cancel(context: Context) {
+            try {
+                WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK_NAME)
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not cancel the upload worker: ${e.message}")
+            }
+        }
     }
 
     override suspend fun doWork(): Result {
         val context = applicationContext
-        val db = AutoCheckInDb(context)
-        val checkOuts = AutoCheckOutDb(context)
-        if (!db.hasQueued() && !checkOuts.hasQueued()) return Result.success()
+        val unsent = try { LocalDataPurger.unsentCount(context) } catch (e: Exception) { return Result.retry() }
+        if (unsent == 0) return Result.success()
+        // No device credentials (signed out, or never set up): nothing can be signed, do nothing.
+        if (DeviceAuthenticator(context).deviceToken == null) {
+            Log.d(TAG, "No device credentials, nothing to upload.")
+            return Result.success()
+        }
 
         val config = AutoCheckInStore.config(context)
         // Automatic check-out can be on without automatic check-in, so its config is a source too.
@@ -62,7 +76,7 @@ class AutoCheckInUploadWorker(context: Context, params: WorkerParameters) : Coro
         return try {
             // Uploads auto check-ins first, then auto check-outs, then the location event queue.
             SupabaseService(context, url, key, DeviceAuthenticator(context)).flushPendingEvents()
-            if (db.hasQueued() || checkOuts.hasQueued()) Result.retry() else Result.success()
+            if (LocalDataPurger.unsentCount(context) > 0) Result.retry() else Result.success()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -13,6 +13,10 @@ interface BackgroundLocationModule {
   ) => Promise<void>;
   stop: () => Promise<void>;
   flushPendingEvents: (supabaseUrl?: string, supabaseKey?: string) => Promise<number>;
+  // Rows not yet accepted or permanently rejected by the server (all native queues)
+  getUnsentCount?: () => Promise<number>;
+  // Sign-out: stop everything and delete all native local data (only after getUnsentCount() === 0)
+  signOutCleanup?: () => Promise<void>;
   requestWhenInUseAuthorization: () => Promise<void>;
   requestAlwaysAuthorization: () => Promise<void>;
   getAuthorizationStatus: () => Promise<string>;

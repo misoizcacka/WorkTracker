@@ -208,9 +208,12 @@ export default function VerifyEmail() {
 
             {/* Feedback */}
             {resendSuccess && (
-              <Text style={styles.feedbackTextSuccess} fontType="medium">
-                {t('verifyEmail.resendSuccess', 'Email sent! Check your inbox.')}
-              </Text>
+              <View style={[styles.feedbackBadge, styles.feedbackBadgeSuccess]}>
+                <Ionicons name="checkmark-circle-outline" size={15} color={theme.statusColors.successText} />
+                <Text style={styles.feedbackTextSuccess} fontType="regular">
+                  {t('verifyEmail.resendSuccess', 'Email sent! Check your inbox.')}
+                </Text>
+              </View>
             )}
             {!!resendError && (
               <View style={[styles.feedbackBadge, styles.feedbackBadgeError]}>
@@ -269,6 +272,7 @@ export default function VerifyEmail() {
                 {t('verifyEmail.changeEmail', 'Wrong email? Go back')}
               </Text>
             </Pressable>
+
 
             {/* Help */}
             <Text style={styles.helpText} fontType="regular">
@@ -400,19 +404,19 @@ const styles = StyleSheet.create({
     gap: theme.spacing(1),
     paddingHorizontal: theme.spacing(1.5),
     paddingVertical: theme.spacing(1),
-    borderRadius: 6,
-    borderWidth: 1,
+    borderRadius: theme.radius.md,
     marginBottom: theme.spacing(2),
   },
   feedbackBadgeError: {
-    borderColor: theme.colors.danger + '40',
     backgroundColor: theme.colors.errorBackground,
+  },
+  feedbackBadgeSuccess: {
+    backgroundColor: theme.statusColors.successBackground,
   },
   feedbackTextSuccess: {
     fontSize: 13,
-    color: theme.colors.success,
-    textAlign: 'center',
-    marginBottom: theme.spacing(2),
+    color: theme.statusColors.successText,
+    flex: 1,
   },
   feedbackTextError: {
     fontSize: 13,

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, ActivityIndicator, Alert, ScrollView, Platform, Dimensions, Image, Pressable, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { useControlScale } from '../../components/controlScale';
 import { TextInput } from '../../components/Input';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useRouter, Link } from 'expo-router';
@@ -27,6 +28,9 @@ export default function Signup() {
   const router = useRouter();
   const { refreshUser, user, userRole } = useSession();
   const { t } = useTranslation();
+  // Password boxes draw their own frame, so they take the same height and corners as other inputs.
+  const controlScale = useControlScale();
+  const passwordBoxSize = { height: controlScale.md.height, minHeight: controlScale.md.height, borderRadius: controlScale.radius };
   const { width } = useWindowDimensions();
   const isLargeScreen = width > BREAKPOINT;
   const isMobile = width < 640;
@@ -240,7 +244,7 @@ export default function Signup() {
 
                 <View style={styles.inputGroup}>
                   <Text style={styles.label} fontType="medium">{t('signup.passwordPlaceholder')}</Text>
-                  <View style={styles.passwordInputContainer}>
+                  <View style={[styles.passwordInputContainer, passwordBoxSize]}>
                     <TextInput
                       style={styles.passwordInput}
                       placeholder="••••••••"
@@ -275,19 +279,21 @@ export default function Signup() {
                 </Button>
 
                 <Text style={styles.legalConsent} fontType="regular">
-                  {t('signup.legalConsent')}{' '}
+                  {/* Terms and DPA are agreed to; the Privacy Policy is information (Art. 13 GDPR), not something to accept. */}
+                  {t('signup.legalAgreePrefix')}{' '}
                   <Link href="/(guest)/terms" asChild>
                     <Text style={styles.legalLink} fontType="regular">{t('signup.termsOfService')}</Text>
                   </Link>
-                  {t('signup.legalConsentComma')}
-                  <Link href="/(guest)/privacy" asChild>
-                    <Text style={styles.legalLink} fontType="regular">{t('signup.privacyPolicy')}</Text>
-                  </Link>
-                  {' '}{t('signup.legalConsentAnd')}{' '}
+                  {' '}{t('signup.legalAgreeAnd')}{/[’']$/.test(t('signup.legalAgreeAnd')) ? '' : ' '}
                   <Link href="/(guest)/dpa" asChild>
                     <Text style={styles.legalLink} fontType="regular">{t('signup.dataProcessingAgreement')}</Text>
                   </Link>
-                  .
+                  {t('signup.legalAgreeSuffix')}{' '}
+                  {t('signup.legalPrivacyPrefix')}{' '}
+                  <Link href="/(guest)/privacy" asChild>
+                    <Text style={styles.legalLink} fontType="regular">{t('signup.privacyPolicy')}</Text>
+                  </Link>
+                  {t('signup.legalPrivacySuffix')}
                 </Text>
 
                 <View style={styles.signInLinkContainer}>
@@ -454,7 +460,7 @@ const styles = StyleSheet.create({
   },
   passwordInput: {
     flex: 1,
-    height: 52,
+    height: '100%',
     paddingHorizontal: theme.spacing(2),
     fontSize: 16,
     color: theme.colors.headingText,

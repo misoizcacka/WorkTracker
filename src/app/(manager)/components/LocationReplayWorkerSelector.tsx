@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, StyleSheet, Image, FlatList, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, FlatList, Pressable, Platform, ActivityIndicator } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { TextInput } from '../../../components/Input';
 import { Text } from '~/components/Themed';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +11,9 @@ import CrossPlatformDatePicker from '~/components/CrossPlatformDatePicker';
 import UserAvatar from '~/components/UserAvatar';
 import { supabase } from '~/utils/supabase'; // Import supabase
 import { EmployeesContext, EmployeesContextType } from '~/context/EmployeesContext';
+
+// Concentric corners: the panel is radius.lg with spacing(2) padding, so inner elements get 24 - 16 = 8.
+const PANEL_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
 
 interface Worker { // Defined here for local use
   worker_id: string;
@@ -25,6 +29,7 @@ interface LocationReplayWorkerSelectorProps {
 
 const LocationReplayWorkerSelector = ({ onSelectionChange, initialWorkerId, initialDate }: LocationReplayWorkerSelectorProps) => {
     const { employees } = React.useContext(EmployeesContext) as EmployeesContextType;
+    const { t } = useTranslation();
     const [searchTerm, setSearchTerm] = useState('');
     const [workers, setWorkers] = useState<Worker[]>([]); // State to hold workers with sessions
     const [selectedWorkerId, setSelectedWorkerId] = useState<string | undefined>(initialWorkerId);
@@ -90,7 +95,10 @@ const LocationReplayWorkerSelector = ({ onSelectionChange, initialWorkerId, init
         const isSelected = selectedWorkerId === item.worker_id; // Changed to item.worker_id
 
         return (
-            <TouchableOpacity onPress={() => handleWorkerPress(item)} style={[styles.workerItem, isSelected && styles.selectedWorkerItem]}>
+            <Pressable
+                onPress={() => handleWorkerPress(item)}
+                style={(state: any) => [styles.workerItem, state.hovered && !isSelected && styles.workerItemHovered, isSelected && styles.selectedWorkerItem]}
+            >
                     <Ionicons
                         name={isSelected ? "checkbox" : "square-outline"}
                         size={20}
@@ -102,35 +110,38 @@ const LocationReplayWorkerSelector = ({ onSelectionChange, initialWorkerId, init
                         <Text style={[styles.itemName, isSelected && styles.selectedWorkerText]} fontType="medium">{item.full_name}</Text>
                     </View>
                     {isSelected && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
-            </TouchableOpacity>
+            </Pressable>
         );
     };
 
     return (
         <View style={styles.container}>
-            <Text style={styles.panelTitle} fontType="medium">Workers</Text>
-            
+            <Text style={styles.panelTitle} fontType="medium">{t('manager.locationReplay.workers')}</Text>
+
+            <Text style={styles.fieldLabel}>{t('manager.locationReplay.date')}</Text>
             <View style={styles.datePickerContainer}>
-                <Text style={styles.datePickerLabel} fontType="medium">Date:</Text>
                 <CrossPlatformDatePicker
                     date={selectedDate}
                     onDateChange={handleDateChange}
                     mode="date"
+                    maxDate={new Date()}
+                    radius={PANEL_INNER_RADIUS}
+                    fullWidth
                 />
             </View>
-            {loadingWorkers && (
-                <ActivityIndicator size="small" color={theme.colors.primary} style={{ marginLeft: theme.spacing(2) }}/>
-            )}
 
             <TextInput
                 style={styles.searchInput}
-                placeholder="Search workers..."
+                radius={PANEL_INNER_RADIUS}
+                placeholder={t('manager.locationReplay.searchWorkers')}
                 value={searchTerm}
                 onChangeText={setSearchTerm}
-                placeholderTextColor="#999"
+                placeholderTextColor={theme.colors.disabledText}
             />
-            {workers.length === 0 && !loadingWorkers ? (
-                <Text style={styles.noWorkersText} fontType="regular">No workers with sessions on this date.</Text>
+            {loadingWorkers ? (
+                <ActivityIndicator size="small" color={theme.colors.primary} style={{ marginTop: theme.spacing(2) }} />
+            ) : workers.length === 0 ? (
+                <Text style={styles.noWorkersText} fontType="regular">{t('manager.locationReplay.noWorkersOnDate')}</Text>
             ) : (
                 <FlatList
                     data={filteredWorkers}
@@ -154,22 +165,17 @@ const styles = StyleSheet.create({
         color: theme.colors.headingText,
         marginBottom: theme.spacing(2),
     },
-    datePickerContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: theme.spacing(2),
-    },
-    datePickerLabel: {
-        fontSize: 16,
-        marginRight: theme.spacing(1),
+    fieldLabel: {
+        fontSize: theme.fontSizes.xs,
         color: theme.colors.bodyText,
+        marginBottom: 4,
+    },
+    datePickerContainer: {
+        marginBottom: theme.spacing(1.5),
     },
     searchInput: {
-        height: theme.spacing(5),
-        borderColor: theme.colors.borderColor,
+        borderColor: theme.colors.cardBorder,
         borderWidth: 1,
-        borderRadius: theme.radius.md,
-        paddingHorizontal: theme.spacing(2),
         marginBottom: theme.spacing(2),
         backgroundColor: theme.colors.pageBackground,
         color: theme.colors.headingText,
@@ -177,18 +183,21 @@ const styles = StyleSheet.create({
     workerListContent: {
         paddingBottom: theme.spacing(2),
     },
+    // Lists you pick from: plain rows, gray on hover, primaryMuted when selected.
     workerItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: theme.spacing(1.5),
-        borderRadius: theme.radius.md,
-        marginBottom: theme.spacing(1),
+        padding: theme.spacing(1.25),
+        borderRadius: PANEL_INNER_RADIUS,
+        marginBottom: theme.spacing(0.5),
+        backgroundColor: 'transparent',
+        ...Platform.select({ web: { cursor: 'pointer' } as any }),
+    },
+    workerItemHovered: {
         backgroundColor: theme.colors.pageBackground,
     },
     selectedWorkerItem: {
         backgroundColor: theme.colors.primaryMuted,
-        borderColor: theme.colors.primary,
-        borderWidth: 1,
     },
     workerIcon: {
         marginRight: theme.spacing(1.5),
@@ -223,7 +232,7 @@ const styles = StyleSheet.create({
     noWorkersText: {
         textAlign: 'center',
         marginTop: theme.spacing(3),
-        color: theme.colors.bodyText,
+        color: theme.colors.disabledText,
         fontSize: theme.fontSizes.md,
     }
 });

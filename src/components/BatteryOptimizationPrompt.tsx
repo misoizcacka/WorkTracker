@@ -5,6 +5,11 @@ import { theme } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as BackgroundLocation from '../../modules/background-location';
 import { useTranslation } from 'react-i18next';
+import { Button } from './Button';
+
+// Dialog: radius.xl with spacing(3) padding, so the boxes and buttons get the nested radius (16).
+const DIALOG_PADDING = theme.spacing(3);
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, DIALOG_PADDING);
 
 interface BatteryOptimizationPromptProps {
   visible: boolean;
@@ -124,23 +129,21 @@ const BatteryOptimizationPrompt: React.FC<BatteryOptimizationPromptProps> = ({
       onRequestClose={onDismiss}
     >
       <View style={styles.overlay}>
-        <View style={styles.modal}>
+        <View style={styles.dialog}>
           <View style={styles.header}>
-            <View style={styles.iconContainer}>
-              <Ionicons name="battery-charging" size={32} color={theme.colors.warning} />
+            <View style={styles.headerIcon}>
+              <Ionicons name="battery-charging-outline" size={22} color={theme.colors.warning} />
             </View>
-            <Text style={styles.title} fontType="bold">
-              {t('worker.batteryOptimization.title')}
-            </Text>
-            <Text style={styles.subtitle} fontType="regular">
-              {t('worker.batteryOptimization.setupRequired', { device: getDeviceName() })}
-            </Text>
+            <View style={styles.flex}>
+              <Text style={styles.title} fontType="bold">{t('worker.batteryOptimization.title')}</Text>
+              <Text style={styles.subtitle}>
+                {t('worker.batteryOptimization.setupRequired', { device: getDeviceName() })}
+              </Text>
+            </View>
           </View>
 
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-            <Text style={styles.description} fontType="regular">
-              {t('worker.batteryOptimization.description')}
-            </Text>
+          <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer} showsVerticalScrollIndicator={false}>
+            <Text style={styles.description}>{t('worker.batteryOptimization.description')}</Text>
 
             <View style={styles.instructionsList}>
               {getInstructions().map((instruction, index) => (
@@ -148,35 +151,36 @@ const BatteryOptimizationPrompt: React.FC<BatteryOptimizationPromptProps> = ({
                   <View style={styles.stepNumber}>
                     <Text style={styles.stepNumberText} fontType="bold">{index + 1}</Text>
                   </View>
-                  <Text style={styles.instructionText} fontType="regular">
-                    {instruction}
-                  </Text>
+                  <Text style={styles.instructionText}>{instruction}</Text>
                 </View>
               ))}
             </View>
 
             <View style={styles.whyBox}>
-              <Ionicons name="information-circle" size={20} color={theme.colors.primary} style={styles.whyIcon} />
-              <Text style={styles.whyText} fontType="regular">
-                <Text fontType="bold">{t('worker.batteryOptimization.whyTitle')}</Text> {t('worker.batteryOptimization.whyText', { device: getDeviceName() })}
+              <Ionicons name="information-circle-outline" size={18} color={theme.colors.iconColor} />
+              <Text style={styles.whyText}>
+                <Text fontType="bold" style={styles.whyTitle}>{t('worker.batteryOptimization.whyTitle')}</Text> {t('worker.batteryOptimization.whyText', { device: getDeviceName() })}
               </Text>
             </View>
           </ScrollView>
 
           <View style={styles.actions}>
-            <TouchableOpacity
-              style={[styles.button, styles.buttonSecondary]}
+            <Button
+              type="outline"
+              title={t('worker.batteryOptimization.later')}
               onPress={onDismiss}
-            >
-              <Text style={styles.buttonTextSecondary} fontType="medium">{t('worker.batteryOptimization.later')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.button, styles.buttonPrimary]}
+              size="lg"
+              radius={INNER_RADIUS}
+              style={styles.flex}
+            />
+            <Button
+              title={t('worker.batteryOptimization.openSettings')}
               onPress={handleOpenSettings}
-            >
-              <Ionicons name="settings-outline" size={18} color="white" style={styles.buttonIcon} />
-              <Text style={styles.buttonTextPrimary} fontType="bold">{t('worker.batteryOptimization.openSettings')}</Text>
-            </TouchableOpacity>
+              size="lg"
+              radius={INNER_RADIUS}
+              style={styles.flex}
+              icon={<Ionicons name="settings-outline" size={18} color={theme.colors.pageBackground} />}
+            />
           </View>
         </View>
       </View>
@@ -192,60 +196,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: theme.spacing(2),
   },
-  modal: {
+  dialog: {
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.xl,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
     width: '100%',
     maxWidth: 500,
-    maxHeight: '80%',
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.2,
-        shadowRadius: 16,
-      },
-      native: {
-        elevation: 12,
-      },
-    }),
+    maxHeight: '85%',
+    overflow: 'hidden',
+  },
+  flex: {
+    flex: 1,
   },
   header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: theme.spacing(3),
+    gap: theme.spacing(1.5),
+    padding: DIALOG_PADDING,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
-  iconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+  headerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: theme.colors.warningMuted,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: theme.spacing(2),
   },
   title: {
-    fontSize: theme.fontSizes.xl,
+    fontSize: theme.fontSizes.lg,
     color: theme.colors.headingText,
-    marginBottom: theme.spacing(0.5),
   },
   subtitle: {
-    fontSize: theme.fontSizes.md,
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
+    marginTop: 2,
   },
   content: {
-    padding: theme.spacing(3),
+    flexGrow: 0,
+  },
+  contentContainer: {
+    padding: DIALOG_PADDING,
   },
   description: {
     fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
-    marginBottom: theme.spacing(3),
+    marginBottom: theme.spacing(2.5),
     lineHeight: 22,
   },
   instructionsList: {
-    gap: theme.spacing(2),
-    marginBottom: theme.spacing(3),
+    gap: theme.spacing(1.5),
+    marginBottom: theme.spacing(2.5),
   },
   instructionItem: {
     flexDirection: 'row',
@@ -253,15 +256,15 @@ const styles = StyleSheet.create({
     gap: theme.spacing(1.5),
   },
   stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepNumberText: {
-    color: 'white',
+    color: theme.colors.pageBackground,
     fontSize: theme.fontSizes.sm,
   },
   instructionText: {
@@ -269,17 +272,18 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.md,
     color: theme.colors.headingText,
     lineHeight: 22,
-    paddingTop: 4,
+    paddingTop: 2,
   },
   whyBox: {
     flexDirection: 'row',
-    backgroundColor: theme.colors.primaryMuted,
+    alignItems: 'flex-start',
+    backgroundColor: theme.colors.pageBackground,
     padding: theme.spacing(2),
-    borderRadius: theme.radius.md,
-    gap: theme.spacing(1.5),
+    borderRadius: INNER_RADIUS,
+    gap: theme.spacing(1),
   },
-  whyIcon: {
-    marginTop: 2,
+  whyTitle: {
+    color: theme.colors.headingText,
   },
   whyText: {
     flex: 1,
@@ -289,39 +293,10 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
-    padding: theme.spacing(3),
-    gap: theme.spacing(2),
+    padding: DIALOG_PADDING,
+    gap: theme.spacing(1.5),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
-  },
-  button: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: theme.spacing(1.5),
-    paddingHorizontal: theme.spacing(2),
-    borderRadius: theme.radius.md,
-    minHeight: 48,
-  },
-  buttonPrimary: {
-    backgroundColor: theme.colors.primary,
-  },
-  buttonSecondary: {
-    backgroundColor: theme.colors.pageBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  buttonIcon: {
-    marginRight: theme.spacing(0.75),
-  },
-  buttonTextPrimary: {
-    color: 'white',
-    fontSize: theme.fontSizes.md,
-  },
-  buttonTextSecondary: {
-    color: theme.colors.headingText,
-    fontSize: theme.fontSizes.md,
+    borderTopColor: theme.colors.divider,
   },
 });
 

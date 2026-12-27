@@ -42,6 +42,8 @@ interface MapPreviewProps {
   /** Radius in metres — renders an accurate circle and adjusts zoom. */
   radius?: number;
   height?: number;
+  /** Corner radius, e.g. theme.nestedRadius(...) inside a card. */
+  cornerRadius?: number;
 }
 
 export const MapPreview: React.FC<MapPreviewProps> = ({
@@ -49,15 +51,17 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
   longitude,
   radius,
   height = 150,
+  cornerRadius,
 }) => {
   const mapRef = useRef<any>(null);
   const initialZoom = radius ? calcZoom(latitude, radius) : 14;
 
-  // Re-zoom smoothly whenever the radius slider moves
+  // initialViewState is only read once, so follow new coordinates (typed or picked) and radius changes here.
   useEffect(() => {
-    if (!mapRef.current || !radius) return;
+    if (!mapRef.current) return;
     mapRef.current.easeTo({
-      zoom: calcZoom(latitude, radius),
+      center: [longitude, latitude],
+      zoom: radius ? calcZoom(latitude, radius) : 14,
       duration: 250,
     });
   }, [radius, latitude, longitude]);
@@ -67,7 +71,7 @@ export const MapPreview: React.FC<MapPreviewProps> = ({
     : null;
 
   return (
-    <View style={[styles.container, { height }]}>
+    <View style={[styles.container, { height }, cornerRadius !== undefined && { borderRadius: cornerRadius }]}>
       <Map
         ref={mapRef}
         initialViewState={{ latitude, longitude, zoom: initialZoom }}
@@ -118,6 +122,6 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
   },
 });

@@ -20,14 +20,35 @@ module.exports = () => {
       infoPlist: {
         UIViewControllerBasedStatusBarAppearance: true,
         NSLocationWhenInUseUsageDescription: 'Koordinate uses your location to check you in at your work site and to record where you are during a work session, for your employer\'s working-time and payroll records.',
-        NSLocationAlwaysAndWhenInUseUsageDescription: 'Koordinate records your location in the background only while you are checked in to a work session, until you check out. If you turn on automatic check-in, the app also notices when you arrive at a scheduled work site so it can check you in. Nothing is recorded before you are checked in.',
-        NSLocationAlwaysUsageDescription: 'Koordinate records your location in the background only while you are checked in to a work session, until you check out. If you turn on automatic check-in, the app also notices when you arrive at a scheduled work site so it can check you in. Nothing is recorded before you are checked in.',
+        NSLocationAlwaysAndWhenInUseUsageDescription: 'Koordinate records your location in the background only while you are checked in to a work session, until you check out. If you turn on automatic check-in, the app also notices when you arrive at a scheduled work site and reads your position once to check you in. Nothing else is recorded before you are checked in.',
+        NSLocationAlwaysUsageDescription: 'Koordinate records your location in the background only while you are checked in to a work session, until you check out. If you turn on automatic check-in, the app also notices when you arrive at a scheduled work site and reads your position once to check you in. Nothing else is recorded before you are checked in.',
         UIBackgroundModes: ['location', 'fetch'],
         ITSAppUsesNonExemptEncryption: false,
         BGTaskSchedulerPermittedIdentifiers: ['app.koordinate.location.refresh'],
       },
       bundleIdentifier: 'app.koordinate',
       associatedDomains: [`applinks:${appDomain}`],
+      privacyManifests: {
+        NSPrivacyTracking: false,
+        NSPrivacyAccessedAPITypes: [
+          // UserDefaults: settings and tracking state of this app only.
+          { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+          // File size and dates of the app's own log files.
+          { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
+        ],
+        NSPrivacyCollectedDataTypes: [
+          'NSPrivacyCollectedDataTypePreciseLocation',
+          'NSPrivacyCollectedDataTypeName',
+          'NSPrivacyCollectedDataTypeEmailAddress',
+          'NSPrivacyCollectedDataTypePhotosorVideos',
+          'NSPrivacyCollectedDataTypeOtherUserContent',
+        ].map((type) => ({
+          NSPrivacyCollectedDataType: type,
+          NSPrivacyCollectedDataTypeLinked: true,
+          NSPrivacyCollectedDataTypeTracking: false,
+          NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+        })),
+      },
     },
     android: {
       adaptiveIcon: {
@@ -41,6 +62,12 @@ module.exports = () => {
         'android.permission.ACCESS_COARSE_LOCATION',
         'android.permission.ACCESS_FINE_LOCATION',
         'android.permission.ACCESS_BACKGROUND_LOCATION',
+      ],
+      // Not used by the app (left over in the generated manifest). Play Console would ask you to
+      // justify a media-playback foreground service. (SYSTEM_ALERT_WINDOW comes only from React
+      // Native's debug manifest, so release builds don't have it.)
+      blockedPermissions: [
+        'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
       ],
       package: 'app.koordinate',
       intentFilters: [

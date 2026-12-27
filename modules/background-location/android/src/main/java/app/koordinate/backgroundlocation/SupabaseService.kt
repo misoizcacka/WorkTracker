@@ -4,7 +4,10 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -25,13 +28,7 @@ class SupabaseService(
     private val deviceAuthenticator: DeviceAuthenticator
 ) {
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS)
-        // Upper bound for the whole call, so a check-in in the service or worker never hangs.
-        .callTimeout(20, TimeUnit.SECONDS)
-        .build()
+    private val client = sharedClient
     private val locationDbHelper = LocationDbHelper(context)
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaTypeOrNull()
 
@@ -67,6 +64,27 @@ class SupabaseService(
          * errors) is treated as temporary.
          */
         private val PERMANENT_HTTP_CODES = setOf(400, 409, 422)
+
+        /** One client (connection pool, dispatcher threads) for every SupabaseService instance. */
+        private val sharedClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .writeTimeout(15, TimeUnit.SECONDS)
+                // Upper bound for the whole call, so a check-in in the service or worker never hangs.
+                .callTimeout(20, TimeUnit.SECONDS)
+                .build()
+        }
+
+        /**
+         * Held for a whole flushPendingEvents() (auto check-ins, auto check-outs, location events),
+         * so two flushes never send the same rows at once. The immediate send of a new event only
+         * runs if it can take this lock; otherwise the running flush picks the row up.
+         */
+        val flushMutex = Mutex()
+
+        /** Sent/rejected rows older than this are deleted after every flush (as purgeLocalData(7)). */
+        private const val PURGE_AFTER_FLUSH_DAYS = 7
     }
 
     private suspend fun pushEvent(
@@ -158,7 +176,7 @@ class SupabaseService(
                         SignedResponse(PushResult.SUCCESS, response.body?.string())
                     }
                     response.code in PERMANENT_HTTP_CODES -> {
-                        Log.e("SupabaseService", "$label rejected permanently. Code: ${response.code}, Body: ${response.body?.string()}")
+                        Log.e("SupabaseService", "$label rejected permanently. Code: ${response.code}")
                         SignedResponse(PushResult.REJECTED)
                     }
                     else -> {
@@ -189,35 +207,79 @@ class SupabaseService(
             id, timestamp, companyId, type, assignmentId, workerId, latitude, longitude, notes, synced = 0
         )
         if (!inserted) return@withContext false
-        if (!isOnline()) {
-            Log.d("SupabaseService", "Offline — event $id ($type) queued in SQLite, will sync on reconnect.")
-            return@withContext false
-        }
-        pushEvent(id, timestamp, type, assignmentId, workerId, companyId, latitude, longitude, notes) == PushResult.SUCCESS
+        pushNowOrLeaveQueued(id, timestamp, type, assignmentId, workerId, companyId, latitude, longitude, notes)
     }
 
     /**
-     * Reads unsynced events from native SQLite (oldest first) and pushes them to Supabase
-     * in batches of 50 until the queue is drained.
+     * Immediate upload of a row that was just inserted. Offline, or while a flush runs (it reads
+     * the queue until empty, so it sends this row too), the row stays queued. Any case that leaves
+     * it queued schedules the background upload worker.
+     */
+    private suspend fun pushNowOrLeaveQueued(
+        id: String,
+        timestamp: Long,
+        type: String,
+        assignmentId: String,
+        workerId: String,
+        companyId: String,
+        latitude: Double,
+        longitude: Double,
+        notes: String?
+    ): Boolean {
+        if (!isOnline()) {
+            Log.d("SupabaseService", "Offline — event $id ($type) queued in SQLite, will sync on reconnect.")
+            AutoCheckInUploadWorker.enqueue(context)
+            return false
+        }
+        if (!flushMutex.tryLock()) {
+            Log.d("SupabaseService", "Flush running - event $id ($type) stays queued for it.")
+            AutoCheckInUploadWorker.enqueue(context)
+            return false
+        }
+        val result = try {
+            pushEvent(id, timestamp, type, assignmentId, workerId, companyId, latitude, longitude, notes)
+        } finally {
+            flushMutex.unlock()
+        }
+        if (result == PushResult.RETRYABLE) AutoCheckInUploadWorker.enqueue(context)
+        return result == PushResult.SUCCESS
+    }
+
+    /**
+     * Uploads everything queued natively, all under [flushMutex]: auto check-ins first, then auto
+     * check-outs, then location events (oldest first, batches of 50, until the queue is drained).
+     * Afterwards sent/rejected rows older than 7 days are deleted (LocalDataPurger.purge(7)).
      *
      * - SUCCESS: row marked synced.
      * - REJECTED (permanent 4xx): row moved to SYNC_STATUS_REJECTED so it doesn't block the queue.
      * - RETRYABLE (network error, 5xx, auth/token not available): the flush stops and the row
      *   stays queued. The same condition would hit every following row, and continuing would
-     *   re-read the same rows forever.
+     *   re-read the same rows forever. The background upload worker is scheduled.
      */
     suspend fun flushPendingEvents(): Int = withContext(Dispatchers.IO) {
-        if (!isOnline()) return@withContext 0
+        flushMutex.withLock { flushLocked() }
+    }
+
+    private suspend fun flushLocked(): Int {
+        if (!isOnline()) {
+            val unsent = try { LocalDataPurger.unsentCount(context) } catch (e: Exception) { 1 }
+            if (unsent > 0) AutoCheckInUploadWorker.enqueue(context)
+            return 0
+        }
         // Auto check-ins first: the session has to exist on the server before the app syncs its
         // end time, and it is the most important row in the queue.
         try {
             AutoCheckInManager.flushPending(context, this@SupabaseService)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w("SupabaseService", "flushPendingEvents: auto check-in upload failed: ${e.message}")
         }
         // Then automatic check-outs (after the check-ins, so their sessions exist on the server).
         try {
             AutoCheckOutManager.flushPending(context, this@SupabaseService)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w("SupabaseService", "flushPendingEvents: auto check-out upload failed: ${e.message}")
         }
@@ -244,13 +306,19 @@ class SupabaseService(
                     PushResult.REJECTED -> totalRejected++
                     PushResult.RETRYABLE -> {
                         Log.w("SupabaseService", "flushPendingEvents: temporary failure, stopping. Remaining events stay queued.")
+                        AutoCheckInUploadWorker.enqueue(context)
                         break@flush
                     }
                 }
             }
         }
         Log.d("SupabaseService", "flushPendingEvents: flushed $totalFlushed, rejected $totalRejected.")
-        totalFlushed
+        try {
+            LocalDataPurger.purge(context, PURGE_AFTER_FLUSH_DAYS)
+        } catch (e: Exception) {
+            Log.w("SupabaseService", "flushPendingEvents: purge failed: ${e.message}")
+        }
+        return totalFlushed
     }
 
     suspend fun sendGeofenceTransitionEvent(
@@ -269,10 +337,6 @@ class SupabaseService(
             id, timestamp, companyId, type, assignmentId, workerId, latitude, longitude, notes, synced = 0
         )
         if (!inserted) return@withContext false
-        if (!isOnline()) {
-            Log.d("SupabaseService", "Offline — event $id ($type) queued in SQLite, will sync on reconnect.")
-            return@withContext false
-        }
-        pushEvent(id, timestamp, type, assignmentId, workerId, companyId, latitude, longitude, notes) == PushResult.SUCCESS
+        pushNowOrLeaveQueued(id, timestamp, type, assignmentId, workerId, companyId, latitude, longitude, notes)
     }
 }

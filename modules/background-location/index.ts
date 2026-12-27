@@ -71,6 +71,23 @@ export function flushPendingEvents(supabaseUrl?: string, supabaseKey?: string): 
     return BackgroundLocationModule.flushPendingEvents?.(supabaseUrl, supabaseKey) ?? Promise.resolve(0);
 }
 
+/**
+ * Number of native rows the server has not accepted or permanently rejected yet, across all
+ * queues (location events, auto check-ins, auto check-outs). 0 on web.
+ */
+export function getUnsentCount(): Promise<number> {
+    return BackgroundLocationModule.getUnsentCount?.() ?? Promise.resolve(0);
+}
+
+/**
+ * Sign-out: stops tracking and auto check-in, cancels native background work, and deletes all
+ * local native data (queues, configs, device credentials, log files). Call only after
+ * getUnsentCount() resolved to 0. Never rejects because something is already empty.
+ */
+export function signOutCleanup(): Promise<void> {
+    return BackgroundLocationModule.signOutCleanup?.() ?? Promise.resolve();
+}
+
 export function requestWhenInUseAuthorization(): Promise<void> {
     return BackgroundLocationModule.requestWhenInUseAuthorization();
 }

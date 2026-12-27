@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useMemo, useContext } from 'react';
-import { View, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet, Platform, FlatList } from 'react-native';
+import { View, ScrollView, TouchableOpacity, StyleSheet, Platform, FlatList, Pressable } from 'react-native';
 import { TextInput } from '../../../components/Input';
 import { Text } from '../../../components/Themed';
 import AnimatedScreen from '../../../components/AnimatedScreen';
-import { Card } from '../../../components/Card';
+import { SkeletonBlock, SkeletonGroup } from '../../../components/Skeleton';
 import { supabase } from '../../../utils/supabase';
 import { WorkSession, TimeOffRecord } from '~/types';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -14,7 +14,6 @@ import { useSession } from '~/context/AuthContext';
 import moment from 'moment';
 import { getCurrencySymbol } from '../../../utils/currency';
 import UserAvatar from '../../../components/UserAvatar';
-import { SummaryStatsPanel, StatItem } from '../../../components/SummaryStatsPanel';
 import { useTranslation } from 'react-i18next';
 
 interface WorkerTimesheetData {
@@ -37,7 +36,9 @@ const WorkerTimesheetReport = () => {
   const params = useLocalSearchParams();
   const { t } = useTranslation();
   const { employees } = useContext(EmployeesContext) as EmployeesContextType;
-  const { userCompanyCountry } = useSession();
+  const { userCompanyCountry, userRole } = useSession();
+  // Pay is owner-only (the database also hides rates from managers).
+  const showPay = userRole === 'owner';
   const currency = getCurrencySymbol(userCompanyCountry);
 
   const workers = useMemo(
@@ -226,697 +227,429 @@ const WorkerTimesheetReport = () => {
   const renderWorkerItem = ({ item }: { item: typeof workers[0] }) => {
     const isSelected = selectedWorkerId === item.id;
     return (
-      <TouchableOpacity
+      <Pressable
         onPress={() => setSelectedWorkerId(item.id)}
-        style={[styles.workerItem, isSelected && styles.selectedWorkerItem]}
+        style={(state: any) => [styles.workerItem, state.hovered && !isSelected && styles.workerItemHovered, isSelected && styles.selectedWorkerItem]}
       >
-        <UserAvatar
-          avatarUrl={item.avatar_url}
-          size={36}
-          style={styles.workerItemAvatar}
-        />
+        <UserAvatar avatarUrl={item.avatar_url} size={36} style={styles.workerItemAvatar} />
         <View style={styles.workerInfo}>
-          <Text
-            style={[styles.workerName, isSelected && styles.selectedWorkerText]}
-            fontType="medium"
-            numberOfLines={1}
-          >
+          <Text style={[styles.workerName, isSelected && styles.selectedWorkerText]} fontType="medium" numberOfLines={1}>
             {item.full_name}
           </Text>
           {item.employee_number && (
-            <Text style={styles.workerSubtext} fontType="regular">
-              #{item.employee_number}
-            </Text>
+            <Text style={styles.workerSubtext} fontType="regular">#{item.employee_number}</Text>
           )}
         </View>
         {isSelected && <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />}
-      </TouchableOpacity>
+      </Pressable>
     );
   };
+
+  const dash = <Text style={[styles.cellText, styles.cellEmpty]}>—</Text>;
 
   const renderSessionRow = (session: WorkSession) => {
     const isActive = !session.end_time;
     const duration = session.end_time
       ? (moment(session.end_time).diff(moment(session.start_time), 'minutes') - session.total_break_minutes) / 60
       : 0;
+    const correction = session.correction_minutes || 0;
 
     return (
-      <View key={session.id} style={styles.sessionRow}>
-        <View style={styles.sessionDateCell}>
-          <Text style={styles.sessionDateText} fontType="medium">
-            {moment(session.start_time).format('MMM D')}
-          </Text>
-          <Text style={styles.sessionDayText} fontType="regular">
-            {moment(session.start_time).format('ddd')}
-          </Text>
+      <View key={session.id} style={styles.tableRow}>
+        <View style={styles.colDate}>
+          <Text style={[styles.cellText, styles.cellStrong]} fontType="medium">{moment(session.start_time).format('ddd, D MMM')}</Text>
         </View>
-        <View style={styles.sessionTimeCell}>
-          <Text style={styles.sessionTimeText} fontType="regular">
-            {moment(session.start_time).format('HH:mm')}
-          </Text>
-        </View>
-        <View style={styles.sessionTimeCell}>
-          <Text style={styles.sessionTimeText} fontType="regular">
-            {session.end_time ? moment(session.end_time).format('HH:mm') : '—'}
-          </Text>
-          {isActive && (
-            <View style={styles.activeBadge}>
-              <Text style={styles.activeBadgeText} fontType="bold">{t('manager.reports.active')}</Text>
-            </View>
-          )}
-        </View>
-        <View style={styles.sessionDurationCell}>
-          <Text style={styles.sessionDurationText} fontType="medium">
-            {session.end_time ? `${duration.toFixed(1)}h` : '—'}
-          </Text>
-        </View>
-        <View style={styles.sessionBreakCell}>
-          <Text style={styles.sessionBreakText} fontType="regular">
-            {session.total_break_minutes}m
-          </Text>
-        </View>
-        <View style={styles.sessionCorrectionCell}>
-          <Text
-            style={[
-              styles.sessionCorrectionText,
-              { color: session.correction_minutes >= 0 ? theme.colors.success : theme.colors.danger }
-            ]}
-            fontType="medium"
-          >
-            {session.correction_minutes >= 0 ? '+' : ''}{session.correction_minutes}m
-          </Text>
-        </View>
-        <View style={styles.sessionActionsCell}>
-          <TouchableOpacity
-            style={styles.sessionActionButton}
-            onPress={() => router.push({
-              pathname: '/(manager)/location-replay',
-              params: { workerId: selectedWorkerId, date: moment(session.start_time).format('YYYY-MM-DD') }
-            })}
-          >
-            <Ionicons name="map-outline" size={16} color={theme.colors.primary} />
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  };
-
-  const renderTimeOffRow = (record: TimeOffRecord) => {
-    return (
-      <View key={record.id} style={styles.timeOffRow}>
-        <View style={styles.timeOffDateCell}>
-          <Text style={styles.sessionDateText} fontType="medium">
-            {moment(record.date).format('MMM D')}
-          </Text>
-          <Text style={styles.sessionDayText} fontType="regular">
-            {moment(record.date).format('ddd')}
-          </Text>
-        </View>
-        <View style={styles.timeOffTypeCell}>
-          <View style={[styles.timeOffTypeBadge, { backgroundColor: theme.colors.primary + '20' }]}>
-            <Text style={[styles.timeOffTypeText, { color: theme.colors.primary }]} fontType="medium">
-              {t(`manager.timeOff.typeLabels.${record.time_off_type}`)}
-            </Text>
+        <View style={styles.colTime}>
+          <View style={styles.timeLine}>
+            <Text style={styles.cellText}>{moment(session.start_time).format('HH:mm')}</Text>
+            <Text style={styles.cellText}>–</Text>
+            {isActive ? (
+              <View style={styles.activeBadge}>
+                <Text style={styles.activeBadgeText} fontType="medium">{t('manager.reports.active')}</Text>
+              </View>
+            ) : (
+              <Text style={styles.cellText}>{moment(session.end_time).format('HH:mm')}</Text>
+            )}
           </View>
         </View>
-        <View style={styles.timeOffHoursCell}>
-          <Text style={styles.sessionDurationText} fontType="medium">
-            {record.hours}h
-          </Text>
+        <View style={styles.colNum}>
+          {session.end_time ? <Text style={[styles.cellText, styles.cellStrong]} fontType="medium">{duration.toFixed(1)}h</Text> : dash}
         </View>
-        <View style={styles.timeOffReasonCell}>
-          <Text style={styles.timeOffReasonText} fontType="regular" numberOfLines={2}>
-            {record.reason || '—'}
-          </Text>
+        <View style={styles.colNum}>
+          {session.total_break_minutes ? <Text style={styles.cellText}>{session.total_break_minutes}m</Text> : dash}
+        </View>
+        <View style={styles.colNum}>
+          {correction ? (
+            <View style={[styles.correctionPill, correction > 0 ? styles.correctionPlus : styles.correctionMinus]}>
+              <Text style={[styles.correctionPillText, { color: correction > 0 ? theme.statusColors.successText : theme.colors.errorText }]} fontType="medium">
+                {correction > 0 ? '+' : ''}{correction}m
+              </Text>
+            </View>
+          ) : dash}
+        </View>
+        <View style={styles.colAction}>
+          <Pressable
+            style={(state: any) => [styles.iconButton, state.hovered && styles.iconButtonHovered]}
+            accessibilityLabel={t('manager.reports.openRoute')}
+            onPress={() => router.push({
+              pathname: '/(manager)/location-replay',
+              params: { worker_id: selectedWorkerId, date: moment(session.start_time).format('YYYY-MM-DD') },
+            })}
+          >
+            <Ionicons name="map-outline" size={16} color={theme.colors.headingText} />
+          </Pressable>
         </View>
       </View>
     );
   };
+
+  // Paid time off in the same table and columns as sessions: the type sits where the times are.
+  const renderTimeOffRow = (record: TimeOffRecord) => {
+    const note = record.notes || record.reason;
+    return (
+      <View key={record.id} style={[styles.tableRow, styles.timeOffRow]}>
+        <View style={styles.colDate}>
+          <Text style={[styles.cellText, styles.cellStrong]} fontType="medium">{moment(record.date).format('ddd, D MMM')}</Text>
+        </View>
+        <View style={styles.colTime}>
+          <View style={styles.typePill}>
+            <Text style={styles.typePillText} fontType="medium">{t(`manager.timeOff.typeLabels.${record.time_off_type}`)}</Text>
+          </View>
+          {note ? <Text style={styles.rowNote} numberOfLines={1}>{note}</Text> : null}
+        </View>
+        <View style={styles.colNum}>
+          <Text style={[styles.cellText, styles.cellStrong]} fontType="medium">{record.hours}h</Text>
+        </View>
+        <View style={styles.colNum}>{dash}</View>
+        <View style={styles.colNum}>{dash}</View>
+        <View style={styles.colAction} />
+      </View>
+    );
+  };
+
+  // One list for the month, newest last, sessions and time off mixed by date.
+  const monthRows = timesheetData
+    ? [
+        ...timesheetData.sessions.map(s => ({ key: s.id, at: moment(s.start_time).valueOf(), render: () => renderSessionRow(s) })),
+        ...timesheetData.timeOffRecords.map(r => ({ key: r.id, at: moment(r.date).startOf('day').valueOf(), render: () => renderTimeOffRow(r) })),
+      ].sort((a, b) => a.at - b.at)
+    : [];
+
+  const stats = timesheetData ? [
+    { key: 'worked', label: t('manager.reports.workedHours'), value: `${(timesheetData.total_work_hours - (timesheetData.total_break_minutes / 60) + (timesheetData.total_correction_minutes / 60)).toFixed(1)}h` },
+    { key: 'off', label: t('manager.reports.timeOffHours'), value: `${timesheetData.total_time_off_hours.toFixed(1)}h` },
+    { key: 'sessions', label: t('manager.reports.sessionsCount'), value: String(timesheetData.sessions.length) },
+    { key: 'break', label: t('manager.reports.break'), value: `${timesheetData.total_break_minutes}m` },
+    {
+      key: 'corr',
+      label: t('manager.reports.correction'),
+      value: `${timesheetData.total_correction_minutes > 0 ? '+' : ''}${timesheetData.total_correction_minutes}m`,
+      color: timesheetData.total_correction_minutes > 0 ? theme.statusColors.successText : timesheetData.total_correction_minutes < 0 ? theme.colors.errorText : undefined,
+    },
+    { key: 'payable', label: t('manager.reports.payableHours'), value: `${timesheetData.payable_hours.toFixed(1)}h`, strong: true },
+    ...(showPay && timesheetData.total_pay !== null
+      ? [{ key: 'pay', label: t('manager.reports.totalPay'), value: `${currency}${timesheetData.total_pay.toFixed(2)}`, strong: true }]
+      : []),
+  ] as { key: string; label: string; value: string; color?: string; strong?: boolean }[] : [];
 
   return (
     <AnimatedScreen>
       <View style={styles.pageHeader}>
-        <TouchableOpacity onPress={() => router.push('/reports')} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={theme.colors.headingText} />
-        </TouchableOpacity>
-        <View>
-          <Text style={styles.pageTitle} fontType="bold">{t('manager.reports.workerTimesheetPageTitle')}</Text>
-          <Text style={styles.pageSubtitle}>{t('manager.reports.workerTimesheetPageSubtitle')}</Text>
-        </View>
+        <Pressable onPress={() => router.push('/reports')} style={(state: any) => [styles.backLink, state.hovered && styles.backLinkHovered]}>
+          <Ionicons name="chevron-back" size={16} color={theme.colors.bodyText} />
+          <Text style={styles.backLinkText} fontType="medium">{t('manager.reports.title')}</Text>
+        </Pressable>
+        <Text style={styles.pageTitle} fontType="bold">{t('manager.reports.workerTimesheetPageTitle')}</Text>
+        <Text style={styles.pageSubtitle}>{t('manager.reports.workerTimesheetPageSubtitle')}</Text>
       </View>
 
-      <View style={styles.mainContentCard}>
-        <View style={styles.mainLayout}>
-          {/* Left Panel: Worker Selection */}
-          <View style={styles.leftPanel}>
-            <Text style={styles.panelTitle} fontType="bold">{t('manager.reports.selectWorker')}</Text>
-            <View style={styles.searchContainer}>
-              <Ionicons name="search-outline" size={18} color={theme.colors.bodyText} style={styles.searchIcon} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder={t('manager.reports.searchWorkers')}
-                value={searchTerm}
-                onChangeText={setSearchTerm}
-                placeholderTextColor={theme.colors.bodyText}
-              />
-            </View>
-
-            <FlatList
-              data={filteredWorkers}
-              renderItem={renderWorkerItem}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.workerListContent}
-              showsVerticalScrollIndicator={false}
+      {/* Two cards on the gray page, like corrections. */}
+      <View style={styles.mainLayout}>
+        <View style={[styles.panel, styles.leftPanel]}>
+          <Text style={styles.panelTitle} fontType="medium">{t('manager.reports.selectWorker')}</Text>
+          <View style={styles.searchContainer}>
+            <Ionicons name="search-outline" size={16} color={theme.colors.bodyText} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder={t('manager.reports.searchWorkers')}
+              value={searchTerm}
+              onChangeText={setSearchTerm}
+              placeholderTextColor={theme.colors.disabledText}
             />
           </View>
+          <FlatList
+            data={filteredWorkers}
+            renderItem={renderWorkerItem}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.workerListContent}
+            showsVerticalScrollIndicator={false}
+          />
+        </View>
 
-          {/* Right Panel: Timesheet Data */}
-          <View style={styles.rightPanel}>
-            {!selectedWorkerId ? (
-              <Card style={styles.emptyStateCard}>
-                <Ionicons name="people-outline" size={64} color={theme.colors.borderColor} />
-                <Text style={styles.emptyStateText} fontType="medium">{t('manager.reports.selectWorkerToView')}</Text>
-              </Card>
-            ) : loading ? (
-              <Card style={styles.emptyStateCard}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
-                <Text style={styles.emptyStateText} fontType="medium">{t('manager.reports.loadingTimesheet')}</Text>
-              </Card>
-            ) : timesheetData ? (
-              <>
-                {/* Worker Info Header */}
-                <Card style={styles.workerInfoCard}>
-                  <View style={styles.workerHeaderRow}>
-                    <View style={styles.workerHeaderLeft}>
-                      <UserAvatar 
-                        avatarUrl={selectedWorker?.avatar_url} 
-                        size={56} 
-                        style={styles.workerAvatar}
-                      />
-                      <View style={styles.workerHeaderTextContainer}>
-                        <Text style={styles.workerHeaderName} fontType="bold">{timesheetData.worker_name}</Text>
-                        {timesheetData.employee_number && (
-                          <Text style={styles.workerHeaderSubtext} fontType="regular">
-                            Employee #{timesheetData.employee_number}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-                    <View style={styles.monthNavigator}>
-                      <TouchableOpacity style={styles.monthNavButton} onPress={handlePrevMonth}>
-                        <Ionicons name="chevron-back" size={20} color={theme.colors.primary} />
-                      </TouchableOpacity>
-                      <Text style={styles.monthText} fontType="bold">
-                        {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
-                      </Text>
-                      <TouchableOpacity style={styles.monthNavButton} onPress={handleNextMonth}>
-                        <Ionicons name="chevron-forward" size={20} color={theme.colors.primary} />
-                      </TouchableOpacity>
-                    </View>
+        <View style={[styles.panel, styles.rightPanel]}>
+          {!selectedWorkerId ? (
+            <View style={styles.emptyState}>
+              <Ionicons name="people-outline" size={32} color={theme.colors.disabledText} />
+              <Text style={styles.emptyStateText} fontType="regular">{t('manager.reports.selectWorkerToView')}</Text>
+            </View>
+          ) : (
+            <ScrollView contentContainerStyle={styles.rightContent}>
+              {/* Worker and month */}
+              <View style={styles.workerHeaderRow}>
+                <View style={styles.workerHeaderLeft}>
+                  <UserAvatar avatarUrl={selectedWorker?.avatar_url} size={44} />
+                  <View style={styles.flexShrink}>
+                    <Text style={styles.workerHeaderName} fontType="bold" numberOfLines={1}>{selectedWorker?.full_name}</Text>
+                    {selectedWorker?.employee_number ? (
+                      <Text style={styles.workerHeaderSubtext} fontType="regular">#{selectedWorker.employee_number}</Text>
+                    ) : null}
                   </View>
+                </View>
+                <View style={styles.monthNavigator}>
+                  <TouchableOpacity style={styles.monthNavButton} onPress={handlePrevMonth}>
+                    <Ionicons name="chevron-back" size={18} color={theme.colors.headingText} />
+                  </TouchableOpacity>
+                  <Text style={styles.monthText} fontType="bold">
+                    {moment({ year: selectedYear, month: selectedMonth - 1 }).format('MMMM YYYY')}
+                  </Text>
+                  <TouchableOpacity style={styles.monthNavButton} onPress={handleNextMonth}>
+                    <Ionicons name="chevron-forward" size={18} color={theme.colors.headingText} />
+                  </TouchableOpacity>
+                </View>
+              </View>
 
-                  {/* Summary Stats */}
-                  <SummaryStatsPanel
-                    stats={[
-                      {
-                        label: t('manager.reports.workedHours'),
-                        value: `${(timesheetData.total_work_hours - (timesheetData.total_break_minutes / 60) + (timesheetData.total_correction_minutes / 60)).toFixed(1)}h`,
-                      },
-                      {
-                        label: t('manager.reports.timeOffHours'),
-                        value: `${timesheetData.total_time_off_hours.toFixed(1)}h`,
-                      },
-                      {
-                        label: t('manager.reports.payableHours'),
-                        value: `${timesheetData.payable_hours.toFixed(1)}h`,
-                        highlight: true,
-                        labelColor: theme.colors.primary,
-                        valueColor: theme.colors.primary,
-                      },
-                      {
-                        label: t('manager.reports.workerName').replace(' Name', 's'),
-                        value: timesheetData.sessions.length.toString(),
-                      },
-                      {
-                        label: t('manager.reports.break'),
-                        value: `${timesheetData.total_break_minutes}m`,
-                      },
-                      {
-                        label: t('manager.reports.correction'),
-                        value: `${timesheetData.total_correction_minutes >= 0 ? '+' : ''}${timesheetData.total_correction_minutes}m`,
-                        valueColor: timesheetData.total_correction_minutes >= 0 ? theme.colors.success : theme.colors.danger,
-                      },
-                      ...(timesheetData.total_pay !== null ? [{
-                        label: t('manager.reports.totalPay'),
-                        value: `${currency}${timesheetData.total_pay.toFixed(2)}`,
-                        highlight: true,
-                        labelColor: theme.colors.success,
-                        valueColor: theme.colors.success,
-                        valueFontSize: 24,
-                      }] : []),
-                    ]}
-                  />
-                </Card>
+              {/* Totals */}
+              <View style={styles.statsRow}>
+                {(loading || !timesheetData ? [0, 1, 2, 3, 4, 5] : stats).map((stat: any, i: number) => (
+                  <View key={stat.key ?? i} style={[styles.statTile, stat.strong && styles.statTileStrong]}>
+                    {loading || !timesheetData ? (
+                      <SkeletonGroup>
+                        <SkeletonBlock width={60} height={10} />
+                        <SkeletonBlock width={50} height={18} style={{ marginTop: 8 }} />
+                      </SkeletonGroup>
+                    ) : (
+                      <>
+                        <Text style={styles.statLabel} numberOfLines={1}>{stat.label}</Text>
+                        <Text style={[styles.statValue, stat.color ? { color: stat.color } : null]} fontType="bold" numberOfLines={1}>{stat.value}</Text>
+                      </>
+                    )}
+                  </View>
+                ))}
+              </View>
 
-                {/* Sessions Table */}
-                <Card style={styles.sessionsCard}>
-                  <Text style={styles.sectionTitle} fontType="bold">{t('manager.reports.workSessions')}</Text>
-                  {timesheetData.sessions.length === 0 ? (
-                    <View style={styles.noSessionsContainer}>
-                      <Ionicons name="calendar-outline" size={48} color={theme.colors.borderColor} />
-                      <Text style={styles.noSessionsText} fontType="medium">{t('manager.reports.noSessionsMonth')}</Text>
+              {/* Sessions and paid time off, one table */}
+              <Text style={styles.sectionTitle} fontType="medium">{t('manager.reports.monthDays')}</Text>
+              <View style={styles.tableHeader}>
+                <Text style={[styles.headerCell, styles.colDate]} fontType="bold">{t('manager.reports.date')}</Text>
+                <Text style={[styles.headerCell, styles.colTime]} fontType="bold">{t('manager.reports.start')} – {t('manager.reports.end')}</Text>
+                <Text style={[styles.headerCell, styles.colNum]} fontType="bold">{t('manager.reports.duration')}</Text>
+                <Text style={[styles.headerCell, styles.colNum]} fontType="bold">{t('manager.reports.break')}</Text>
+                <Text style={[styles.headerCell, styles.colNum]} fontType="bold">{t('manager.reports.correction')}</Text>
+                <View style={styles.colAction} />
+              </View>
+              {loading ? (
+                <SkeletonGroup>
+                  {[0, 1, 2, 3].map(i => (
+                    <View key={i} style={styles.tableRow}>
+                      <View style={styles.colDate}><SkeletonBlock width={80} height={12} /></View>
+                      <View style={styles.colTime}><SkeletonBlock width={90} height={12} /></View>
+                      <View style={styles.colNum}><SkeletonBlock width={40} height={12} /></View>
+                      <View style={styles.colNum}><SkeletonBlock width={30} height={12} /></View>
+                      <View style={styles.colNum}><SkeletonBlock width={30} height={12} /></View>
+                      <View style={styles.colAction} />
                     </View>
-                  ) : (
-                    <>
-                      <View style={styles.sessionsTableHeader}>
-                        <View style={styles.sessionDateCell}>
-                          <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.date')}</Text>
-                        </View>
-                        <View style={styles.sessionTimeCell}>
-                          <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.start')}</Text>
-                        </View>
-                        <View style={styles.sessionTimeCell}>
-                          <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.end')}</Text>
-                        </View>
-                        <View style={styles.sessionDurationCell}>
-                          <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.duration')}</Text>
-                        </View>
-                        <View style={styles.sessionBreakCell}>
-                          <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.break')}</Text>
-                        </View>
-                        <View style={styles.sessionCorrectionCell}>
-                          <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.correction')}</Text>
-                        </View>
-                        <View style={styles.sessionActionsCell}>
-                          <Text style={styles.tableHeaderText} fontType="bold"></Text>
-                        </View>
-                      </View>
-                      <ScrollView style={styles.sessionsScrollView} contentContainerStyle={styles.sessionsContent}>
-                        {timesheetData.sessions.map(renderSessionRow)}
-                      </ScrollView>
-                    </>
-                  )}
-                </Card>
-
-                {/* Time Off Table */}
-                {timesheetData.timeOffRecords.length > 0 && (
-                  <Card style={[styles.sessionsCard, styles.timeOffCard]}>
-                    <Text style={styles.sectionTitle} fontType="bold">{t('manager.reports.paidTimeOff')}</Text>
-                    <View style={styles.timeOffTableHeader}>
-                      <View style={styles.timeOffDateCell}>
-                        <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.date')}</Text>
-                      </View>
-                      <View style={styles.timeOffTypeCell}>
-                        <Text style={styles.tableHeaderText} fontType="bold">{t('manager.timeOff.type')}</Text>
-                      </View>
-                      <View style={styles.timeOffHoursCell}>
-                        <Text style={styles.tableHeaderText} fontType="bold">{t('manager.reports.hours')}</Text>
-                      </View>
-                      <View style={styles.timeOffReasonCell}>
-                        <Text style={styles.tableHeaderText} fontType="bold">{t('manager.timeOff.reason')}</Text>
-                      </View>
-                    </View>
-                    <ScrollView style={styles.timeOffScrollView} contentContainerStyle={styles.timeOffContent}>
-                      {timesheetData.timeOffRecords.map(renderTimeOffRow)}
-                    </ScrollView>
-                  </Card>
-                )}
-              </>
-            ) : null}
-          </View>
+                  ))}
+                </SkeletonGroup>
+              ) : monthRows.length === 0 ? (
+                <Text style={styles.noRowsText}>{t('manager.reports.noSessionsMonth')}</Text>
+              ) : (
+                monthRows.map(row => <React.Fragment key={row.key}>{row.render()}</React.Fragment>)
+              )}
+            </ScrollView>
+          )}
         </View>
       </View>
     </AnimatedScreen>
   );
 };
 
+// Concentric corners: panels are radius.lg with spacing(2) padding, so inner elements get 24 - 16 = 8.
+const PANEL_INNER_RADIUS = theme.nestedRadius(theme.radius.lg, theme.spacing(2));
+
 const styles = StyleSheet.create({
   pageHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingVertical: theme.spacing(4),
+    paddingTop: theme.spacing(3),
+    paddingBottom: theme.spacing(3),
     paddingHorizontal: theme.spacing(2),
-    backgroundColor: theme.colors.background,
-    gap: theme.spacing(2),
+    alignItems: 'flex-start',
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
+  backLink: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
+    gap: 2,
+    paddingVertical: 4,
+    paddingRight: theme.spacing(1),
+    marginBottom: theme.spacing(1.5),
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  pageTitle: {
-    fontSize: theme.fontSizes.xl,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(0.5),
-  },
-  pageSubtitle: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-  },
-  mainContentCard: {
-    flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    overflow: 'hidden',
-    marginHorizontal: theme.spacing(2),
-    marginBottom: theme.spacing(2),
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-      },
-      native: { elevation: 6 },
-    }),
-  },
+  backLinkHovered: { opacity: 0.7 },
+  backLinkText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
+  pageTitle: { fontSize: theme.fontSizes.xl, color: theme.colors.headingText, marginBottom: theme.spacing(0.5) },
+  pageSubtitle: { fontSize: theme.fontSizes.lg, color: theme.colors.bodyText },
+  flexShrink: { flexShrink: 1 },
   mainLayout: {
     flex: 1,
     flexDirection: 'row',
-  },
-  leftPanel: {
-    width: 280,
-    backgroundColor: theme.colors.cardBackground,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.colors.borderColor,
-    padding: theme.spacing(2),
-  },
-  rightPanel: {
-    flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-    padding: theme.spacing(2),
-  },
-  panelTitle: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
+    gap: theme.spacing(2),
+    marginHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
   },
+  panel: {
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
+  },
+  leftPanel: { width: 280, padding: theme.spacing(2) },
+  rightPanel: { flex: 1 },
+  rightContent: { padding: theme.spacing(2) },
+  panelTitle: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText, marginBottom: theme.spacing(2) },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    gap: theme.spacing(1),
+    height: 40,
     paddingHorizontal: theme.spacing(1.5),
     marginBottom: theme.spacing(2),
-    height: 40,
+    backgroundColor: theme.colors.pageBackground,
+    borderRadius: PANEL_INNER_RADIUS,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
   },
-  searchIcon: {
-    marginRight: theme.spacing(1),
-  },
+  // Borderless, so the Input component leaves its size alone and the box above draws the shape.
   searchInput: {
     flex: 1,
+    height: '100%',
     color: theme.colors.headingText,
     fontSize: theme.fontSizes.sm,
+    ...Platform.select({ web: { outlineWidth: 0 } as any }),
   },
-  workerListContent: {
-    paddingBottom: theme.spacing(2),
-  },
+  workerListContent: { paddingBottom: theme.spacing(2) },
+  // Lists you pick from: plain rows, gray on hover, primaryMuted when selected.
   workerItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: theme.spacing(1.5),
-    borderRadius: theme.radius.md,
-    marginBottom: theme.spacing(1),
-    backgroundColor: theme.colors.pageBackground,
+    padding: theme.spacing(1.25),
+    borderRadius: PANEL_INNER_RADIUS,
+    marginBottom: theme.spacing(0.5),
+    backgroundColor: 'transparent',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  selectedWorkerItem: {
-    backgroundColor: theme.colors.primaryMuted,
-    borderColor: theme.colors.primary,
-    borderWidth: 1,
-  },
-  workerItemAvatar: {
-    marginRight: theme.spacing(1.5),
-  },
-  workerInfo: {
-    flex: 1,
-  },
-  workerName: {
-    color: theme.colors.headingText,
-    fontSize: theme.fontSizes.sm,
-  },
-  selectedWorkerText: {
-    color: theme.colors.primary,
-  },
-  workerSubtext: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-    marginTop: 2,
-  },
-  emptyStateCard: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: theme.spacing(2),
-  },
-  emptyStateText: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-  },
-  workerInfoCard: {
-    marginBottom: theme.spacing(2),
-    padding: theme.spacing(3),
-  },
+  workerItemHovered: { backgroundColor: theme.colors.pageBackground },
+  selectedWorkerItem: { backgroundColor: theme.colors.primaryMuted },
+  workerItemAvatar: { marginRight: theme.spacing(1.25) },
+  workerInfo: { flex: 1, minWidth: 0 },
+  workerName: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
+  selectedWorkerText: { color: theme.colors.primary },
+  workerSubtext: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 2 },
+  emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: theme.spacing(1.5), padding: theme.spacing(4) },
+  emptyStateText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, textAlign: 'center', maxWidth: 300 },
+  // Header
   workerHeaderRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: theme.spacing(3),
-  },
-  workerHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: theme.spacing(2),
+    marginBottom: theme.spacing(2),
   },
-  workerAvatar: {
-    borderWidth: 2,
-    borderColor: theme.colors.borderColor,
-  },
-  workerHeaderTextContainer: {
-    flex: 1,
-  },
-  workerHeaderName: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.headingText,
-  },
-  workerHeaderSubtext: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    marginTop: 2,
-  },
+  workerHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1.5), flexShrink: 1 },
+  workerHeaderName: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+  workerHeaderSubtext: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, marginTop: 2 },
   monthNavigator: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.lg,
-    paddingVertical: theme.spacing(0.5),
-    paddingHorizontal: theme.spacing(1.5),
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  monthNavButton: {
-    padding: theme.spacing(0.5),
-  },
-  monthText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
-    marginHorizontal: theme.spacing(1.5),
-    minWidth: 120,
-    textAlign: 'center',
-  },
-  sessionsCard: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  sectionTitle: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-    padding: theme.spacing(2),
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-  },
-  timeOffCard: {
-    marginTop: theme.spacing(2),
-    maxHeight: 300,
-  },
-  tableContainer: {
-    flex: 1,
-  },
-  noSessionsContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: theme.spacing(4),
-    gap: theme.spacing(2),
-  },
-  noSessionsText: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
-  },
-  sessionsTableHeader: {
-    flexDirection: 'row',
+    height: 40,
+    paddingHorizontal: theme.spacing(0.5),
     backgroundColor: theme.colors.cardBackground,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    paddingVertical: theme.spacing(2),
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: PANEL_INNER_RADIUS,
   },
-  tableHeaderText: {
+  monthNavButton: { padding: theme.spacing(1), borderRadius: theme.nestedRadius(PANEL_INNER_RADIUS, theme.spacing(0.5)) },
+  monthText: { fontSize: theme.fontSizes.md, color: theme.colors.headingText, width: 140, textAlign: 'center' },
+  // Totals
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing(1), marginBottom: theme.spacing(3) },
+  statTile: {
+    flex: 1,
+    minWidth: 110,
+    paddingVertical: theme.spacing(1.5),
+    paddingHorizontal: theme.spacing(1.5),
+    backgroundColor: theme.colors.pageBackground,
+    borderRadius: PANEL_INNER_RADIUS,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+  },
+  statTileStrong: { backgroundColor: theme.colors.primaryMuted, borderColor: theme.colors.primaryMuted },
+  statLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, textTransform: 'uppercase', letterSpacing: 0.5 },
+  statValue: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText, marginTop: 4 },
+  // Tables
+  sectionTitle: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText, marginBottom: theme.spacing(1) },
+  sectionSpacing: { marginTop: theme.spacing(3) },
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: theme.spacing(1.5),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
+  },
+  headerCell: {
     fontSize: theme.fontSizes.xs,
     color: theme.colors.bodyText,
-    textAlign: 'center',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  sessionsScrollView: {
-    flex: 1,
-  },
-  sessionsContent: {
-    paddingBottom: theme.spacing(2),
-  },
-  sessionRow: {
+  tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: theme.spacing(1.5),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    paddingVertical: theme.spacing(2),
+    borderBottomColor: theme.colors.divider,
   },
-  sessionDateCell: {
-    flex: 1.5,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'flex-start',
-  },
-  sessionDateText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
-  },
-  sessionDayText: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-    marginTop: 2,
-  },
-  sessionTimeCell: {
-    flex: 1,
-    paddingHorizontal: theme.spacing(2),
+  colDate: { flex: 1.3, paddingHorizontal: theme.spacing(1) },
+  colTime: { flex: 1.6, paddingHorizontal: theme.spacing(1) },
+  colNum: { flex: 1, paddingHorizontal: theme.spacing(1), alignItems: 'flex-start' },
+  colType: { flex: 1.6, paddingHorizontal: theme.spacing(1), alignItems: 'flex-start' },
+  colNote: { flex: 2.4, paddingHorizontal: theme.spacing(1) },
+  colAction: { width: 48, alignItems: 'center' },
+  timeLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cellText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText },
+  cellStrong: { color: theme.colors.headingText },
+  cellEmpty: { color: theme.colors.disabledText },
+  activeBadge: { backgroundColor: theme.statusColors.successBackground, paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius.pill },
+  activeBadgeText: { color: theme.statusColors.successText, fontSize: theme.fontSizes.xs },
+  correctionPill: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius.pill },
+  correctionPlus: { backgroundColor: theme.statusColors.successBackground },
+  correctionMinus: { backgroundColor: theme.colors.errorBackground },
+  correctionPillText: { fontSize: theme.fontSizes.sm },
+  typePill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: theme.radius.pill, backgroundColor: theme.statusColors.neutralBackground },
+  typePillText: { fontSize: theme.fontSizes.sm, color: theme.statusColors.neutralText },
+  iconButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
-  },
-  sessionTimeText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-  },
-  activeBadge: {
-    backgroundColor: theme.colors.success + '20',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginTop: 4,
-  },
-  activeBadgeText: {
-    color: theme.colors.success,
-    fontSize: 9,
-    letterSpacing: 0.5,
-  },
-  sessionDurationCell: {
-    flex: 1,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'center',
-  },
-  sessionDurationText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.headingText,
-  },
-  sessionBreakCell: {
-    flex: 1,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'center',
-  },
-  sessionBreakText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-  },
-  sessionCorrectionCell: {
-    flex: 1.2,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'center',
-  },
-  sessionCorrectionText: {
-    fontSize: theme.fontSizes.sm,
-  },
-  sessionActionsCell: {
-    flex: 0.6,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'center',
-  },
-  sessionActionButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 6,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: theme.colors.borderColor,
-    backgroundColor: theme.colors.pageBackground,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  timeOffTableHeader: {
-    flexDirection: 'row',
     backgroundColor: theme.colors.cardBackground,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    paddingVertical: theme.spacing(2),
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  timeOffScrollView: {
-    flex: 1,
-  },
-  timeOffContent: {
-    paddingBottom: theme.spacing(2),
-  },
-  timeOffRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
-    paddingVertical: theme.spacing(2),
-  },
-  timeOffDateCell: {
-    flex: 1.5,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'flex-start',
-  },
-  timeOffTypeCell: {
-    flex: 2,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'flex-start',
-  },
-  timeOffHoursCell: {
-    flex: 1,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'center',
-  },
-  timeOffReasonCell: {
-    flex: 3,
-    paddingHorizontal: theme.spacing(2),
-    alignItems: 'flex-start',
-  },
-  timeOffTypeBadge: {
-    paddingHorizontal: theme.spacing(1.5),
-    paddingVertical: theme.spacing(0.5),
-    borderRadius: theme.radius.sm,
-  },
-  timeOffTypeText: {
-    fontSize: theme.fontSizes.xs,
-    textTransform: 'capitalize',
-  },
-  timeOffReasonText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-  },
+  iconButtonHovered: { backgroundColor: theme.colors.pageBackground },
+  timeOffRow: { backgroundColor: theme.colors.pageBackground },
+  rowNote: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 4 },
+  noRowsText: { textAlign: 'center', paddingVertical: theme.spacing(4), color: theme.colors.bodyText, fontSize: theme.fontSizes.md },
 });
 
 export default WorkerTimesheetReport;

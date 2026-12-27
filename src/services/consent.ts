@@ -2,6 +2,18 @@ import { supabase } from '../utils/supabase';
 
 export type ConsentType = 'terms' | 'privacy' | 'dpa' | 'location_tracking' | 'worker_tracking_notice';
 
+// Date of the version a user accepts. Update together with LAST_UPDATED on the legal page,
+// so the consent log always says which text was shown.
+export const LEGAL_DOCUMENT_VERSIONS: Partial<Record<ConsentType, string>> = {
+  terms: '2026-12-28',
+  privacy: '2026-12-28',
+  dpa: '2026-12-28',
+};
+
+// Date of the automatic check-in / check-out consent texts (worker.account.autoCheck*ConsentMessage).
+// Update it whenever those texts change, so the consent log says which text the worker agreed to.
+export const AUTOMATION_CONSENT_VERSION = '2026-12-04';
+
 interface LogConsentParams {
   userId: string;
   consentType: ConsentType;
@@ -20,7 +32,7 @@ interface LogConsentParams {
 export async function logConsent({
   userId,
   consentType,
-  documentVersion = 'v1.0-2026-10-20',
+  documentVersion,
   ipAddress,
   userAgent,
   companyId,
@@ -31,7 +43,7 @@ export async function logConsent({
     const { error } = await supabase.from('consent_logs').insert({
       user_id: userId,
       consent_type: consentType,
-      document_version: documentVersion,
+      document_version: documentVersion ?? LEGAL_DOCUMENT_VERSIONS[consentType] ?? 'v1.0-2026-10-20',
       ip_address: ipAddress,
       user_agent: userAgent,
       company_id: companyId ?? null,

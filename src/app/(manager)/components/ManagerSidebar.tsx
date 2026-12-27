@@ -1,12 +1,14 @@
 import React, { useState, useRef } from 'react';
-import { View, StyleSheet, Pressable, Animated, Platform } from 'react-native';
+import { View, StyleSheet, Pressable, Animated, Platform, Modal, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Link, usePathname } from 'expo-router';
+import { Link, usePathname, useRouter } from 'expo-router';
 import { theme } from '../../../theme';
 import { useSession } from '../../../context/AuthContext';
 import { Text } from '../../../components/Themed';
 import { Logo } from '~/components/Logo';
 import { useTranslation } from 'react-i18next';
+import { useProfile } from '../../../context/ProfileContext';
+import UserAvatar from '../../../components/UserAvatar';
 
 const SIDEBAR_COLLAPSED_WIDTH = 64;
 const SIDEBAR_EXPANDED_WIDTH = 240;
@@ -57,14 +59,32 @@ const SidebarItem = ({ icon, label, href, isActive, isExpanded }: SidebarItemPro
   );
 };
 
+const MenuItem = ({ icon, label, onPress, danger, trailing }: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+  trailing?: keyof typeof Ionicons.glyphMap;
+}) => (
+  <Pressable onPress={onPress} style={(state: any) => [styles.menuItem, state.hovered && styles.menuItemHovered]}>
+    <Ionicons name={icon} size={18} color={danger ? theme.colors.danger : theme.colors.iconColor} />
+    <Text style={[styles.menuLabel, danger && styles.menuLabelDanger]} fontType="medium">{label}</Text>
+    {trailing ? <Ionicons name={trailing} size={14} color={theme.colors.disabledText} /> : null}
+  </Pressable>
+);
+
 export const ManagerSidebar = () => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [isSignOutHovered, setIsSignOutHovered] = useState(false);
+  const [isProfileHovered, setIsProfileHovered] = useState(false);
+  // Account, support and sign out live in a small menu behind the profile row.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const router = useRouter();
+  const { profile } = useProfile();
   const animation = useRef(new Animated.Value(SIDEBAR_COLLAPSED_WIDTH)).current;
   const iconOpacity = useRef(new Animated.Value(1)).current;
   const fullOpacity = useRef(new Animated.Value(0)).current;
   const pathname = usePathname();
-  const { signOut } = useSession();
+  const { signOut, userRole } = useSession();
   const { t } = useTranslation();
 
   const toggleSidebar = (expand: boolean) => {
@@ -105,7 +125,6 @@ export const ManagerSidebar = () => {
     { icon: 'people-outline', label: t('manager.sidebar.team'), href: '/(manager)/employees' },
     { icon: 'map-outline', label: t('manager.sidebar.locations'), href: '/(manager)/projects' },
     { icon: 'document-text-outline', label: t('manager.sidebar.reports'), href: '/(manager)/reports' },
-    { icon: 'person-circle-outline', label: t('manager.sidebar.account'), href: '/(manager)/account' },
   ];
 
   const handleMouseEnter = () => {
@@ -113,7 +132,18 @@ export const ManagerSidebar = () => {
   };
 
   const handleMouseLeave = () => {
-    if (Platform.OS === 'web') toggleSidebar(false);
+    // Stay open while the profile menu is showing; it closes the sidebar itself.
+    if (Platform.OS === 'web' && !menuOpen) toggleSidebar(false);
+  };
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    toggleSidebar(false);
+  };
+
+  const menuAction = (action: () => void) => () => {
+    closeMenu();
+    action();
   };
 
   return (
@@ -167,34 +197,41 @@ export const ManagerSidebar = () => {
         </View>
 
         <View style={styles.bottomSection}>
-          <Pressable 
-            onPress={() => signOut()}
-            onHoverIn={() => setIsSignOutHovered(true)}
-            onHoverOut={() => setIsSignOutHovered(false)}
+          <Pressable
+            onPress={() => setMenuOpen(true)}
+            onHoverIn={() => setIsProfileHovered(true)}
+            onHoverOut={() => setIsProfileHovered(false)}
+            accessibilityLabel={t('manager.sidebar.accountMenu')}
             style={StyleSheet.flatten([
-              styles.item, 
-              isSignOutHovered && styles.hoveredItem,
-              !isExpanded && styles.collapsedItem
+              styles.profileRow,
+              (isProfileHovered || menuOpen) && styles.hoveredItem,
+              pathname.startsWith('/(manager)/account') && styles.activeItem,
+              !isExpanded && styles.collapsedItem,
             ])}
           >
-            <Ionicons 
-              name="log-out-outline" 
-              size={22} 
-              color={isSignOutHovered ? theme.colors.headingText : theme.colors.iconColor} 
-            />
+            <UserAvatar avatarUrl={profile?.avatar_url} size={32} />
             {isExpanded && (
-              <Text 
-                fontType="regular" 
-                style={StyleSheet.flatten([
-                  styles.label,
-                  isSignOutHovered && styles.hoveredLabel
-                ])}
-              >
-                {t('manager.sidebar.signOut')}
-              </Text>
+              <View style={styles.profileText}>
+                <Text style={styles.profileName} fontType="medium" numberOfLines={1}>{profile?.full_name || ''}</Text>
+                <Text style={styles.profileRole} numberOfLines={1}>
+                  {userRole === 'owner' ? t('manager.account.roleOwner') : t('manager.account.roleManager')}
+                </Text>
+              </View>
             )}
+            {isExpanded && <Ionicons name="chevron-up" size={16} color={theme.colors.disabledText} />}
           </Pressable>
         </View>
+
+        <Modal transparent visible={menuOpen} animationType="fade" onRequestClose={closeMenu}>
+          <Pressable style={styles.menuBackdrop} onPress={closeMenu}>
+            <View style={styles.menu}>
+              <MenuItem icon="person-circle-outline" label={t('manager.sidebar.account')} onPress={menuAction(() => router.push('/(manager)/account'))} />
+              <MenuItem icon="help-circle-outline" label={t('manager.account.support')} onPress={menuAction(() => Linking.openURL('https://koordinate.app/support'))} trailing="open-outline" />
+              <View style={styles.menuDivider} />
+              <MenuItem icon="log-out-outline" label={t('manager.sidebar.signOut')} onPress={menuAction(() => signOut())} danger />
+            </View>
+          </Pressable>
+        </Modal>
       </Animated.View>
     </View>
   );
@@ -272,10 +309,50 @@ const styles = StyleSheet.create({
   hoveredLabel: {
     color: theme.colors.headingText,
   },
+  // No line above: the avatar already sets the profile row apart from the navigation.
   bottomSection: {
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.divider,
     marginTop: 16,
   },
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 52,
+    paddingHorizontal: 12,
+    marginHorizontal: 8,
+    borderRadius: 8,
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
+  },
+  profileText: { flex: 1, minWidth: 0 },
+  profileName: { fontSize: theme.fontSizes.sm, color: theme.colors.headingText },
+  profileRole: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, marginTop: 1 },
+  // Full-screen transparent layer: a click anywhere outside the menu closes it.
+  menuBackdrop: { flex: 1 },
+  // Opens above the profile row, inside the expanded sidebar width.
+  menu: {
+    position: 'absolute',
+    left: 8,
+    bottom: 76,
+    width: SIDEBAR_EXPANDED_WIDTH - 16,
+    paddingVertical: 6,
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    ...theme.shadow.soft,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 40,
+    paddingHorizontal: 12,
+    marginHorizontal: 6,
+    borderRadius: 6,
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
+  },
+  menuItemHovered: { backgroundColor: theme.colors.pageBackground },
+  menuLabel: { flex: 1, fontSize: theme.fontSizes.sm, color: theme.colors.headingText },
+  menuLabelDanger: { color: theme.colors.danger },
+  menuDivider: { height: 1, backgroundColor: theme.colors.divider, marginVertical: 6 },
 });

@@ -398,6 +398,12 @@ export default function RootLayout() {
         return;
       }
 
+      // The reset link signs the user in with a short recovery session; let them finish
+      // setting the new password instead of sending them into the app (or to /mobile-only).
+      if (segments[0] === 'auth' && segments[1] === 'reset-password') {
+        return;
+      }
+
       // 1. Not logged in → guest
       if (!user) {
         if (!inAuthGroup) {

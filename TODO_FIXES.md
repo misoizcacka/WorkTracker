@@ -2,7 +2,19 @@
 
 Last updated: 26 December 2026. Items are ordered by priority within each section.
 
+## Done on 28 December 2026 (not yet ticked off below)
+
+- On prod: migrations `20261228100000_location_access_controls` and `20261229100000_worker_session_guard_and_consent_insert`; functions `update-subscription-seats` and `cancel-subscription`; reset-password redirect URL and the password/email-changed emails. Backup of the replaced prod definitions: `supabase/prod_backup_before_20261229.json`.
+- Workers can no longer change their own working time (guard trigger on `work_sessions`); consent records only for yourself.
+- Corrections page shows the break-button total next to the entered break time.
+- Sign-out sends queued data first, refuses while anything is unsent, then deletes everything on the phone (native `getUnsentCount` / `signOutCleanup`).
+- iOS: manual check-in works with "While using"; "Always" only for automatic check-in.
+- Native module fixes from the Android/iOS reviews (logs, local retention, threading, duplicate points, exit verification, battery). iOS is still uncompiled: the next EAS build is its first check.
+- Legal texts: Privacy Policy, DPA and Terms (EN/DE) match the app; business-only clause; worker notice v4. Business-only confirmation in the signup line.
+
 ## Before the next app release (build 18)
+
+- [ ] **Apply `20261228100000_location_access_controls.sql` to prod** before pushing the frontend that uses it (route replay switch, access log). It is on dev only.
 
 - [ ] **Manager screens for breaks.** Show each session's breaks (start, end, total) on the manager daily details and replay. Flag "changed by worker" when `work_sessions.total_break_minutes` differs from the sum of `work_session_breaks`. The worker check-out dialog already says "your manager can see both values", so this must ship with the break button (or soften that text).
 - [ ] **Live map: "On break".** Show workers with an open break as "On break" instead of their last position.
@@ -26,13 +38,14 @@ Last updated: 26 December 2026. Items are ordered by priority within each sectio
 - [ ] **Live map and replay in Privacy Policy and DPA Annex A**, the same way the worker notice v3 describes them.
 - [ ] **Breaks in Privacy Policy and DPA**, matching the worker notice.
 - [ ] **Per-provider transfer research:** for each sub-processor, the legal entity, country, DPF certification or SCCs, and support access from outside the EU. Then update the transfer text.
-- [ ] **Security section:** only list what exists (encryption in transit and at rest, RLS between companies, roles, signed device uploads). There is no access log of who viewed whose location.
+- [ ] **Security section:** only list what exists (encryption in transit and at rest, RLS between companies, roles, signed device uploads, owners and managers only see location points from work sessions, access log of route views kept 12 months).
+- [ ] **Route replay setting and access log in Privacy Policy, DPA and worker notice.** Replay is now off by default per company; the owner turns it on. Route views and setting changes are logged (`audit_log`, 12 months). The worker notice v3 says managers "can replay your route"; change to "if your employer turns it on" in the next notice version.
 - [ ] **Optional:** public sub-processor page (koordinate.app/subprocessors).
 - [ ] **Lawyer review of Terms Section 11** (liability cap) when there is budget; align the EUR 25,000 cap with the insurance sum.
 
 ## Privacy and security in the app
 
-- [ ] **Google Maps iframe loads automatically** on the project page and in the "create location" dialog (`EmbedMapView.web.tsx`). It sends the manager's IP to Google and can set cookies (§ 25 TDDDG). Add a click-to-load placeholder or switch the preview to OpenFreeMap.
+- [x] **Google Maps iframe loads automatically.** Done: the project page and the location dialog now use `MapPreview` (OpenFreeMap tiles), so no Google iframe loads. `EmbedMapView.web.tsx` is no longer used. "Open in Maps" still opens Google Maps, but only when the manager clicks it.
 - [ ] **Sick leave free text.** Done in the app: sick leave has no reason field, `create_time_off_group` drops any reason for sick leave, and the notes field says "do not enter diagnoses". Still open: a special-category data section in the Privacy Policy and DPA.
 - [ ] **Fake consent records are possible.** The `consent_logs` insert policy lets anyone insert most consent types for any user. Restrict inserts to `user_id = auth.uid()` (check the signup flow first).
 - [ ] **Replay: site visits by default.** Show arrived/left/time on site by default; open the full trail only on purpose, and log that view. Optional company setting for shorter trail retention (e.g. 30 days).
@@ -46,6 +59,8 @@ Last updated: 26 December 2026. Items are ordered by priority within each sectio
 ## Manual tasks (only you can do these)
 
 - [ ] **Supabase dashboard (both projects):** turn on leaked password protection (paid plans).
+- [ ] **Password reset on prod:** add `https://koordinate.app/auth/reset-password` to the prod Redirect URLs and turn on the "password changed" and "email changed" notification emails (done on dev 2026-12-28). Without the URL, prod reset links fall back to the site URL and the page never opens.
+- [ ] **Require the current password for password changes** (Auth setting `security_update_password_require_current_password`). Today any logged-in session can change the password through the API; the account page only checks it in the browser. Turning it on needs `account.tsx` to send `current_password` with `updateUser`; test that reset links still work.
 - [ ] **Vercel:** check `EXPO_PUBLIC_APP_STORE_URL` (should be `https://apps.apple.com/app/id6839290748`), then redeploy the web app so the new legal pages, links and fixes go live.
 - [ ] **Stripe:** one test checkout on dev (Stripe Tax in test mode) and one real live purchase; check that prices have a tax behavior.
 - [ ] **privacy@koordinate.app:** forward to your inbox until all workers have the build that uses info@.

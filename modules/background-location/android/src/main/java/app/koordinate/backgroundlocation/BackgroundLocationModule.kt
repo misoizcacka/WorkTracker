@@ -75,13 +75,14 @@ class BackgroundLocationModule : Module() {
             val context = reactContext.applicationContext
 
             val parsedSupabaseConfig = Gson().fromJson(supabaseConfig, SupabaseConfig::class.java)
-            DeviceAuthenticator(context).storeCredentials(deviceToken, deviceSecret)
 
             val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
             if (!hasFine) {
                 promise.reject("PERMISSION_DENIED", "ACCESS_FINE_LOCATION not granted.", null)
                 return@AsyncFunction
             }
+            // Only once tracking can actually start.
+            DeviceAuthenticator(context).storeCredentials(deviceToken, deviceSecret)
 
             TrackingStarter.start(
                 context,
@@ -303,6 +304,38 @@ class BackgroundLocationModule : Module() {
             }.start()
         }
         
+        // Rows the server hasn't accepted or permanently rejected yet: location events, auto
+        // check-ins and auto check-outs. Sign-out waits for 0 before signOutCleanup().
+        AsyncFunction("getUnsentCount") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            moduleScope.launch {
+                try {
+                    promise.resolve(LocalDataPurger.unsentCount(context))
+                } catch (e: Exception) {
+                    promise.reject("UNSENT_COUNT_ERROR", "Failed to count unsent rows: ${e.message}", e)
+                }
+            }
+        }
+
+        // Sign-out: stops everything and deletes all local data of this module (see LocalDataPurger.signOutCleanup).
+        AsyncFunction("signOutCleanup") { promise: Promise ->
+            val context = appContext.reactContext?.applicationContext ?: run {
+                promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)
+                return@AsyncFunction
+            }
+            moduleScope.launch {
+                try {
+                    LocalDataPurger.signOutCleanup(context)
+                } catch (e: Exception) {
+                    Log.w("BackgroundLocationModule", "signOutCleanup: ${e.message}")
+                }
+                promise.resolve(Unit)
+            }
+        }
+
         AsyncFunction("getLogStats") { promise: Promise ->
             val context = appContext.reactContext?.applicationContext ?: run {
                 promise.reject("APP_CONTEXT_ERROR", "Context is null.", null)

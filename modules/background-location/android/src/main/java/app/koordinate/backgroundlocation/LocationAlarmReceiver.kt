@@ -21,15 +21,26 @@ import java.util.UUID
  * Fires every 6 minutes to ensure we never have gaps longer than that, even if
  * FusedLocationProvider is throttled by Doze mode or battery optimization.
  * 
- * Only grabs location if the last event was >5 minutes ago, avoiding duplicates
- * when the primary FusedLocationProvider is working correctly.
+ * Only grabs location if no fused fix arrived for 1.5x the current mode's interval, avoiding
+ * duplicates when the primary FusedLocationProvider is working correctly.
  */
 class LocationAlarmReceiver : BroadcastReceiver() {
     private val TAG = "LocationAlarmReceiver"
     
     companion object {
         private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        const val MIN_TIME_SINCE_LAST_EVENT_MS = 5 * 60 * 1000L  // 5 minutes
+
+        /** 1.5x the interval of the service's current mode (saved by the service), see KEY_TRACKING_MODE. */
+        fun fallbackThresholdMs(prefs: android.content.SharedPreferences): Long {
+            val mode = prefs.getString(Constants.KEY_TRACKING_MODE, null)
+                ?: if (prefs.getBoolean(Constants.SHARED_PREFS_KEY_IS_INSIDE_GEOFENCE, false)) TrackingMode.PASSIVE.name else TrackingMode.ACTIVE.name
+            val interval = when (mode) {
+                TrackingMode.PASSIVE.name -> Constants.PASSIVE_TRACKING_INTERVAL_MS
+                TrackingMode.EXIT_PENDING.name -> Constants.EXIT_PENDING_INTERVAL_MS
+                else -> Constants.ACTIVE_TRACKING_INTERVAL_MS
+            }
+            return interval * 3 / 2
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -53,8 +64,9 @@ class LocationAlarmReceiver : BroadcastReceiver() {
         val lastAlarmEventTime = sharedPrefs.getLong(Constants.KEY_LAST_ALARM_EVENT_TIME, 0L)
         val timeSinceFused = System.currentTimeMillis() - lastFusedEventTime
         val timeSinceAlarm = System.currentTimeMillis() - lastAlarmEventTime
+        val thresholdMs = fallbackThresholdMs(sharedPrefs)
         
-        if (timeSinceFused < MIN_TIME_SINCE_LAST_EVENT_MS) {
+        if (timeSinceFused < thresholdMs) {
             Log.d(TAG, "FusedLocation: ${timeSinceFused / 1000}s ago, AlarmManager: ${timeSinceAlarm / 1000}s ago. Skipping (primary working).")
             LocationFileLogger.d(context, TAG, "AlarmManager check: FusedLocation ${timeSinceFused / 1000}s ago, AlarmManager ${timeSinceAlarm / 1000}s ago - primary working, skipping")
             // Reschedule next alarm and exit
@@ -64,7 +76,7 @@ class LocationAlarmReceiver : BroadcastReceiver() {
         
         // FusedLocationProvider appears to be failing — grab location now
         Log.d(TAG, "FusedLocation: ${timeSinceFused / 1000}s ago, AlarmManager: ${timeSinceAlarm / 1000}s ago. Fallback ACTIVE.")
-        LocationFileLogger.w(context, TAG, " AlarmManager FALLBACK ACTIVATED! FusedLocation gap: ${timeSinceFused / 1000}s (>${MIN_TIME_SINCE_LAST_EVENT_MS / 1000}s threshold)")
+        LocationFileLogger.w(context, TAG, "AlarmManager FALLBACK ACTIVATED! FusedLocation gap: ${timeSinceFused / 1000}s (>${thresholdMs / 1000}s threshold)")
         
         val pendingResult = goAsync()
         receiverScope.launch {
@@ -85,7 +97,7 @@ class LocationAlarmReceiver : BroadcastReceiver() {
         }
     }
     
-    private suspend fun getCurrentLocation(context: Context, isForeground: Boolean = false): Location? {
+    private suspend fun getCurrentLocation(context: Context): Location? {
         val fusedLocationClient: FusedLocationProviderClient = 
             LocationServices.getFusedLocationProviderClient(context)
         
@@ -95,10 +107,8 @@ class LocationAlarmReceiver : BroadcastReceiver() {
         // Battery impact is minimal since this only fires when primary tracking has failed.
         val priority = Priority.PRIORITY_HIGH_ACCURACY
         
-        // OPTION 2: Reduce timeout when app is in foreground - fail fast, don't hang UI
-        // Background: 15 seconds (be persistent, GPS might be slow)
-        // Foreground: 5 seconds (fail fast, show last known location instead)
-        val timeout = if (isForeground) 5_000L else 15_000L
+        // 15 seconds: be persistent, GPS might be slow.
+        val timeout = 15_000L
         
         return try {
             // Use getCurrentLocation with variable timeout
@@ -192,19 +202,11 @@ class LocationAlarmReceiver : BroadcastReceiver() {
             sharedPrefs.edit()
                 .putLong(Constants.KEY_LAST_ALARM_EVENT_TIME, timestamp)
                 .apply()
-            
-            val qualityIcon = when(quality.source) {
-                LocationSource.GPS_HIGH_QUALITY -> ""
-                LocationSource.GPS_MEDIUM_QUALITY -> ""
-                LocationSource.WIFI_HIGH_CONFIDENCE -> ""
-                else -> ""
-            }
-            
             Log.d(TAG, "Alarm fallback: location event sent successfully.")
             LocationFileLogger.i(
                 context, 
                 TAG, 
-                "$qualityIcon AlarmManager fallback: Location captured and sent (${location.latitude}, ${location.longitude}) " +
+                "AlarmManager fallback: Location captured and sent, " +
                 "accuracy: ${location.accuracy}m, source: ${quality.source.label}, trust: ${quality.trustScore}%"
             )
         } else {
@@ -212,21 +214,9 @@ class LocationAlarmReceiver : BroadcastReceiver() {
             LocationFileLogger.w(
                 context, 
                 TAG, 
-                "AlarmManager fallback: Event queued offline (${location.latitude}, ${location.longitude}) " +
+                "AlarmManager fallback: Event queued offline, " +
                 "accuracy: ${location.accuracy}m, source: ${quality.source.label}"
             )
-        }
-        
-        if (success) {
-            // Record AlarmManager event timestamp (separate from FusedLocation timestamps)
-            sharedPrefs.edit()
-                .putLong(Constants.KEY_LAST_ALARM_EVENT_TIME, timestamp)
-                .apply()
-            Log.d(TAG, "Alarm fallback: location event sent successfully.")
-            LocationFileLogger.i(context, TAG, " AlarmManager fallback: Location captured and sent (${location.latitude}, ${location.longitude})")
-        } else {
-            Log.w(TAG, "Alarm fallback: failed to send location event (queued in SQLite).")
-            LocationFileLogger.w(context, TAG, "AlarmManager fallback: Event queued offline (${location.latitude}, ${location.longitude})")
         }
     }
 }

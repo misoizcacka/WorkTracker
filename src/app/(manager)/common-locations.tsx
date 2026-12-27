@@ -1,5 +1,6 @@
 import React, { useState, useContext, useMemo, useEffect } from "react";
-import { View, StyleSheet, useWindowDimensions, TouchableOpacity, Platform, ActivityIndicator, Alert } from 'react-native';
+import { View, StyleSheet, useWindowDimensions, TouchableOpacity, Platform, ScrollView, Modal } from 'react-native';
+import moment from "moment";
 import { TextInput } from '../../components/Input';
 import { Text } from "~/components/Themed";
 import AnimatedScreen from "~/components/AnimatedScreen";
@@ -8,13 +9,16 @@ import { theme } from "~/theme";
 import { fetchCommonLocations, deleteCommonLocation } from "~/services/commonLocations";
 import { Ionicons } from "@expo/vector-icons";
 import { Button } from "~/components/Button";
+import { Card } from "~/components/Card";
 import { AssignmentsContext } from "~/context/AssignmentsContext";
 import { CreateCommonLocationModal } from "~/components/CreateCommonLocationModal";
+import { SkeletonGroup } from "~/components/Skeleton";
+import { SiteCard, SiteCardSkeleton, siteGridColumns, siteGridStyle, siteCardWidth } from "~/components/SiteCard";
 import { CommonLocation } from "~/types";
 import Toast from 'react-native-toast-message';
 import { useTranslation } from "react-i18next";
 
-// Deterministic colour from a string — so each location gets a unique stable colour
+// Deterministic colour from a string, so each location gets a unique stable colour
 const BANNER_COLORS = [
   '#1E6B4A', '#2D5F8A', '#7C3F5E', '#4A5C2D', '#6B3A1E',
   '#2D4A7C', '#5E3F7C', '#3A6B4A', '#8A5C2D', '#1E4A6B',
@@ -25,15 +29,21 @@ function colorFromName(name: string): string {
   return BANNER_COLORS[Math.abs(hash) % BANNER_COLORS.length];
 }
 
+// Concentric corners for the delete dialog: radius.xl with spacing(3) padding.
+const MODAL_INNER_RADIUS = theme.nestedRadius(theme.radius.xl, theme.spacing(3));
+
 export default function ManagerCommonLocations() {
   const { width } = useWindowDimensions();
   const { t } = useTranslation();
   const { assignments } = useContext(AssignmentsContext)!;
-  
+
   const [locations, setLocations] = useState<CommonLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalVisible, setModalVisible] = useState(false);
+  const [editingLocation, setEditingLocation] = useState<CommonLocation | null>(null);
+  const [locationToDelete, setLocationToDelete] = useState<CommonLocation | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
 
   const loadLocations = async () => {
@@ -53,113 +63,74 @@ export default function ManagerCommonLocations() {
     loadLocations();
   }, []);
 
-  const numColumns = width < 640 ? 1 : width < 1024 ? 2 : 3;
+  const numColumns = siteGridColumns(width);
+  const gridStyle = siteGridStyle(numColumns);
+  const cardWidth = siteCardWidth(gridWidth, numColumns);
 
-  const cardWidth = useMemo(() => {
-    if (gridWidth <= 0 || Platform.OS === 'web') return undefined;
-    const gap = theme.spacing(2);
-    return Math.max(0, (gridWidth - gap * (numColumns - 1)) / numColumns);
-  }, [gridWidth, numColumns]);
-
-  const gridStyle = useMemo(() =>
-    Platform.OS === 'web'
-      ? {
-          display: 'grid' as any,
-          gridTemplateColumns: `repeat(${numColumns}, minmax(0, 1fr))`,
-          gap: theme.spacing(2),
-        }
-      : null,
-    [numColumns]
-  );
-
-  const getWorkerCountForLocation = (locationId: string) => {
-    const workerIds = new Set<string>();
+  const workerCountByLocation = useMemo(() => {
+    const map = new Map<string, Set<string>>();
     assignments.forEach(a => {
-      if (a.ref_id === locationId && a.ref_type === 'common_location') workerIds.add(a.worker_id);
+      if (a.ref_type !== 'common_location' || !a.ref_id) return;
+      if (!map.has(a.ref_id)) map.set(a.ref_id, new Set());
+      map.get(a.ref_id)!.add(a.worker_id);
     });
-    return workerIds.size;
+    return map;
+  }, [assignments]);
+
+  const filteredLocations = useMemo(() => {
+    const term = searchTerm.toLowerCase();
+    return locations
+      .filter(loc => loc.name.toLowerCase().includes(term) || (loc.address || '').toLowerCase().includes(term))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [locations, searchTerm]);
+
+  const openCreate = () => {
+    setEditingLocation(null);
+    setModalVisible(true);
   };
 
-  const filteredLocations = useMemo(() =>
-    locations.filter(loc =>
-      loc.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (loc.address && loc.address.toLowerCase().includes(searchTerm.toLowerCase()))
-    ),
-    [locations, searchTerm]
-  );
-
-  const handleDeleteLocation = (id: string, name: string) => {
-    Alert.alert(
-      t('manager.locations.deleteTitle'),
-      t('manager.locations.deleteConfirm', { name }),
-      [
-        { text: t('manager.locations.delete'), style: 'destructive', onPress: async () => {
-          try {
-            await deleteCommonLocation(id);
-            Toast.show({ type: 'success', text1: t('manager.locations.successTitle'), text2: t('manager.locations.locationDeleted') });
-            loadLocations();
-          } catch {
-            Toast.show({ type: 'error', text1: t('manager.locations.errorTitle'), text2: t('manager.locations.failedToDelete') });
-          }
-        }},
-        { text: t('common.cancel'), style: 'cancel' },
-      ]
-    );
+  const openEdit = (location: CommonLocation) => {
+    setEditingLocation(location);
+    setModalVisible(true);
   };
 
-  const LocationCardItem = ({ item }: { item: CommonLocation }) => {
-    const workerCount = getWorkerCountForLocation(item.id);
-    const bannerColor = colorFromName(item.name);
-    const initials = item.name.split(' ').filter(Boolean).slice(0, 2).map((w: string) => w[0].toUpperCase()).join('');
-    const cardWidthStyle = cardWidth ? { width: cardWidth } : { width: '100%' as const };
+  // A confirm dialog instead of Alert.alert, which does nothing on web.
+  const confirmDelete = async () => {
+    if (!locationToDelete) return;
+    setIsDeleting(true);
+    try {
+      await deleteCommonLocation(locationToDelete.id);
+      Toast.show({ type: 'success', text1: t('manager.locations.locationDeleted') });
+      setLocationToDelete(null);
+      loadLocations();
+    } catch {
+      Toast.show({ type: 'error', text1: t('manager.locations.errorTitle'), text2: t('manager.locations.failedToDelete') });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
+  const renderLocationCard = (item: CommonLocation) => {
+    const workerCount = workerCountByLocation.get(item.id)?.size ?? 0;
+    const coordinates = item.latitude != null && item.longitude != null
+      ? `${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)}`
+      : null;
     return (
-      <View style={[styles.cardOuter, cardWidthStyle]}>
-        <View style={styles.cardTouchable}>
-          {/* Banner with initials */}
-          <View style={[styles.cardBanner, { backgroundColor: bannerColor }]}>
-            <Text style={styles.bannerInitials} fontType="bold">{initials}</Text>
-            {/* Delete button top-right */}
-            <TouchableOpacity
-              onPress={() => handleDeleteLocation(item.id, item.name)}
-              style={styles.deleteBannerButton}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            >
-              <Ionicons name="trash-outline" size={14} color="white" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Card body */}
-          <View style={styles.cardBody}>
-            <Text style={styles.locationName} fontType="bold" numberOfLines={1}>{item.name}</Text>
-
-            <View style={styles.metaItem}>
-              <Ionicons name="location-outline" size={13} color={theme.colors.bodyText} />
-              <Text style={styles.metaText} fontType="regular" numberOfLines={1}>
-                {item.address || t('manager.locations.noAddress')}
-              </Text>
-            </View>
-
-            {(item.latitude && item.longitude) ? (
-              <View style={styles.metaItem}>
-                <Ionicons name="navigate-outline" size={13} color={theme.colors.bodyText} />
-                <Text style={styles.metaText} fontType="regular">
-                  {item.latitude.toFixed(4)}, {item.longitude.toFixed(4)}
-                </Text>
-              </View>
-            ) : null}
-
-            <View style={styles.cardFooter}>
-              <View style={styles.metaItem}>
-                <Ionicons name="people-outline" size={13} color={theme.colors.bodyText} />
-                <Text style={styles.metaText} fontType="regular">
-                  {workerCount} {workerCount === 1 ? t('manager.locations.workerToday') : t('manager.locations.workersToday')}
-                </Text>
-              </View>
-            </View>
-          </View>
-        </View>
-      </View>
+      <SiteCard
+        key={item.id}
+        width={cardWidth}
+        name={item.name}
+        color={colorFromName(item.name)}
+        address={item.address || coordinates}
+        footerLeft={`${workerCount} ${workerCount === 1 ? t('manager.locations.workerToday') : t('manager.locations.workersToday')}`}
+        footerRight={t('manager.locations.added', { date: moment(item.created_at).format('D MMM YYYY') })}
+        actionsLabel={t('manager.employees.moreActions')}
+        actions={[
+          { key: 'edit', label: t('manager.employees.actionEdit'), icon: 'pencil-outline', onPress: () => openEdit(item) },
+          { key: 'delete', label: t('manager.locations.delete'), icon: 'trash-outline', tone: 'danger', onPress: () => setLocationToDelete(item) },
+        ]}
+        onPress={() => openEdit(item)}
+      />
     );
   };
 
@@ -177,54 +148,110 @@ export default function ManagerCommonLocations() {
           <Text style={styles.pageSubtitle} fontType="regular">{t('manager.locations.subtitle')}</Text>
         </View>
 
-        <View style={styles.mainContentCard}>
-          <View style={styles.headerControls}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder={t('manager.locations.searchPlaceholder') as string}
-              value={searchTerm}
-              onChangeText={setSearchTerm}
-              placeholderTextColor={theme.colors.bodyText}
-            />
+        {/* Same layout as the projects list: toolbar and cards directly on the gray page. */}
+        <View style={styles.page}>
+          <View style={styles.toolbar}>
+            <View style={styles.searchBox}>
+              <Ionicons name="search-outline" size={16} color={theme.colors.bodyText} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder={t('manager.locations.searchPlaceholder') as string}
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+                placeholderTextColor={theme.colors.disabledText}
+              />
+            </View>
             <Button
               title={t('manager.locations.addLocation') as string}
-              onPress={() => setModalVisible(true)}
-              style={styles.addButton}
-              textStyle={styles.addButtonText}
-              icon={<Ionicons name="add" size={20} color="white" />}
+              onPress={openCreate}
+              icon={<Ionicons name="add" size={18} color={theme.colors.pageBackground} />}
             />
           </View>
 
-          {isLoading ? (
-            <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: theme.spacing(4) }} />
-          ) : filteredLocations.length === 0 ? (
-            <View style={styles.emptyContainer}>
-              <Ionicons name="map-outline" size={48} color={theme.colors.borderColor} />
-              <Text style={styles.emptyText} fontType="regular">{t('manager.locations.noLocations')}</Text>
-            </View>
-          ) : (
-            <View
-              style={[styles.grid, gridStyle as any]}
-              onLayout={e => setGridWidth(e.nativeEvent.layout.width)}
-            >
-              {filteredLocations.map(item => (
-                <LocationCardItem key={item.id} item={item} />
-              ))}
-            </View>
-          )}
+          <View style={styles.contentArea} onLayout={e => setGridWidth(e.nativeEvent.layout.width)}>
+            {isLoading && locations.length === 0 ? (
+              <SkeletonGroup>
+                <View style={[styles.grid, gridStyle]}>
+                  {Array.from({ length: numColumns * 2 }).map((_, i) => <SiteCardSkeleton key={i} width={cardWidth} />)}
+                </View>
+              </SkeletonGroup>
+            ) : filteredLocations.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyText} fontType="regular">{t('manager.locations.noLocations')}</Text>
+              </View>
+            ) : (
+              <ScrollView style={styles.flex} contentContainerStyle={styles.scrollContent}>
+                <View style={[styles.grid, gridStyle]}>
+                  {filteredLocations.map(renderLocationCard)}
+                </View>
+              </ScrollView>
+            )}
+          </View>
         </View>
 
         <CreateCommonLocationModal
           visible={isModalVisible}
-          onClose={() => setModalVisible(false)}
+          onClose={() => {
+            setModalVisible(false);
+            setEditingLocation(null);
+          }}
           onCreated={loadLocations}
+          location={editingLocation}
         />
+
+        <Modal
+          animationType="fade"
+          transparent
+          visible={locationToDelete !== null}
+          onRequestClose={() => setLocationToDelete(null)}
+        >
+          <View style={styles.overlay}>
+            <View style={styles.deleteContainer}>
+              <Card style={styles.modalCard}>
+                <View style={styles.modalHeader}>
+                  <View style={styles.flex}>
+                    <Text style={styles.modalTitle} fontType="bold">{t('manager.locations.deleteTitle')}</Text>
+                    {locationToDelete && <Text style={styles.modalSubtitle} numberOfLines={1}>{locationToDelete.name}</Text>}
+                  </View>
+                  <TouchableOpacity style={styles.closeButton} onPress={() => setLocationToDelete(null)} disabled={isDeleting}>
+                    <Ionicons name="close" size={24} color={theme.colors.bodyText} />
+                  </TouchableOpacity>
+                </View>
+                <View style={styles.modalBody}>
+                  <Text style={styles.modalText}>
+                    {t('manager.locations.deleteConfirm', { name: locationToDelete?.name ?? '' })}
+                  </Text>
+                </View>
+                <View style={styles.modalFooter}>
+                  <Button
+                    type="outline"
+                    title={t('common.cancel')}
+                    onPress={() => setLocationToDelete(null)}
+                    disabled={isDeleting}
+                    radius={MODAL_INNER_RADIUS}
+                    style={styles.flex}
+                  />
+                  <Button
+                    type="danger"
+                    title={t('manager.locations.delete')}
+                    onPress={confirmDelete}
+                    loading={isDeleting}
+                    disabled={isDeleting}
+                    radius={MODAL_INNER_RADIUS}
+                    style={styles.flex}
+                  />
+                </View>
+              </Card>
+            </View>
+          </View>
+        </Modal>
       </AnimatedScreen>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   pageHeader: {
     paddingVertical: theme.spacing(4),
     paddingHorizontal: theme.spacing(2),
@@ -240,55 +267,41 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.lg,
     color: theme.colors.bodyText,
   },
-  mainContentCard: {
+  page: {
     flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    padding: theme.spacing(3),
     marginHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-      },
-    }),
   },
-  headerControls: {
-    marginBottom: theme.spacing(3),
+  toolbar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: theme.spacing(2),
+    gap: theme.spacing(1.5),
+    marginBottom: theme.spacing(2),
+  },
+  // On the gray page, controls are white with the light outline (same as the projects list).
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 260,
+    height: 36,
+    paddingHorizontal: theme.spacing(1.5),
+    gap: theme.spacing(1),
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: theme.radius.pill,
   },
   searchInput: {
     flex: 1,
-    minWidth: 220,
-    height: 40,
-    backgroundColor: theme.colors.pageBackground,
-    borderColor: theme.colors.borderColor,
-    borderWidth: 1,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: theme.spacing(2),
-    fontSize: theme.fontSizes.md,
+    height: '100%',
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.headingText,
+    ...Platform.select({ web: { outlineWidth: 0 } as any }),
   },
-  addButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.primary,
-  },
-  addButtonText: {
-    color: 'white',
-    fontSize: theme.fontSizes.md,
-    marginLeft: 4,
-  },
+  contentArea: { flex: 1, minHeight: 0 },
+  scrollContent: { paddingBottom: theme.spacing(1) },
   grid: {
     width: '100%',
     ...Platform.select({
@@ -300,77 +313,54 @@ const styles = StyleSheet.create({
       },
     }),
   },
-  // --- Card ---
-  cardOuter: {
-    ...Platform.select({ native: { marginBottom: theme.spacing(2) } }),
-  },
-  cardTouchable: {
+  emptyState: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: theme.spacing(6),
+    backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.lg,
     borderWidth: 1,
     borderColor: theme.colors.cardBorder,
-    backgroundColor: theme.colors.cardBackground,
+  },
+  emptyText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, textAlign: 'center' },
+  // Delete dialog, same as the other confirm dialogs.
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteContainer: { width: '90%', maxWidth: 400 },
+  modalCard: {
+    padding: 0,
+    borderRadius: theme.radius.xl,
     overflow: 'hidden',
-    ...Platform.select({
-      native: { ...theme.shadow.soft },
-    }),
   },
-  cardBanner: {
-    height: 90,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  bannerInitials: {
-    fontSize: 30,
-    color: 'rgba(255,255,255,0.9)',
-    letterSpacing: 3,
-  },
-  deleteBannerButton: {
-    position: 'absolute',
-    top: theme.spacing(1),
-    right: theme.spacing(1),
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardBody: {
-    padding: theme.spacing(1.5),
-    gap: theme.spacing(0.75),
-  },
-  locationName: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-    marginBottom: 2,
-  },
-  metaItem: {
+  modalHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    alignItems: 'flex-start',
+    gap: theme.spacing(2),
+    padding: theme.spacing(3),
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.divider,
   },
-  metaText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    flex: 1,
-  },
-  cardFooter: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.colors.borderColor,
-    paddingTop: theme.spacing(0.75),
-    marginTop: theme.spacing(0.5),
-  },
-  emptyContainer: {
-    flex: 1,
+  modalTitle: { fontSize: theme.fontSizes.lg, color: theme.colors.headingText },
+  modalSubtitle: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, marginTop: 2 },
+  closeButton: {
+    backgroundColor: theme.colors.pageBackground,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: theme.spacing(8),
-    gap: theme.spacing(2),
   },
-  emptyText: {
-    fontSize: theme.fontSizes.lg,
-    color: theme.colors.disabledText,
+  modalBody: { padding: theme.spacing(3) },
+  modalText: { fontSize: theme.fontSizes.md, color: theme.colors.bodyText, lineHeight: 22 },
+  modalFooter: {
+    flexDirection: 'row',
+    gap: theme.spacing(1.5),
+    padding: theme.spacing(3),
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.divider,
   },
 });
-

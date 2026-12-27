@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import DpaDe from '../../components/legal/DpaDe';
 
-const LAST_UPDATED = '24 December 2026';
+const LAST_UPDATED = '28 December 2026';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -77,8 +77,8 @@ export default function DataProcessingAgreement() {
           <Li>Collecting and storing GPS location events from workers during active work sessions</Li>
           <Li>Assignment of workers to projects and job sites</Li>
           <Li>Generation of payroll and project costing reports</Li>
-          <Li>Sending invite emails to workers on behalf of the Controller</Li>
           <Li>Storing profile data (name, email, avatar) for worker accounts</Li>
+          <Li>Keeping an access log of who replayed a worker's route and of changes to the Controller's privacy settings</Li>
         </Section>
 
         <Section title="3. Categories of Data Subjects">
@@ -99,14 +99,14 @@ export default function DataProcessingAgreement() {
           <Li>Hashed passwords, session tokens</Li>
           <Li>Device identifiers and authentication tokens (HMAC-signed, used for secure background location upload)</Li>
           <Li>Device last-seen timestamps</Li>
-          <Li>IP addresses (collected at account signup, consent logging, and login)</Li>
-          <Li>User agent strings (browser/app identification at consent logging)</Li>
+          <Li>IP addresses, time and technical request data in the server logs of the hosting and authentication providers (Supabase, Vercel)</Li>
           
           <Text style={styles.subheading} fontType="bold">Work and time data</Text>
           <Li>Work session timestamps (check-in and check-out times)</Li>
+          <Li>Breaks (start and end of breaks taken with the break button, total break time entered at check-out)</Li>
           <Li>Project and site assignments</Li>
           <Li>Correction records (manual time adjustments by managers)</Li>
-          <Li>Check-in method (manual button press vs. automatic geofence entry)</Li>
+          <Li>Check-in and check-out method (manual, automatic check-in on arrival, automatic check-out after leaving the last site)</Li>
           
           <Text style={styles.subheading} fontType="bold">Location data</Text>
           <Li>GPS coordinates collected in the background during active work sessions</Li>
@@ -116,10 +116,12 @@ export default function DataProcessingAgreement() {
           <Li>Trust score (0-100, algorithm-generated quality indicator)</Li>
           <Li>Satellite count (for GPS fixes)</Li>
           <Li>Payroll verification flag (indicates GPS quality suitable for payroll)</Li>
+          <Li>A note when the phone reports a fake-GPS app</Li>
           
           <Text style={styles.subheading} fontType="bold">Employment and payroll data</Text>
           <Li>Hourly rates and effective dates (rate timeline per worker)</Li>
           <Li>Time-off records (sick leave, vacation, parental leave, unpaid leave) including hours, reason, approval status, and reviewer identity</Li>
+          <Li>Special categories of data (Art. 9 GDPR): sick-leave entries show that a worker was unable to work, which is health data. The app does not ask for a reason or diagnosis for sick leave</Li>
           <Li>Project cost aggregates (time worked per worker per project per day, used for costing reports)</Li>
           
           <Text style={styles.subheading} fontType="bold">Communication data</Text>
@@ -131,10 +133,12 @@ export default function DataProcessingAgreement() {
           <Li>Message attachments (images shared in project discussions)</Li>
           <Li>Employee avatar images (profile photos)</Li>
           
-          <Text style={styles.subheading} fontType="bold">Consent and acknowledgement records</Text>
-          <Li>Auto-check-in consent records and timestamps</Li>
+          <Text style={styles.subheading} fontType="bold">Records of choices and acknowledgements</Text>
+          <Li>Automatic check-in and check-out choices (on/off, version of the explanation shown, timestamp)</Li>
           <Li>Worker tracking notice acknowledgements (version, company named in notice, timestamp)</Li>
-          <Li>Terms of service and privacy policy acceptance records</Li>
+
+          <Text style={styles.subheading} fontType="bold">Access log</Text>
+          <Li>Which owner or manager replayed a worker's route, and when; changes to the Controller's privacy settings. Visible to the Controller's owner only; deleted after 12 months</Li>
           
           <Text style={styles.subheading} fontType="bold">Billing data (Controller only)</Text>
           <Li>Stripe customer ID, subscription identifiers — not shared with workers</Li>
@@ -142,7 +146,7 @@ export default function DataProcessingAgreement() {
 
         <Section title="5. Obligations of the Processor (Koordinate)">
           <P>The Processor undertakes to:</P>
-          <NumLi n="5.1">Process personal data only on documented instructions from the Controller, unless required to do so by EU or national law.</NumLi>
+          <NumLi n="5.1">Process personal data only on documented instructions from the Controller, including with regard to transfers of personal data to a third country, unless required to do so by EU or Member State law; in such a case the Processor informs the Controller of that legal requirement before processing, unless that law prohibits this. Transfers to third countries take place only through the sub-processors listed in Section 8 and under the safeguards stated there.</NumLi>
           <NumLi n="5.2">Ensure that persons authorised to process personal data have committed themselves to confidentiality or are under an appropriate statutory obligation of confidentiality.</NumLi>
           <NumLi n="5.3">Implement all technical and organisational measures required under Art. 32 GDPR (see Section 9).</NumLi>
           <NumLi n="5.4">Respect the conditions for engaging sub-processors as set out in Section 8.</NumLi>
@@ -154,7 +158,7 @@ export default function DataProcessingAgreement() {
 
         <Section title="6. Obligations of the Controller (Customer)">
           <P>The Controller undertakes to:</P>
-          <NumLi n="6.1">Ensure a lawful basis exists under GDPR Art. 6 for processing employee work and location data, and comply with any additional requirements of national law (e.g., §26 BDSG in Germany) or collective agreements. Where a works council exists, obtain any required co-determination agreement (§87 BetrVG). In Sweden, complete any negotiation with the trade union required under §§11–14 of the Co-Determination Act (MBL, 1976:580) before introducing location monitoring, in particular the live map and location replay features. Consent of workers should not be the only lawful basis for location monitoring, because consent in an employment relationship is often not freely given. The Controller is solely responsible for determining and documenting the lawful basis.</NumLi>
+          <NumLi n="6.1">Ensure a lawful basis exists under GDPR Art. 6 for processing employee work and location data, and comply with any additional requirements of national law or collective agreements. Since the judgment of the Court of Justice of the EU of 30 March 2023 (C-34/21), German supervisory authorities advise naming a basis under Art. 6(1) GDPR rather than relying on § 26(1) sentence 1 BDSG alone. Where a works council exists, obtain its agreement on the introduction of location tracking (§ 87(1) no. 6 BetrVG). In Sweden, complete any negotiation with the trade union required under §§11–14 of the Co-Determination Act (MBL, 1976:580) before introducing location monitoring, in particular the live map and location replay features. Consent of workers should not be the only lawful basis for location monitoring, because consent in an employment relationship is often not freely given. The Controller is solely responsible for determining and documenting the lawful basis.</NumLi>
           <NumLi n="6.2">Inform workers about the use of Koordinate and the nature of location monitoring before deploying the app (GDPR Art. 13 obligation). A model worker notice is provided in Annex A of this DPA.</NumLi>
           <NumLi n="6.3">Only instruct the Processor to process data in ways that comply with applicable law.</NumLi>
           <NumLi n="6.4">If the Processor believes that an instruction from the Controller infringes the GDPR or other EU or Member State data protection provisions, the Processor shall immediately inform the Controller of this assessment before carrying out the instruction. The Controller shall then clarify or withdraw the instruction.</NumLi>
@@ -189,13 +193,13 @@ export default function DataProcessingAgreement() {
               <Text style={[styles.tableCell, styles.tableCellHeader, { flex: 1 }]} fontType="bold">Location</Text>
             </View>
             {[
-              { name: 'Supabase Pte. Ltd.', purpose: 'Database, authentication, file storage', location: 'EU (Ireland)' },
+              { name: 'Supabase', purpose: 'Database, authentication, file storage', location: 'Data stored in the EU (Ireland); US-based provider (Standard Contractual Clauses)' },
               { name: 'Stripe Payments Europe, Ltd. / Stripe, Inc.', purpose: 'Payment processing (Controller billing only)', location: 'EU and USA (Data Privacy Framework, Standard Contractual Clauses)' },
               { name: 'Vercel Inc.', purpose: 'Web application hosting', location: 'Global edge network (Standard Contractual Clauses)' },
-              { name: 'Resend', purpose: 'Transactional account emails (signup confirmation codes)', location: 'USA (Standard Contractual Clauses)' },
+              { name: 'Resend', purpose: 'Account emails to owners and managers (signup confirmation, password reset, security notices)', location: 'USA (Standard Contractual Clauses)' },
               { name: 'Geoapify', purpose: 'Address search (geocoding) for managers', location: 'EU' },
               { name: 'OpenFreeMap (Hyperknot Software Kft.)', purpose: 'Map images in the web dashboard (no worker location events sent)', location: 'Hungary (EU); Cloudflare CDN' },
-              { name: 'Google LLC', purpose: 'Map display in the Android app; embedded map preview on manager pages', location: 'Global infrastructure' },
+              { name: 'Google LLC', purpose: 'Map display in the Android app', location: 'Global infrastructure' },
               { name: 'Apple Inc.', purpose: 'Map display in the iOS app', location: 'Global infrastructure' },
             ].map((row, i) => (
               <View key={i} style={[styles.tableRow, i % 2 === 0 && styles.tableRowAlt]}>
@@ -230,7 +234,12 @@ export default function DataProcessingAgreement() {
           <Li>Regular automated database backups are performed by the infrastructure provider</Li>
 
           <Text style={styles.subheading} fontType="bold">Data minimisation</Text>
-          <Li>Location data is only collected during active work sessions (not 24/7)</Li>
+          <Li>Location data is only collected during active work sessions (not 24/7) and not during breaks started with the break button; automatic check-in takes one position reading on arrival to confirm it</Li>
+          <Li>On the worker's phone, points are kept until sent and at most 7 days after that; everything stored on the phone is removed at sign-out, and the app does not sign out while data is unsent</Li>
+          <Li>A database rule hides location points recorded outside work sessions from owners and managers</Li>
+          <Li>Route replay is switched off by default and can only be switched on by the Controller's owner</Li>
+          <Li>Route points older than 12 hours (other than arrivals and departures) are only visible to owners and managers when route replay is on</Li>
+          <Li>Every route replay in the app is recorded in an access log that the owner can read and that users cannot change</Li>
           <Li>Raw GPS data is automatically deleted after 90 days</Li>
           <Li>Workers can only be added to a company via explicit invite</Li>
         </Section>
@@ -244,7 +253,7 @@ export default function DataProcessingAgreement() {
           <Li>A description of the likely consequences of the breach</Li>
           <Li>A description of the measures taken or proposed to address the breach</Li>
           <P>
-            The Controller remains responsible for notifying the competent supervisory authority (e.g., the relevant Landesbehörde or the BfDI in Germany, or Integritetsskyddsmyndigheten (IMY) in Sweden) and affected data subjects where required by GDPR Arts. 33–34.
+            The Controller remains responsible for notifying the competent supervisory authority (in Germany the data protection authority of the federal state where the Controller has its main establishment; in Sweden Integritetsskyddsmyndigheten (IMY)) and affected data subjects where required by GDPR Arts. 33–34.
           </P>
         </Section>
 
@@ -253,7 +262,9 @@ export default function DataProcessingAgreement() {
             During the agreement:
           </P>
           <Li>GPS location events are deleted automatically after 90 days</Li>
-          <Li>Work session records (hours worked, project assignments, corrections): The Controller is responsible for determining the retention period for these records based on applicable legal obligations (e.g., §16 ArbZG working-time records: 2 years; §41 EStG payroll records: 6 years; §28f SGB IV social insurance: up to 6 years; §147 AO tax records: 6-10 years depending on type). By default, the Processor retains these records for 6 years after the end of the calendar year in which they were recorded, unless the Controller requests a different retention period in writing. After this period, the Processor will make the records anonymous by removing the link to the worker identity, or will delete them entirely if the Controller so instructs. For small teams (fewer than 5 workers on a project), the Controller should consider whether anonymization is sufficient or whether full deletion is required to prevent re-identification.</Li>
+          <Li>Access log entries are deleted automatically after 12 months</Li>
+          <Li>Invitations (name, role, invite code, and the email address for manager invites) are deleted automatically 30 days after they expire</Li>
+          <Li>Work session records (hours worked, project assignments, corrections): The Controller is responsible for determining the retention period for these records based on applicable legal obligations (e.g., § 16 ArbZG working-time records: 2 years; § 17 MiLoG records: 2 years; § 41 EStG payroll account: until the end of the sixth calendar year after the last entry; § 28f SGB IV payroll documents: until the end of the calendar year after the last social-insurance audit; § 147 AO tax records: 6, 8 or 10 years depending on the type). By default, the Processor retains these records for 6 years after the end of the calendar year in which they were recorded, unless the Controller requests a different retention period in writing. After this period, the Processor will make the records anonymous by removing the link to the worker identity, or will delete them entirely if the Controller so instructs. For small teams (fewer than 5 workers on a project), the Controller should consider whether anonymization is sufficient or whether full deletion is required to prevent re-identification.</Li>
           <Li>Handling of erasure requests during the retention period: If a data subject (worker) requests erasure (Art. 17 GDPR) while their work records are within the Controller's retention period, the Controller must assess whether a legal obligation (Art. 17(3)(b)) or other exception applies. The Processor will follow the Controller's written instruction to either (a) retain the records and document the refusal, (b) anonymize the records earlier than scheduled, or (c) delete them. The Controller bears all liability for the decision.</Li>
           <P>
             After the agreement ends:
@@ -303,18 +314,18 @@ export default function DataProcessingAgreement() {
               • Hourly rate and effective dates{'\n'}
               • Time-off records (sick leave, vacation, etc.) including hours, reason, and approval status{'\n'}
               • Device authentication tokens (for secure check-in){'\n'}
-              • IP address and browser information (at signup and consent logging){'\n'}
+              • IP address and technical request data in the server logs of the hosting providers{'\n'}
               • Project messages and photos you send{'\n'}
-              • Your automatic check-in setting (on/off, with timestamp), if you use this optional feature{'\n\n'}
+              • Your automatic check-in and check-out settings (on/off, with timestamp), if you use these optional features{'\n\n'}
               <Text fontType="bold">Purpose:{'\n'}</Text>
-              This data is used for workforce management, payroll calculation, project costing, time-off tracking, and coordination of field work. Your location is only collected when you are checked in to a work session.{'\n\n'}
+              This data is used for workforce management, payroll calculation, project costing, time-off tracking, and coordination of field work. Your location is only collected when you are checked in to a work session. Owners and managers see your position during work sessions and when you arrived at and left each site. [If route replay is switched on for your company: They can also replay your route for a day. Each replay is logged and the log is kept for 12 months.]{'\n\n'}
               <Text fontType="bold">Legal basis:{'\n'}</Text>
               [EMPLOYER TO COMPLETE: Insert your legal basis. Examples:{'\n'}
               • "Performance of your employment contract (GDPR Art. 6(1)(b))"{'\n'}
               • "Legitimate interest in workforce management and payroll (Art. 6(1)(f)), balanced against your rights"{'\n'}
-              • "Legal obligation to record working time under §17 MiLoG and §16 ArbZG (Art. 6(1)(c))"{'\n'}
-              • "§26 BDSG (processing for the employment relationship)"{'\n'}
-              • "Works agreement dated [date] pursuant to §87 BetrVG (if applicable)"{'\n'}
+              • "Legal obligation to record working time (§ 3(2) no. 1 ArbSchG, § 16(2) ArbZG, § 17 MiLoG) (Art. 6(1)(c))"{'\n'}
+              • "Works agreement dated [date] under § 87(1) no. 6 BetrVG (if a works council exists)"{'\n'}
+              • Sick-leave entries (health data): "Art. 9(2)(b) GDPR together with [national rule, in Germany § 26(3) BDSG]"{'\n'}
               • Sweden: "Negotiation with [trade union] under §§11–14 MBL completed on [date]"]{'\n\n'}
               If you have questions about the legal basis, contact [your company's data protection contact].{'\n\n'}
               <Text fontType="bold">Data processor:{'\n'}</Text>
@@ -324,12 +335,12 @@ export default function DataProcessingAgreement() {
               • Supabase (database, authentication, file storage) — EU (Ireland){'\n'}
               • Stripe (payment processing — employer billing only, not your data) — EU and USA, Standard Contractual Clauses{'\n'}
               • Vercel (web hosting) — global edge network, Standard Contractual Clauses{'\n'}
-              • Resend (sending signup confirmation emails) — USA, Standard Contractual Clauses{'\n'}
+              • Resend (account emails to owners and managers) — USA, Standard Contractual Clauses{'\n'}
               • Geoapify (address lookup for project locations) — EU{'\n'}
               • OpenFreeMap, Google Maps, Apple Maps (map display — your location coordinates are NOT sent to these services; they receive only the map area being viewed){'\n\n'}
               A complete list is in Koordinate's Data Processing Agreement at koordinate.app/dpa.{'\n\n'}
               <Text fontType="bold">Transfers outside the EU:{'\n'}</Text>
-              Some of the above providers process technical data (such as your IP address when you access the web platform, or your email address when we send you invitations) on servers in the USA. These transfers are covered by EU Standard Contractual Clauses and, where applicable, the EU-US Data Privacy Framework. Your GPS location data is stored only in the EU (Ireland).{'\n\n'}
+              Some of the above providers process technical data (such as your IP address when you use the app or the web platform) on servers in the USA, and Supabase is a US company. These transfers are covered by EU Standard Contractual Clauses and, where applicable, the EU-US Data Privacy Framework. Your GPS location data is stored only in the EU (Ireland).{'\n\n'}
               <Text fontType="bold">Retention:{'\n'}</Text>
               GPS location data is deleted after 90 days. Work hour records are kept for 6 years after the end of the year in which they were recorded (or a different period based on legal requirements) and are then made anonymous or deleted.{'\n\n'}
               <Text fontType="bold">Your rights:{'\n'}</Text>

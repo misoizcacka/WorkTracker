@@ -11,7 +11,7 @@ import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { disableAutomationOnSignOut } from '../utils/autoCheckIn';
 import * as BackgroundLocation from 'background-location';
-import { deleteSentLocationEvents } from '../db/database';
+import { countUnsentLocalRows, clearLocalDatabase } from '../db/database';
 
 const COMPANY_DETAILS_CACHE_KEY = 'cached_company_details';
 const NETWORK_TIMEOUT_MS = 10000; // 10 second timeout for network calls
@@ -29,7 +29,12 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 // Define the shape of the context value
 interface AuthContextType {
   signIn: (user: User) => void;
-  signOut: () => void;
+  /**
+   * Signs out. On the phone it first tries to send everything still queued; if something could not
+   * be sent (offline), it does NOT sign out and resolves false, so no working time is lost.
+   * force: sign out anyway (only after the company was deleted, when nothing can be uploaded).
+   */
+  signOut: (options?: { force?: boolean }) => Promise<boolean>;
   session: Session | null;
   user: User | null;
   isLoading: boolean;
@@ -464,24 +469,44 @@ export function SessionProvider(props: React.PropsWithChildren<{}>) {
 
   const value: AuthContextType = {
     signIn: (user: User) => { console.log("User signed in:", user); },
-    signOut: async () => {
+    signOut: async (options?: { force?: boolean }) => {
+      if (Platform.OS !== 'web' && !options?.force) {
+        // Everything on the phone is deleted at sign-out (as the worker notice promises), so first
+        // send what is still queued. If something is left (offline), keep the worker signed in.
+        try {
+          await BackgroundLocation.flushPendingEvents(
+            process.env.EXPO_PUBLIC_SUPABASE_URL,
+            process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+          );
+        } catch (err) {
+          console.warn('signOut: sending queued data failed:', err);
+        }
+        let unsent = 0;
+        try {
+          unsent = (await BackgroundLocation.getUnsentCount()) + (await countUnsentLocalRows());
+        } catch (err) {
+          // If we cannot tell, assume something is unsent rather than risk deleting it.
+          console.warn('signOut: counting unsent data failed:', err);
+          unsent = 1;
+        }
+        if (unsent > 0) return false;
+      }
+
       // No automatic check-ins or check-outs for a signed-out worker (or the next person to sign in on this phone).
       await disableAutomationOnSignOut();
       if (Platform.OS !== 'web') {
         // Location is never recorded for someone who is signed out, whichever screen they used.
-        // Then remove location data that already reached the server; unsent points stay and
-        // upload at the next sign-in on this phone.
+        // Then remove everything stored on the phone: points, queues, device keys and logs.
         try {
           await BackgroundLocation.stop();
         } catch (err) {
           console.warn('signOut: stopping background tracking failed:', err);
         }
         try {
-          await BackgroundLocation.purgeLocalData(0);
-          await deleteSentLocationEvents(0);
-          await BackgroundLocation.clearLogs();
+          await BackgroundLocation.signOutCleanup();
+          await clearLocalDatabase();
         } catch (err) {
-          console.warn('signOut: clearing local location data failed:', err);
+          console.warn('signOut: clearing local data failed:', err);
         }
       }
       clearSignedUrlCache();
@@ -510,6 +535,7 @@ export function SessionProvider(props: React.PropsWithChildren<{}>) {
           console.warn('Error clearing SecureStore:', err);
         }
       }
+      return true;
     },
     session,
     user,

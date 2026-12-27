@@ -1,7 +1,6 @@
 import React, { useState, useContext, useMemo, useEffect } from "react";
 import { View, StyleSheet, useWindowDimensions, Pressable, Platform, ScrollView } from 'react-native';
 import moment from "moment";
-import { Image } from '../../../components/SecureImage';
 import { TextInput } from '../../../components/Input';
 import { Text } from "~/components/Themed";
 import AnimatedScreen from "~/components/AnimatedScreen";
@@ -13,11 +12,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { Button } from "~/components/Button";
 import { AssignmentsContext } from "~/context/AssignmentsContext";
 import { CreateProjectModal } from "~/components/CreateProjectModal";
-import { RowActionsMenu } from "~/components/RowActionsMenu";
-import { SkeletonBlock, SkeletonGroup } from "~/components/Skeleton";
+import { SkeletonGroup } from "~/components/Skeleton";
+import { SiteCard, SiteCardSkeleton, siteGridColumns, siteGridStyle, siteCardWidth } from "~/components/SiteCard";
 import { useTranslation } from "react-i18next";
 
 type StatusFilter = 'active' | 'closed' | 'all';
+
 type SortBy = 'newest' | 'alphabetical';
 
 /** A row of options where exactly one is chosen (white with an outline, chosen one primaryMuted). */
@@ -63,16 +63,10 @@ export default function ManagerProjects() {
     loadInitialProjects();
   }, [loadInitialProjects]);
 
-  const getNumColumns = () => {
-    if (width < 640) return 1;
-    if (width < 1024) return 2;
-    if (width < 1440) return 3;
-    return 4;
-  };
-
-  const numColumns = getNumColumns();
+  const numColumns = siteGridColumns(width);
   const itemsPerPage = useMemo(() => {
-    if (numColumns >= 4) return 20;
+    if (numColumns >= 5) return 25;
+    if (numColumns === 4) return 20;
     if (numColumns === 3) return 15;
     if (numColumns === 2) return 12;
     return 10;
@@ -124,25 +118,8 @@ export default function ManagerProjects() {
     return sortedAndFilteredProjects.slice(startIndex, startIndex + itemsPerPage);
   }, [sortedAndFilteredProjects, currentPage, itemsPerPage]);
 
-  const projectCardWidth = useMemo(() => {
-    if (gridWidth <= 0) return undefined;
-    return Math.max(0, (gridWidth - theme.spacing(2) * (numColumns - 1)) / numColumns);
-  }, [gridWidth, numColumns]);
-
-  const gridStyle = useMemo(() => (
-    Platform.OS === 'web'
-      ? {
-          display: 'grid' as any,
-          gridTemplateColumns: `repeat(${numColumns}, minmax(0, 1fr))`,
-          gap: theme.spacing(2),
-          alignContent: 'start',
-        }
-      : null
-  ), [numColumns]);
-
-  const cardWidthStyle = Platform.OS !== 'web' && projectCardWidth
-    ? { width: projectCardWidth }
-    : { width: '100%' as const };
+  const gridStyle = siteGridStyle(numColumns);
+  const cardWidth = siteCardWidth(gridWidth, numColumns);
 
   const handleCreateProject = () => {
     setEditingProject(null);
@@ -157,91 +134,29 @@ export default function ManagerProjects() {
   const renderProjectCard = (item: Project) => {
     const workerCount = workerCountByProject.get(item.id as string)?.size ?? 0;
     const isClosed = item.status === 'closed';
-    const hasPhoto = item.photos && item.photos.length > 0;
-    // Initials fallback: first letters of up to 2 words
-    const initials = item.name
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w: string) => w[0].toUpperCase())
-      .join('');
-
     return (
-      <View key={item.id} style={[styles.cardOuter, cardWidthStyle]}>
-        <Pressable
-          onPress={() => router.push(`/(manager)/projects/${item.id}`)}
-          style={(state: any) => [styles.card, state.hovered && styles.cardHovered]}
-        >
-          <View style={styles.cardBanner}>
-            {hasPhoto ? (
-              <Image source={{ uri: item.photos[0] }} style={[styles.bannerImage, isClosed && styles.bannerClosed]} resizeMode="cover" />
-            ) : (
-              <View style={[styles.bannerFallback, { backgroundColor: item.color || theme.colors.primary }, isClosed && styles.bannerClosed]}>
-                <Text style={styles.bannerInitials} fontType="bold">{initials}</Text>
-              </View>
-            )}
-            {/* Only the unusual state gets a badge. */}
-            {isClosed && (
-              <View style={styles.closedPill}>
-                <Text style={styles.closedPillText} fontType="medium">{t('manager.projects.statusClosed')}</Text>
-              </View>
-            )}
-          </View>
-
-          <View style={styles.cardBody}>
-            <View style={styles.nameRow}>
-              <View style={[styles.colorDot, { backgroundColor: item.color || theme.colors.primary }]} />
-              <Text style={styles.projectName} fontType="bold" numberOfLines={1}>{item.name}</Text>
-              <RowActionsMenu
-                accessibilityLabel={t('manager.employees.moreActions')}
-                actions={[
-                  { key: 'edit', label: t('manager.employees.actionEdit'), icon: 'pencil-outline', onPress: () => handleEditProject(item) },
-                ]}
-              />
-            </View>
-
-            <View style={styles.metaItem}>
-              <Ionicons name="location-outline" size={14} color={item.address ? theme.colors.bodyText : theme.colors.disabledText} />
-              <Text style={[styles.metaText, !item.address && styles.metaEmpty]} fontType="regular" numberOfLines={1}>
-                {item.address || '—'}
-              </Text>
-            </View>
-
-            <View style={styles.cardFooter}>
-              <View style={styles.metaItem}>
-                <Ionicons name="people-outline" size={14} color={theme.colors.bodyText} />
-                <Text style={styles.metaText} fontType="regular">
-                  {workerCount} {workerCount === 1 ? t('manager.projects.worker') : t('manager.projects.workers')}
-                </Text>
-              </View>
-              <Text style={styles.lastModified} fontType="regular">
-                {t('manager.projects.updated', { date: moment(item.lastModified).format('D MMM YYYY') })}
-              </Text>
-            </View>
-          </View>
-        </Pressable>
-      </View>
+      <SiteCard
+        key={item.id}
+        width={cardWidth}
+        name={item.name}
+        color={item.color || theme.colors.primary}
+        imageUri={item.photos && item.photos.length > 0 ? item.photos[0] : null}
+        address={item.address}
+        badge={isClosed ? t('manager.projects.statusClosed') : null}
+        dimmed={isClosed}
+        footerLeft={`${workerCount} ${workerCount === 1 ? t('manager.projects.worker') : t('manager.projects.workers')}`}
+        footerRight={t('manager.projects.updated', { date: moment(item.lastModified).format('D MMM YYYY') })}
+        actionsLabel={t('manager.employees.moreActions')}
+        actions={[{ key: 'edit', label: t('manager.employees.actionEdit'), icon: 'pencil-outline', onPress: () => handleEditProject(item) }]}
+        onPress={() => router.push(`/(manager)/projects/${item.id}`)}
+      />
     );
   };
 
   const skeletonCards = (
     <SkeletonGroup>
-      <View style={[styles.grid, gridStyle as any]}>
-        {Array.from({ length: Math.min(itemsPerPage, numColumns * 2) }).map((_, i) => (
-          <View key={i} style={[styles.cardOuter, cardWidthStyle]}>
-            <View style={styles.card}>
-              <SkeletonBlock height={130} radius={0} />
-              <View style={styles.cardBody}>
-                <SkeletonBlock width="60%" height={14} />
-                <SkeletonBlock width="80%" height={12} />
-                <View style={styles.cardFooter}>
-                  <SkeletonBlock width={70} height={12} />
-                  <SkeletonBlock width={90} height={12} />
-                </View>
-              </View>
-            </View>
-          </View>
-        ))}
+      <View style={[styles.grid, gridStyle]}>
+        {Array.from({ length: numColumns * 2 }).map((_, i) => <SiteCardSkeleton key={i} width={cardWidth} />)}
       </View>
     </SkeletonGroup>
   );
@@ -309,7 +224,7 @@ export default function ManagerProjects() {
             ) : (
               <>
                 <ScrollView style={styles.projectsScrollView} contentContainerStyle={styles.projectsScrollContent}>
-                  <View style={[styles.grid, gridStyle as any]}>
+                  <View style={[styles.grid, gridStyle]}>
                     {paginatedProjects.map(renderProjectCard)}
                   </View>
                 </ScrollView>
@@ -451,100 +366,6 @@ const styles = StyleSheet.create({
         alignContent: 'flex-start',
       },
     }),
-  },
-  // --- Project card ---
-  cardOuter: {
-    ...Platform.select({ native: { marginBottom: theme.spacing(2) } }),
-  },
-  card: {
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.cardBorder,
-    backgroundColor: theme.colors.cardBackground,
-    overflow: 'hidden',
-    ...Platform.select({
-      web: { cursor: 'pointer', transition: 'border-color 0.15s ease, box-shadow 0.15s ease' } as any,
-    }),
-  },
-  cardHovered: {
-    borderColor: theme.colors.borderColor,
-    ...Platform.select({ web: { boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)' } as any }),
-  },
-  cardBanner: {
-    width: '100%',
-    height: 130,
-    position: 'relative',
-  },
-  bannerImage: {
-    width: '100%',
-    height: '100%',
-  },
-  bannerFallback: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bannerClosed: { opacity: 0.5 },
-  bannerInitials: {
-    fontSize: 36,
-    color: 'rgba(255,255,255,0.9)',
-    letterSpacing: 2,
-  },
-  closedPill: {
-    position: 'absolute',
-    top: theme.spacing(1.5),
-    left: theme.spacing(1.5),
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: theme.radius.pill,
-    backgroundColor: 'rgba(0,0,0,0.55)',
-  },
-  closedPillText: { fontSize: theme.fontSizes.xs, color: 'white' },
-  cardBody: {
-    padding: theme.spacing(2),
-    gap: theme.spacing(1),
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing(1),
-    marginRight: -theme.spacing(1), // let the ⋮ button sit closer to the edge
-  },
-  colorDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    flexShrink: 0,
-  },
-  projectName: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.headingText,
-    flex: 1,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.divider,
-    paddingTop: theme.spacing(1),
-    marginTop: theme.spacing(0.5),
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  metaText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    flexShrink: 1,
-  },
-  metaEmpty: { color: theme.colors.disabledText },
-  lastModified: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.disabledText,
   },
   // --- Empty state ---
   emptyState: {

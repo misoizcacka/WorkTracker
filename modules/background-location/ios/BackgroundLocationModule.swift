@@ -78,14 +78,33 @@ public class BackgroundLocationModule: Module {
     }
 
     //  flushPendingEvents 
-    // Manually flush the native SQLite event queue to Supabase.
+    // Manually flush the native queues (auto check-ins, auto check-outs, location events) to
+    // Supabase, one flush at a time. Afterwards sent data older than 7 days is deleted.
     // Called from JS when the app comes to the foreground (same as Android).
-    // supabaseUrl / supabaseKey are optional — stored config is preferred.
+    // supabaseUrl / supabaseKey are optional; stored config is preferred.
     AsyncFunction("flushPendingEvents") { (supabaseUrl: String?, supabaseKey: String?) -> Int in
       return await IOSBackgroundLocationManager.shared.flushPendingEventsFromJS(
         supabaseUrl: supabaseUrl,
         supabaseKey: supabaseKey
       )
+    }
+
+    // Rows the server has not yet accepted or permanently rejected, across all native queues:
+    // location events, auto check-ins and auto check-outs. Rejects if the database can't be read
+    // (never reports 0 then, because 0 lets the app call signOutCleanup()).
+    AsyncFunction("getUnsentCount") { () -> Int in
+      guard let events = LocationDbHelper.shared.unsyncedEventCountOrNil(),
+            let autoRows = AutoCheckInDb.shared.queuedCount() else {
+        throw NSError(domain: "BackgroundLocation", code: 3, userInfo: [NSLocalizedDescriptionKey: "Could not read the native location database."])
+      }
+      return events + autoRows
+    }
+
+    // Sign-out, called by JS only after getUnsentCount() returned 0: stops all tracking and
+    // region monitoring and deletes everything this module stored on the phone (location DB,
+    // auto check-in/out data and settings, device credentials, tracking state, log files).
+    AsyncFunction("signOutCleanup") {
+      await IOSBackgroundLocationManager.shared.signOutCleanup()
     }
 
     //  Authorization helpers 

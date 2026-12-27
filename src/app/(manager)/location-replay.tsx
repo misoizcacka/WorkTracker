@@ -64,19 +64,19 @@ const LocationReplayPage = () => {
       ]} />
       <AnimatedScreen>
       <View style={styles.pageHeader}>
-        <Text style={styles.pageTitle} fontType="bold">Location Replay</Text>
-        <Text style={styles.pageSubtitle}>Review historical worker locations.</Text>
+        <Text style={styles.pageTitle} fontType="bold">{t('manager.locationReplay.title')}</Text>
+        <Text style={styles.pageSubtitle}>{t('manager.locationReplay.subtitle')}</Text>
       </View>
       <View style={styles.mainContentCard}>
         <View style={[styles.mainLayout, !isLargeScreen && styles.mainLayoutStacked]}>
-          <View style={isLargeScreen ? styles.leftPanel : styles.topPanel}>
+          <View style={[styles.panel, isLargeScreen ? styles.leftPanel : styles.topPanel]}>
             <LocationReplayWorkerSelector
               onSelectionChange={handleSelectionChange}
               initialDate={selectedDate}
               initialWorkerId={selectedWorkerId}
             />
           </View>
-          <View style={styles.rightPanel}>
+          <View style={[styles.panel, styles.rightPanel]}>
             <LocationReplayMapOnlyPanel workerId={selectedWorkerId} date={selectedDate} />
           </View>
         </View>
@@ -87,48 +87,30 @@ const LocationReplayPage = () => {
 };
 
 const styles = StyleSheet.create({
+  // Two separate cards on the gray page, like corrections.
   mainContentCard: {
     flex: 1,
-    backgroundColor: theme.colors.cardBackground,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    overflow: 'hidden',
     marginHorizontal: theme.spacing(2),
     marginBottom: theme.spacing(2),
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-      },
-      native: {
-        elevation: 6,
-      },
-    }),
   },
   mainLayout: {
     flex: 1,
     flexDirection: 'row',
+    gap: theme.spacing(2),
   },
   mainLayoutStacked: {
     flexDirection: 'column',
   },
-  leftPanel: {
-    width: 300,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: theme.colors.borderColor,
-    paddingRight: theme.spacing(2),
+  panel: {
+    backgroundColor: theme.colors.cardBackground,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
+    overflow: 'hidden',
   },
-  topPanel: {
-    maxHeight: 280,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.borderColor,
-  },
-  rightPanel: {
-    flex: 1,
-  },
+  leftPanel: { width: 280 },
+  topPanel: { maxHeight: 300 },
+  rightPanel: { flex: 1 },
   pageHeader: {
     paddingVertical: theme.spacing(4),
     paddingHorizontal: theme.spacing(2),

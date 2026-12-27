@@ -1,25 +1,55 @@
 import Foundation
 
 /// Simple file-based logger that mirrors Android's LocationFileLogger.
-/// Writes logs to a rotating file in the app's Documents directory so workers
-/// can export and share them via the diagnostics screen.
+/// Writes logs to a rotating file in Library/Application Support/BackgroundLocation (excluded from
+/// iCloud backups, not visible in the Files app) so workers can export and share them via the
+/// diagnostics screen. Logs older than about 7 days are removed.
 class LocationFileLogger {
   static let shared = LocationFileLogger()
   
   private let maxFileSizeBytes = 2_000_000  // 2MB max
-  private let maxBackupFiles = 1
-  private let logFileName = "location_tracking.log"
-  private var logFileURL: URL
+  private static let logFileName = "location_tracking.log"
+  private static let rotatedFileName = "location_tracking.log.1"
+  /// The current file is rotated once it was created this long ago, the rotated file is deleted
+  /// once it was last written this long ago.
+  private let maxLogAge: TimeInterval = 7 * 24 * 60 * 60
+  /// The age check runs at most this often.
+  private let ageCheckInterval: TimeInterval = 60 * 60
+  private var lastAgeCheckAt: Date?
+  private let logFileURL: URL
+  private let rotatedFileURL: URL
   
   private let queue = DispatchQueue(label: "LocationFileLogger", qos: .utility)
+
+  /// ISO8601DateFormatter is thread-safe; one shared instance instead of one per line.
+  private static let timestampFormatter = ISO8601DateFormatter()
   
   private init() {
-    let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    logFileURL = documentsPath.appendingPathComponent(logFileName)
+    let fileManager = FileManager.default
+    let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+      ?? URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+    var directory = base.appendingPathComponent("BackgroundLocation", isDirectory: true)
+    try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: nil)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? directory.setResourceValues(values)
+
+    logFileURL = directory.appendingPathComponent(LocationFileLogger.logFileName)
+    rotatedFileURL = directory.appendingPathComponent(LocationFileLogger.rotatedFileName)
+
+    // Older builds wrote the logs to Documents (backed up, visible in the Files app): delete them.
+    if let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
+      for name in [LocationFileLogger.logFileName, LocationFileLogger.rotatedFileName] {
+        let oldURL = documents.appendingPathComponent(name)
+        if fileManager.fileExists(atPath: oldURL.path) {
+          try? fileManager.removeItem(at: oldURL)
+        }
+      }
+    }
     
     // Create file if it doesn't exist
-    if !FileManager.default.fileExists(atPath: logFileURL.path) {
-      FileManager.default.createFile(atPath: logFileURL.path, contents: nil)
+    if !fileManager.fileExists(atPath: logFileURL.path) {
+      fileManager.createFile(atPath: logFileURL.path, contents: nil)
     }
   }
   
@@ -60,10 +90,14 @@ class LocationFileLogger {
     return result
   }
   
+  /// The rotated file (older lines) followed by the current file.
   func exportAllLogs() -> String {
     var result = ""
     queue.sync {
-      result = (try? String(contentsOf: logFileURL, encoding: .utf8)) ?? "No logs available"
+      let rotated = (try? String(contentsOf: rotatedFileURL, encoding: .utf8)) ?? ""
+      let current = (try? String(contentsOf: logFileURL, encoding: .utf8)) ?? ""
+      let combined = rotated + current
+      result = combined.isEmpty ? "No logs available" : combined
     }
     return result
   }
@@ -93,13 +127,27 @@ class LocationFileLogger {
   func clearLogs() {
     queue.async { [weak self] in
       guard let self = self else { return }
-      try? FileManager.default.removeItem(at: self.logFileURL)
-      FileManager.default.createFile(atPath: self.logFileURL.path, contents: nil)
+      self.removeLogFiles()
       self.info("LocationFileLogger", "Logs cleared")
+    }
+  }
+
+  /// Sign-out: deletes the current and the rotated log file and waits until they are gone.
+  /// Writes no "cleared" line.
+  func deleteAllLogs() {
+    queue.sync {
+      removeLogFiles()
     }
   }
   
   // MARK: - Private
+
+  /// On `queue`. Deletes both files and starts an empty current file.
+  private func removeLogFiles() {
+    try? FileManager.default.removeItem(at: logFileURL)
+    try? FileManager.default.removeItem(at: rotatedFileURL)
+    FileManager.default.createFile(atPath: logFileURL.path, contents: nil)
+  }
 
   // Numbers with 4+ decimals are coordinates in these logs (distances and accuracy are whole meters).
   // Round them to 2 decimals (~1 km) so the log files don't record a worker's precise movements (GDPR).
@@ -119,13 +167,19 @@ class LocationFileLogger {
   
   private func writeLog(level: String, tag: String, message rawMessage: String) {
     let message = LocationFileLogger.redact(rawMessage)
-    let timestamp = ISO8601DateFormatter().string(from: Date())
+    let timestamp = LocationFileLogger.timestampFormatter.string(from: Date())
     let logLine = "[\(timestamp)] \(level)/\(tag): \(message)\n"
     
     // Also log to console for Xcode debugging
     NSLog("[\(level)/\(tag)] \(message)")
     
     guard let data = logLine.data(using: .utf8) else { return }
+
+    removeOldLogsIfDue()
+
+    if !FileManager.default.fileExists(atPath: logFileURL.path) {
+      FileManager.default.createFile(atPath: logFileURL.path, contents: nil)
+    }
     
     if let fileHandle = try? FileHandle(forWritingTo: logFileURL) {
       fileHandle.seekToEndOfFile()
@@ -136,6 +190,29 @@ class LocationFileLogger {
       rotateIfNeeded()
     }
   }
+
+  /// On `queue`, at most hourly: deletes the rotated file if it was last written more than 7 days
+  /// ago, and rotates the current file if it was created more than 7 days ago.
+  private func removeOldLogsIfDue() {
+    let now = Date()
+    if let last = lastAgeCheckAt, now.timeIntervalSince(last) >= 0, now.timeIntervalSince(last) < ageCheckInterval {
+      return
+    }
+    lastAgeCheckAt = now
+    let fileManager = FileManager.default
+
+    if let attrs = try? fileManager.attributesOfItem(atPath: rotatedFileURL.path),
+       let modified = attrs[.modificationDate] as? Date,
+       now.timeIntervalSince(modified) > maxLogAge {
+      try? fileManager.removeItem(at: rotatedFileURL)
+    }
+
+    if let attrs = try? fileManager.attributesOfItem(atPath: logFileURL.path),
+       let created = attrs[.creationDate] as? Date,
+       now.timeIntervalSince(created) > maxLogAge {
+      rotate()
+    }
+  }
   
   private func rotateIfNeeded() {
     guard let attrs = try? FileManager.default.attributesOfItem(atPath: logFileURL.path),
@@ -143,13 +220,14 @@ class LocationFileLogger {
           fileSize > maxFileSizeBytes else {
       return
     }
-    
-    // Simple rotation: backup current file and create new one
-    let backupURL = logFileURL.deletingPathExtension().appendingPathExtension("log.1")
-    try? FileManager.default.removeItem(at: backupURL)
-    try? FileManager.default.moveItem(at: logFileURL, to: backupURL)
-    FileManager.default.createFile(atPath: logFileURL.path, contents: nil)
-    
+    rotate()
     info("LocationFileLogger", "Log file rotated (exceeded \(maxFileSizeBytes / 1024)KB)")
+  }
+
+  /// On `queue`. Moves the current file to .log.1 (replacing it) and starts a new current file.
+  private func rotate() {
+    try? FileManager.default.removeItem(at: rotatedFileURL)
+    try? FileManager.default.moveItem(at: logFileURL, to: rotatedFileURL)
+    FileManager.default.createFile(atPath: logFileURL.path, contents: nil)
   }
 }

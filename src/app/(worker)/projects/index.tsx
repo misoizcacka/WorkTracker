@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { StyleSheet, ScrollView, View, TouchableOpacity, ActivityIndicator, RefreshControl, Platform } from 'react-native';
+import { StyleSheet, ScrollView, View, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { Text } from '../../../components/Themed';
 import { useRouter } from 'expo-router';
 import { theme } from '../../../theme';
@@ -32,7 +32,6 @@ const AssignmentCard = ({ item, onPress }: { item: AssignmentItem; onPress: (ref
       onPress={() => item.type === 'project' && onPress(item.ref_id)}
       disabled={item.type === 'common_location'}
       activeOpacity={0.8}
-      style={{ transform: [{ scale: 1 }] }}
     >
       <View style={[
         styles.assignmentCard,
@@ -43,7 +42,7 @@ const AssignmentCard = ({ item, onPress }: { item: AssignmentItem; onPress: (ref
             styles.visitDot, 
             visited ? (isActive ? styles.visitDotActive : styles.visitDotVisited) : styles.visitDotUnvisited
           ]}>
-            {visited && <Ionicons name="checkmark" size={12} color="white" />}
+            {visited && <Ionicons name="checkmark" size={12} color={isActive ? theme.statusColors.successText : 'white'} />}
           </View>
 
           <View style={styles.assignmentInfo}>
@@ -51,14 +50,14 @@ const AssignmentCard = ({ item, onPress }: { item: AssignmentItem; onPress: (ref
             {item.address ? (
               <Text style={styles.projectAddress} numberOfLines={1}>{item.address}</Text>
             ) : item.startTime ? (
-              <Text style={styles.projectAddress}>{item.startTime}</Text>
+              <Text style={styles.projectAddress}>{item.startTime.slice(0, 5)}</Text>
             ) : null}
           </View>
 
           <View style={styles.assignmentRight}>
             {isActive && (
               <View style={styles.activePill}>
-                <Text style={styles.activePillText}>{t('worker.projects.active')}</Text>
+                <Text style={styles.activePillText} fontType="medium">{t('worker.projects.active')}</Text>
               </View>
             )}
             {item.type === 'project' && (
@@ -109,12 +108,12 @@ export default function ProjectsScreen() {
       id: assignment.id,
       ref_id: assignment.ref_id,
       type: assignment.type,
-      name: assignment.type === 'project' ? (assignment.project?.name || 'Unnamed Project') : (assignment.location?.name || 'Unnamed Location'),
+      name: assignment.type === 'project' ? (assignment.project?.name || t('worker.projects.unnamedProject')) : (assignment.location?.name || t('worker.projects.unnamedLocation')),
       address: assignment.type === 'project' ? assignment.project?.address : undefined,
       startTime: assignment.start_time || null,
       status: assignment.status,
     }));
-  }, [currentWorkersAssignments]);
+  }, [currentWorkersAssignments, t]);
 
   const handleItemPress = (refId: string) => {
     const item = todaysAssignments.find(a => a.ref_id === refId);
@@ -134,7 +133,7 @@ export default function ProjectsScreen() {
       >
         <View style={styles.header}>
           <Text style={styles.headerTitle} fontType="bold">{t('worker.projects.title')}</Text>
-          <Text style={styles.headerSubtitle}>{moment().format('dddd, MMMM D')}</Text>
+          <Text style={styles.headerSubtitle}>{moment().format('dddd, D MMMM')}</Text>
         </View>
         
         {assignmentsLoading && todaysAssignments.length === 0 ? (
@@ -201,47 +200,39 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: theme.colors.primaryMuted,
+    backgroundColor: theme.colors.cardBackground,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: theme.spacing(2),
   },
   emptyText: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.bodyText,
-    marginTop: 16,
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+    marginBottom: 6,
   },
   emptySubText: {
     fontSize: theme.fontSizes.sm,
-    color: theme.colors.disabledText,
+    color: theme.colors.bodyText,
     textAlign: 'center',
     lineHeight: 20,
   },
   listContainer: {
-    gap: theme.spacing(2),
+    gap: theme.spacing(1.5),
   },
+  // White card with the light outline, like everywhere else.
   assignmentCard: {
     borderRadius: theme.radius.lg,
-    borderWidth: 2,
-    borderColor: theme.colors.borderColor,
+    borderWidth: 1,
+    borderColor: theme.colors.cardBorder,
     backgroundColor: theme.colors.cardBackground,
     overflow: 'hidden',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 2,
-      },
-      android: {
-        elevation: 1,
-      },
-    }),
   },
+  // The place you are working at right now: green, like "Active" on the manager pages.
+  // (Red is kept for errors and for checking out.)
   assignmentCardActive: {
-    borderColor: theme.colors.secondary, // Red outline for active
-    borderWidth: 2,
-    backgroundColor: '#FFF5F5', // Very light red tint
+    borderColor: theme.statusColors.successText,
   },
   cardContent: {
     flexDirection: 'row',
@@ -258,19 +249,12 @@ const styles = StyleSheet.create({
     marginRight: theme.spacing(2),
     flexShrink: 0,
   },
-  visitDotActive: {
-    backgroundColor: theme.colors.secondary, // Red for active
-    borderRadius: 11,
-  },
-  visitDotVisited: {
-    backgroundColor: theme.colors.primary, // Black for completed
-    borderRadius: 11,
-  },
+  visitDotActive: { backgroundColor: theme.statusColors.successBackground },
+  visitDotVisited: { backgroundColor: theme.colors.primary },
   visitDotUnvisited: {
     backgroundColor: 'transparent',
-    borderWidth: 2.5, // Thicker border for better visibility
+    borderWidth: 2,
     borderColor: theme.colors.borderColor,
-    borderRadius: 11,
   },
   assignmentInfo: {
     flex: 1,
@@ -280,7 +264,7 @@ const styles = StyleSheet.create({
     color: theme.colors.headingText,
   },
   projectAddress: {
-    fontSize: theme.fontSizes.xs,
+    fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
     marginTop: 2,
   },
@@ -290,15 +274,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   activePill: {
-    backgroundColor: theme.colors.secondary, // Solid red background
+    backgroundColor: theme.statusColors.successBackground,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: theme.radius.pill,
   },
   activePillText: {
-    color: 'white',
-    fontSize: 11,
-    letterSpacing: 0.3,
-    fontWeight: '500', // Medium weight, not bold
+    color: theme.statusColors.successText,
+    fontSize: theme.fontSizes.xs,
   },
 });

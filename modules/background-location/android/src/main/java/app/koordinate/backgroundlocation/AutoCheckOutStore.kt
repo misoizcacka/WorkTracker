@@ -99,4 +99,11 @@ object AutoCheckOutStore {
     fun saveState(context: Context, state: AutoCheckOutState) {
         prefs(context).edit().putString(KEY_STATE, gson.toJson(state)).apply()
     }
+
+    /** Sign-out: removes the config and the exit detection state. */
+    fun clearAll(context: Context) {
+        synchronized(lock) {
+            prefs(context).edit().clear().commit()
+        }
+    }
 }

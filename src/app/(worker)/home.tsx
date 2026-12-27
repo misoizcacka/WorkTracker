@@ -127,7 +127,8 @@ export default function Home() {
       setLocationPermission(foregroundStatus);
       if (foregroundStatus === 'granted') {
         const { status: backgroundStatus } = await Location.requestBackgroundPermissionsAsync();
-        if (backgroundStatus !== 'granted') {
+        // On iOS "Always" is optional (only automatic check-in needs it), so no warning there.
+        if (backgroundStatus !== 'granted' && Platform.OS !== 'ios') {
           Alert.alert(t('worker.home.backgroundLocationRequired'), t('worker.home.backgroundLocationMsg'), [{ text: t('worker.batteryOptimization.openSettings'), onPress: () => Linking.openSettings() }]);
         }
         await Notifications.requestPermissionsAsync();
@@ -654,8 +655,11 @@ export default function Home() {
         }
       }
 
+      // Android needs background location for the location foreground service to keep running after
+      // a restart. On iOS, "While using" is enough for tracking a session started in the app (the
+      // blue indicator shows it); "Always" is only needed for automatic check-in.
       const { status: bgStatus } = await Location.getBackgroundPermissionsAsync();
-      if (bgStatus !== 'granted') { Alert.alert(t('worker.home.backgroundLocationRequired'), t('worker.home.backgroundLocationMsg')); return; }
+      if (bgStatus !== 'granted' && Platform.OS !== 'ios') { Alert.alert(t('worker.home.backgroundLocationRequired'), t('worker.home.backgroundLocationMsg')); return; }
 
       let currentLocation;
       let checkInIsMock = false;
@@ -935,7 +939,7 @@ export default function Home() {
   const proximityColor = isNearby
     ? theme.colors.success
     : proximityRatio > 0.6
-      ? '#F59E0B'
+      ? theme.colors.warning
       : theme.colors.disabledText;
 
   const circleButtonActive = stableCheckedIn || isNearby;
@@ -957,13 +961,13 @@ export default function Home() {
                 <Text style={styles.syncText} fontType="medium">{t('worker.home.syncing')}</Text>
               </View>
             )}
-            <Text style={styles.dateText}>{moment().format('ddd, MMM D')}</Text>
+            <Text style={styles.dateText}>{moment().format('ddd, D MMM')}</Text>
           </View>
         </View>
 
         {isOffline && (
           <View style={styles.offlineBanner}>
-            <Ionicons name="cloud-offline-outline" size={14} color="#92400E" />
+            <Ionicons name="cloud-offline-outline" size={16} color={theme.statusColors.pendingText} />
             <Text style={styles.offlineBannerText} fontType="medium">
               {stableCheckedIn ? t('worker.home.offlineBannerCheckedIn') : t('worker.home.offlineBanner')}
             </Text>
@@ -972,7 +976,7 @@ export default function Home() {
 
         {isDisabled && (
           <View style={styles.disabledBanner}>
-            <Ionicons name="ban-outline" size={16} color="#991B1B" />
+            <Ionicons name="ban-outline" size={16} color={theme.colors.errorText} />
             <Text style={styles.disabledBannerText} fontType="medium">
               {t('worker.home.accountDisabled', { defaultValue: 'Your account has been disabled. Contact your manager for assistance.' })}
             </Text>
@@ -981,7 +985,7 @@ export default function Home() {
 
         {Platform.OS === 'ios' && stableCheckedIn && trackingGapSeconds !== null && trackingGapSeconds > 600 && (
           <View style={styles.trackingGapBanner}>
-            <Ionicons name="warning-outline" size={14} color="#92400E" />
+            <Ionicons name="warning-outline" size={16} color={theme.statusColors.pendingText} />
             <Text style={styles.trackingGapBannerText} fontType="medium">
               {t('worker.home.trackingPausedBanner', {
                 minutes: Math.round(trackingGapSeconds / 60),
@@ -1013,15 +1017,15 @@ export default function Home() {
                   </Text>
                   {targetProjectLocation && (
                     <TouchableOpacity onPress={handleNavigate} style={styles.navigateBtn} disabled={isDataLoading}>
-                      <Ionicons name="navigate-outline" size={13} color={theme.colors.primary} />
-                      <Text style={styles.navigateBtnText} fontType="bold">{t('worker.home.navigate')}</Text>
+                      <Ionicons name="navigate-outline" size={13} color={theme.colors.headingText} />
+                      <Text style={styles.navigateBtnText} fontType="medium">{t('worker.home.navigate')}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
               )}
               {stableCheckedIn && sessionStartTime && (
                 <Text style={styles.sessionStartText}>
-                  {t('worker.home.sessionStarted', { time: moment(sessionStartTime).format('h:mm A') })}
+                  {t('worker.home.sessionStarted', { time: moment(sessionStartTime).format('HH:mm') })}
                 </Text>
               )}
             </View>
@@ -1038,7 +1042,7 @@ export default function Home() {
 
           {stableCheckedIn && isOnBreak && (
             <View style={styles.breakBanner}>
-              <Ionicons name="cafe-outline" size={16} color="#92400E" />
+              <Ionicons name="cafe-outline" size={16} color={theme.statusColors.pendingText} />
               <Text style={styles.breakBannerText} fontType="medium">
                 {t('worker.home.onBreakBanner', { time: openBreak ? moment(openBreak.start_time).format('HH:mm') : '' })}
               </Text>
@@ -1054,7 +1058,7 @@ export default function Home() {
                 activeOpacity={0.85}
               >
                 {isActuallyProcessing || isTogglingBreak ? (
-                  <ActivityIndicator size="large" color="#fff" />
+                  <ActivityIndicator size="large" color={theme.colors.cardBackground} />
                 ) : stableCheckedIn && isOnBreak ? (
                   <>
                     <Ionicons name="cafe" size={22} color="rgba(255,255,255,0.85)" />
@@ -1086,7 +1090,7 @@ export default function Home() {
                     style={[styles.breakButton, isOnBreak && styles.breakButtonActive, (isTogglingBreak || !breaksLoaded) && { opacity: 0.6 }]}
                     accessibilityRole="button"
                   >
-                    <Ionicons name={isOnBreak ? 'play-circle-outline' : 'cafe-outline'} size={18} color={isOnBreak ? '#fff' : theme.colors.headingText} />
+                    <Ionicons name={isOnBreak ? 'play-circle-outline' : 'cafe-outline'} size={18} color={isOnBreak ? theme.colors.cardBackground : theme.colors.headingText} />
                     <Text style={[styles.breakButtonText, isOnBreak && styles.breakButtonTextActive]} fontType="medium">
                       {isOnBreak ? t('worker.home.endBreak') : t('worker.home.startBreak')}
                     </Text>
@@ -1097,7 +1101,7 @@ export default function Home() {
                   disabled={buttonDisabled || isActuallyProcessing || isTogglingBreak}
                   style={styles.checkOutButton}
                 >
-                  <Ionicons name="stop-circle-outline" size={18} color="#fff" />
+                  <Ionicons name="stop-circle-outline" size={18} color={theme.colors.cardBackground} />
                   <Text style={styles.checkOutButtonText} fontType="regular">{t('worker.home.checkOut')}</Text>
                 </TouchableOpacity>
               </View>
@@ -1132,7 +1136,7 @@ export default function Home() {
               </View>
               {!isNearby && locationReady && (
                 <Text style={styles.proximityHint}>
-                  {`${'Check-in zone'}: ${relevantRadius}m`}
+                  {t('worker.home.checkInZone', { meters: relevantRadius })}
                 </Text>
               )}
             </View>
@@ -1173,6 +1177,8 @@ export default function Home() {
 }
 
 const CIRCLE_SIZE = 200;
+// Darker than theme.colors.warning so white text on it stays readable.
+const BREAK_COLOR = '#D97706';
 
 const styles = StyleSheet.create({
   scrollContent: { paddingBottom: theme.spacing(5), flexGrow: 1 },
@@ -1181,54 +1187,56 @@ const styles = StyleSheet.create({
   syncPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.primaryMuted, borderRadius: theme.radius.pill, paddingHorizontal: 8, paddingVertical: 3, gap: 2 },
   syncText: { fontSize: 11, color: theme.colors.bodyText },
   dateText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
-  offlineBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF7ED', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#FED7AA', paddingHorizontal: theme.spacing(3), paddingVertical: 8, gap: 6 },
-  offlineBannerText: { fontSize: theme.fontSizes.sm, color: '#92400E', flex: 1 },
-  disabledBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FEE2E2', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#FCA5A5', paddingHorizontal: theme.spacing(3), paddingVertical: 10, gap: 8 },
-  disabledBannerText: { fontSize: 14, color: '#991B1B', flex: 1, fontWeight: '500' },
-  trackingGapBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF7ED', borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#FED7AA', paddingHorizontal: theme.spacing(3), paddingVertical: 8, gap: 6 },
-  trackingGapBannerText: { fontSize: theme.fontSizes.sm, color: '#92400E', flex: 1 },
+  offlineBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.warningMuted, borderRadius: theme.radius.md, marginHorizontal: theme.spacing(3), marginBottom: theme.spacing(1.5), paddingHorizontal: theme.spacing(1.5), paddingVertical: 10, gap: 8 },
+  offlineBannerText: { fontSize: theme.fontSizes.sm, color: theme.statusColors.pendingText, flex: 1 },
+  disabledBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.errorBackground, borderRadius: theme.radius.md, marginHorizontal: theme.spacing(3), marginBottom: theme.spacing(1.5), paddingHorizontal: theme.spacing(1.5), paddingVertical: 10, gap: 8 },
+  disabledBannerText: { fontSize: theme.fontSizes.sm, color: theme.colors.errorText, flex: 1 },
+  trackingGapBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.warningMuted, borderRadius: theme.radius.md, marginHorizontal: theme.spacing(3), marginBottom: theme.spacing(1.5), paddingHorizontal: theme.spacing(1.5), paddingVertical: 10, gap: 8 },
+  trackingGapBannerText: { fontSize: theme.fontSizes.sm, color: theme.statusColors.pendingText, flex: 1 },
   homeContent: { paddingHorizontal: theme.spacing(3), gap: theme.spacing(2.5), paddingTop: theme.spacing(1) },
-  projectCard: { backgroundColor: theme.colors.cardBackground, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.borderColor, padding: theme.spacing(2.5) },
-  projectCardLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 },
+  projectCard: { backgroundColor: theme.colors.cardBackground, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.cardBorder, padding: theme.spacing(2) },
+  projectCardLabel: { fontSize: theme.fontSizes.xs, color: theme.colors.bodyText, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 },
   projectNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   projectName: { fontSize: 18, color: theme.colors.headingText, flexShrink: 1 },
-  projectCardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  // Rows inside the white cards are Themed Views, which default to the gray page background.
+  projectCardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, backgroundColor: 'transparent' },
   projectAddress: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText, flex: 1 },
-  navigateBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.primaryMuted, paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radius.pill, marginLeft: 8 },
-  navigateBtnText: { fontSize: theme.fontSizes.sm, color: theme.colors.primary },
+  navigateBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.cardBackground, borderWidth: 1, borderColor: theme.colors.borderColor, paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radius.pill, marginLeft: 8 },
+  navigateBtnText: { fontSize: theme.fontSizes.sm, color: theme.colors.headingText },
   sessionStartText: { fontSize: theme.fontSizes.sm, color: theme.colors.disabledText, marginTop: 4 },
-  emptyProjectCard: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1), backgroundColor: theme.colors.cardBackground, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.borderColor, padding: theme.spacing(2) },
+  emptyProjectCard: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1), backgroundColor: theme.colors.cardBackground, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.cardBorder, padding: theme.spacing(2) },
   emptyProjectText: { fontSize: theme.fontSizes.md, color: theme.colors.disabledText },
   circleSection: { alignItems: 'center', paddingVertical: theme.spacing(2), gap: theme.spacing(2) },
-  circleOuter: { width: CIRCLE_SIZE + 24, height: CIRCLE_SIZE + 24, borderRadius: (CIRCLE_SIZE + 24) / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
-  circleOuterReady: { borderColor: 'rgba(0,0,0,0.15)', backgroundColor: 'rgba(0,0,0,0.04)' },
-  circleOuterCheckedIn: { borderColor: 'rgba(0,0,0,0.1)', backgroundColor: 'rgba(0,0,0,0.04)' },
-  circleOuterFar: { borderColor: theme.colors.borderColor, backgroundColor: 'transparent' },
+  circleOuter: { width: CIRCLE_SIZE + 24, height: CIRCLE_SIZE + 24, borderRadius: (CIRCLE_SIZE + 24) / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  // The halo is a white ring with the card outline, like the cards on this page.
+  circleOuterReady: { borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.cardBackground },
+  circleOuterCheckedIn: { borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.cardBackground },
+  circleOuterFar: { borderColor: theme.colors.cardBorder, backgroundColor: theme.colors.cardBackground },
   circleButton: { width: CIRCLE_SIZE, height: CIRCLE_SIZE, borderRadius: CIRCLE_SIZE / 2, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 6, borderColor: 'rgba(0,0,0,0.08)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 12 },
   circleButtonReady: { backgroundColor: theme.colors.primary, borderColor: 'rgba(255,255,255,0.15)' },
-  circleButtonCheckedIn: { backgroundColor: '#1a1a1a', borderColor: 'rgba(255,255,255,0.1)' },
-  circleButtonFar: { backgroundColor: '#e8e8e8', borderColor: theme.colors.borderColor, shadowOpacity: 0.08, elevation: 4 },
-  circleTimer: { fontSize: 28, color: '#fff', letterSpacing: 1, textAlign: 'center' },
+  circleButtonCheckedIn: { backgroundColor: theme.colors.headingText, borderColor: 'rgba(255,255,255,0.1)' },
+  circleButtonFar: { backgroundColor: theme.colors.cardBorder, borderColor: theme.colors.cardBorder, shadowOpacity: 0.08, elevation: 4 },
+  circleTimer: { fontSize: 28, color: theme.colors.cardBackground, letterSpacing: 1, textAlign: 'center' },
   circleSubLabel: { fontSize: theme.fontSizes.xs, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 1, textAlign: 'center' },
-  circleLabel: { fontSize: theme.fontSizes.lg, color: '#fff', textTransform: 'uppercase', letterSpacing: 1.5, textAlign: 'center', paddingHorizontal: theme.spacing(1) },
+  circleLabel: { fontSize: theme.fontSizes.lg, color: theme.colors.cardBackground, textTransform: 'uppercase', letterSpacing: 1.5, textAlign: 'center', paddingHorizontal: theme.spacing(1) },
   circleLabelDisabled: { color: theme.colors.disabledText },
   checkOutButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.danger, paddingHorizontal: theme.spacing(3), paddingVertical: theme.spacing(1.5), borderRadius: theme.radius.pill },
-  checkOutButtonText: { fontSize: theme.fontSizes.md, color: '#fff' },
+  checkOutButtonText: { fontSize: theme.fontSizes.md, color: theme.colors.cardBackground },
   sessionActionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing(1.5), flexWrap: 'wrap' },
   breakButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.cardBackground, borderWidth: 1, borderColor: theme.colors.borderColor, paddingHorizontal: theme.spacing(3), paddingVertical: theme.spacing(1.5), borderRadius: theme.radius.pill },
-  breakButtonActive: { backgroundColor: '#D97706', borderColor: '#D97706' },
+  breakButtonActive: { backgroundColor: BREAK_COLOR, borderColor: BREAK_COLOR },
   breakButtonText: { fontSize: theme.fontSizes.md, color: theme.colors.headingText },
-  breakButtonTextActive: { color: '#fff' },
+  breakButtonTextActive: { color: theme.colors.cardBackground },
   breakTotalText: { fontSize: theme.fontSizes.sm, color: theme.colors.bodyText },
-  breakBanner: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1), backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FED7AA', borderRadius: theme.radius.lg, paddingHorizontal: theme.spacing(2), paddingVertical: theme.spacing(1.5) },
-  breakBannerText: { flex: 1, fontSize: theme.fontSizes.sm, color: '#92400E', lineHeight: 20 },
+  breakBanner: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing(1), backgroundColor: theme.colors.warningMuted, borderRadius: theme.radius.md, paddingHorizontal: theme.spacing(1.5), paddingVertical: theme.spacing(1.25) },
+  breakBannerText: { flex: 1, fontSize: theme.fontSizes.sm, color: theme.statusColors.pendingText, lineHeight: 20 },
   circleOuterOnBreak: { borderColor: 'rgba(217,119,6,0.35)', backgroundColor: 'rgba(217,119,6,0.08)' },
-  circleButtonOnBreak: { backgroundColor: '#D97706', borderColor: 'rgba(255,255,255,0.15)' },
-  proximityCard: { backgroundColor: theme.colors.cardBackground, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.borderColor, padding: theme.spacing(2), gap: theme.spacing(1.5) },
-  proximityTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  circleButtonOnBreak: { backgroundColor: BREAK_COLOR, borderColor: 'rgba(255,255,255,0.15)' },
+  proximityCard: { backgroundColor: theme.colors.cardBackground, borderRadius: theme.radius.lg, borderWidth: 1, borderColor: theme.colors.cardBorder, padding: theme.spacing(2), gap: theme.spacing(1.5) },
+  proximityTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'transparent' },
   proximityStatusText: { fontSize: theme.fontSizes.md, flex: 1 },
   proximityDistance: { fontSize: 22, letterSpacing: -0.5 },
-  proximityBarTrack: { width: '100%', height: 6, backgroundColor: theme.colors.borderColor, borderRadius: theme.radius.pill, overflow: 'hidden' },
+  proximityBarTrack: { width: '100%', height: 6, backgroundColor: theme.colors.cardBorder, borderRadius: theme.radius.pill, overflow: 'hidden' },
   proximityBarFill: { height: 6, borderRadius: theme.radius.pill, minWidth: 6 },
   proximityHint: { fontSize: theme.fontSizes.xs, color: theme.colors.disabledText },
   loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },

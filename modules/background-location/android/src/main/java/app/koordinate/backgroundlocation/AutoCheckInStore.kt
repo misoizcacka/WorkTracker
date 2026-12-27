@@ -105,6 +105,11 @@ object AutoCheckInStore {
             .apply()
     }
 
+    /** Sign-out: removes everything (enabled flag, config, registered IDs, disabled reason). */
+    fun clearAll(context: Context) {
+        prefs(context).edit().clear().commit()
+    }
+
     /** Why native switched auto check-in off ("location" / "notifications"). Kept until the app clears it. */
     fun disabledReason(context: Context): String? = prefs(context).getString(KEY_DISABLED_REASON, null)
 

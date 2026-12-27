@@ -100,16 +100,42 @@ final class AutoCheckOutStore {
 
   private let defaults = UserDefaults(suiteName: "group.app.koord.tracking") ?? .standard
 
+  /// Decoded config kept in memory: evaluate() and the accuracy checks read it for every fix.
+  /// Only this process writes it; save() and clearAll() update the cache.
+  private let cacheLock = NSLock()
+  private var cachedConfig: AutoCheckOutConfig?
+  private var cacheLoaded = false
+
   var config: AutoCheckOutConfig? {
-    guard let data = defaults.data(forKey: Keys.config) else { return nil }
-    return try? JSONDecoder().decode(AutoCheckOutConfig.self, from: data)
+    cacheLock.lock()
+    defer { cacheLock.unlock() }
+    if !cacheLoaded {
+      cachedConfig = defaults.data(forKey: Keys.config).flatMap { try? JSONDecoder().decode(AutoCheckOutConfig.self, from: $0) }
+      cacheLoaded = true
+    }
+    return cachedConfig
   }
 
   var isEnabled: Bool { config?.enabled == true }
 
   /// Saves the config without the credentials (store those with DeviceAuthenticator first).
   func save(_ config: AutoCheckOutConfig) {
-    defaults.set(try? JSONEncoder().encode(config.withoutCredentials()), forKey: Keys.config)
+    let stripped = config.withoutCredentials()
+    cacheLock.lock()
+    defer { cacheLock.unlock() }
+    defaults.set(try? JSONEncoder().encode(stripped), forKey: Keys.config)
+    cachedConfig = stripped
+    cacheLoaded = true
+  }
+
+  /// Sign-out: removes the config and the detection state.
+  func clearAll() {
+    cacheLock.lock()
+    defer { cacheLock.unlock() }
+    defaults.removeObject(forKey: Keys.config)
+    defaults.removeObject(forKey: Keys.state)
+    cachedConfig = nil
+    cacheLoaded = true
   }
 
   /// Callers hold AutoCheckOutManager's lock.
@@ -149,6 +175,9 @@ final class AutoCheckOutManager {
   /// While a candidate is open, fixes come about once a second (best accuracy): count at most one
   /// per 20 s, so the 3 outside fixes are spread over time.
   private static let candidateEvaluationInterval: TimeInterval = 20
+  /// Best accuracy while a candidate is open, but at most this long after leaving (battery).
+  /// Afterwards the tracking mode's normal accuracy applies again.
+  private static let bestAccuracyLimit: TimeInterval = 10 * 60
   private static let rpcName = "end_work_session_from_device"
   private static let checkedOutNotificationId = "koord.auto.checkout"
   private static let failedNotificationId = "koord.auto.checkout.failed"
@@ -180,6 +209,8 @@ final class AutoCheckOutManager {
   private var confirmingSessionId: String?
   /// Session that already had a check-out row when it was confirmed again.
   private var ignoredSessionId: String?
+  /// The open candidate passed bestAccuracyLimit and the accuracy was set back. In memory only.
+  private var bestAccuracyExpired = false
 
   private init() {}
 
@@ -217,6 +248,7 @@ final class AutoCheckOutManager {
       store.state = state
     }
     lastEvaluatedFixAt = nil
+    bestAccuracyExpired = false
     lock.unlock()
     if hadCandidate {
       IOSBackgroundLocationManager.shared.applyAutoCheckOutAccuracy()
@@ -239,6 +271,7 @@ final class AutoCheckOutManager {
     guard current?.sessionId != sessionId else { return }
     store.state = AutoCheckOutState(sessionId: sessionId, sessionLocalDate: AutoCheckInDb.localDate())
     lastEvaluatedFixAt = nil
+    bestAccuracyExpired = false
   }
 
   /// stop() (manual, remote or automatic check-out): forget the state. Taken under the lock, so a
@@ -247,6 +280,7 @@ final class AutoCheckOutManager {
     lock.lock()
     store.state = nil
     lastEvaluatedFixAt = nil
+    bestAccuracyExpired = false
     lock.unlock()
   }
 
@@ -257,6 +291,15 @@ final class AutoCheckOutManager {
     defer { lock.unlock() }
     guard let state = store.state else { return false }
     return state.sessionId == sessionId && state.hasCandidate
+  }
+
+  /// Best location accuracy wanted: a candidate is open and the worker left less than 10 min ago.
+  var wantsBestAccuracy: Bool {
+    guard store.isEnabled, let sessionId = stateStore.sessionId else { return false }
+    lock.lock()
+    defer { lock.unlock() }
+    guard let state = store.state, state.sessionId == sessionId, let leftAt = state.leftAt else { return false }
+    return Date().timeIntervalSince(leftAt) < Self.bestAccuracyLimit
   }
 
   //  Exit detection 
@@ -314,6 +357,14 @@ final class AutoCheckOutManager {
       state.resetDetection()
     }
 
+    // Best accuracy only for the first 10 min of a candidate: switch back once, then keep evaluating.
+    if let leftAt = state.leftAt, !bestAccuracyExpired,
+       Date().timeIntervalSince(leftAt) >= Self.bestAccuracyLimit {
+      bestAccuracyExpired = true
+      result.candidateChanged = true
+      result.message = "Exit not confirmed within 10 min, back to normal accuracy"
+    }
+
     // While a candidate is open, at most one fix per 20 s (an older fix is skipped too).
     if state.hasCandidate, let last = lastEvaluatedFixAt,
        location.timestamp.timeIntervalSince(last) < Self.candidateEvaluationInterval {
@@ -342,6 +393,7 @@ final class AutoCheckOutManager {
       if state.leftAt == nil {
         state.leftAt = location.timestamp
         state.outsideFixes = 1
+        bestAccuracyExpired = false
         result.candidateChanged = true
         result.message = "Left \(name) (\(Int(distance)) m, accuracy \(Int(accuracy)) m), checking out after 5 min outside"
       } else {

@@ -4,13 +4,16 @@ import { TextInput } from './Input';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Themed';
-import { Card } from './Card';
 import { Button } from './Button';
 import { theme } from '../theme';
 import { useTranslation } from 'react-i18next';
 
 const QUICK_SELECT = [0, 15, 30, 45, 60];
 const DEFAULT_BREAK_MINUTES = 30;
+
+// Bottom sheet: radius.xl with spacing(3) padding, so controls inside get the nested radius (16).
+const SHEET_PADDING = theme.spacing(3);
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, SHEET_PADDING);
 
 interface BreakDurationModalProps {
   visible: boolean;
@@ -35,7 +38,7 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const [inputValue, setInputValue] = useState(String(DEFAULT_BREAK_MINUTES));
-    const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets();
 
   const formatDuration = (minutes: number): string => {
     const hours = Math.floor(minutes / 60);
@@ -77,7 +80,7 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
   const isValid = validationError === null && breakMinutes !== null;
 
   const handleInputChange = (text: string) => {
-    // Strip non-numeric characters â€” only whole numbers allowed
+    // Strip non-numeric characters: only whole numbers allowed
     const cleaned = text.replace(/[^0-9]/g, '');
     setInputValue(cleaned);
   };
@@ -100,22 +103,24 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
       onRequestClose={onCancel}
     >
       <View style={styles.overlay}>
-        <View style={styles.container}>
-          <Card style={styles.card}>
-            {/* Header */}
-            <View style={styles.header}>
-              <View>
-                <Text style={styles.title} fontType="bold">{t('worker.breakDuration.title')}</Text>
-                <Text style={styles.subtitle}>{t('worker.breakDuration.subtitle')}</Text>
-              </View>
-              <TouchableOpacity style={styles.closeButton} onPress={onCancel} disabled={isLoading}>
-                <Ionicons name="close" size={22} color={theme.colors.bodyText} />
-              </TouchableOpacity>
-            </View>
+        <View style={styles.sheet}>
+          <View style={styles.handle} />
 
-            <View style={styles.body}>
-              {/* Numeric input */}
-              <Text style={styles.inputLabel} fontType="bold">{t('worker.breakDuration.inputLabel')}</Text>
+          {/* Header */}
+          <View style={styles.header}>
+            <View style={styles.flex}>
+              <Text style={styles.title} fontType="bold">{t('worker.breakDuration.title')}</Text>
+              <Text style={styles.subtitle}>{t('worker.breakDuration.subtitle')}</Text>
+            </View>
+            <TouchableOpacity style={styles.closeButton} onPress={onCancel} disabled={isLoading}>
+              <Ionicons name="close" size={20} color={theme.colors.bodyText} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.body}>
+            {/* Numeric input */}
+            <View>
+              <Text style={styles.sectionLabel} fontType="bold">{t('worker.breakDuration.inputLabel')}</Text>
               <View style={[styles.inputWrapper, validationError && styles.inputWrapperError]}>
                 <TextInput
                   style={styles.input}
@@ -132,19 +137,21 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
               {validationError ? (
                 <Text style={styles.errorText}>{validationError}</Text>
               ) : null}
+            </View>
 
-              {hasRecordedBreaks ? (
-                <View style={styles.recordedBox}>
-                  <Ionicons name="cafe-outline" size={16} color={theme.colors.bodyText} />
-                  <Text style={styles.recordedText}>
-                    {t('worker.breakDuration.recordedBreaks', { minutes: recordedBreakMinutes, count: recordedBreakCount })}
-                    {breakMinutes !== null && breakMinutes !== startValue ? '\n' + t('worker.breakDuration.changedFromRecorded') : ''}
-                  </Text>
-                </View>
-              ) : null}
+            {hasRecordedBreaks ? (
+              <View style={styles.notice}>
+                <Ionicons name="cafe-outline" size={16} color={theme.colors.iconColor} />
+                <Text style={styles.noticeText}>
+                  {t('worker.breakDuration.recordedBreaks', { minutes: recordedBreakMinutes, count: recordedBreakCount })}
+                  {breakMinutes !== null && breakMinutes !== startValue ? '\n' + t('worker.breakDuration.changedFromRecorded') : ''}
+                </Text>
+              </View>
+            ) : null}
 
-              {/* Quick select */}
-              <Text style={styles.quickLabel} fontType="bold">{t('worker.breakDuration.quickSelect')}</Text>
+            {/* Quick select */}
+            <View>
+              <Text style={styles.sectionLabel} fontType="bold">{t('worker.breakDuration.quickSelect')}</Text>
               <View style={styles.quickRow}>
                 {QUICK_SELECT.map(val => {
                   const isSelected = inputValue === String(val);
@@ -154,6 +161,7 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
                       style={[styles.quickButton, isSelected && styles.quickButtonSelected]}
                       onPress={() => handleQuickSelect(val)}
                       disabled={isLoading}
+                      activeOpacity={0.8}
                     >
                       <Text
                         style={[styles.quickButtonText, isSelected && styles.quickButtonTextSelected]}
@@ -165,59 +173,54 @@ const BreakDurationModal: React.FC<BreakDurationModalProps> = ({
                   );
                 })}
               </View>
+            </View>
 
-              {/* Live summary */}
-              <View style={styles.summary}>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>{t('worker.breakDuration.workedTime')}</Text>
-                  <Text style={styles.summaryValue} fontType="medium">
-                    {formatDuration(workedMinutes)}
-                  </Text>
-                </View>
-                <View style={styles.summaryRow}>
-                  <Text style={styles.summaryLabel}>{t('worker.breakDuration.breakTime')}</Text>
-                  <Text style={styles.summaryValue} fontType="medium">
-                    {breakMinutes !== null && breakMinutes >= 0 ? formatDuration(breakMinutes) : '—'}
-                  </Text>
-                </View>
-                <View style={[styles.summaryRow, styles.summaryRowPayable]}>
-                  <Text style={styles.payableLabel} fontType="bold">{t('worker.breakDuration.payableTime')}</Text>
-                  <Text
-                    style={[
-                      styles.payableValue,
-                      { color: isValid ? theme.colors.primary : theme.colors.disabledText },
-                    ]}
-                    fontType="bold"
-                  >
-                    {isValid && payableMinutes !== null ? formatDuration(payableMinutes) : t('worker.breakDuration.durationHoursMinutes', { hours: 0, minutes: 0 })}
-                  </Text>
-                </View>
+            {/* Live summary */}
+            <View style={styles.summary}>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t('worker.breakDuration.workedTime')}</Text>
+                <Text style={styles.summaryValue}>{formatDuration(workedMinutes)}</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>{t('worker.breakDuration.breakTime')}</Text>
+                <Text style={styles.summaryValue}>
+                  {breakMinutes !== null && breakMinutes >= 0 ? formatDuration(breakMinutes) : '—'}
+                </Text>
+              </View>
+              <View style={[styles.summaryRow, styles.summaryRowPayable]}>
+                <Text style={styles.payableLabel} fontType="bold">{t('worker.breakDuration.payableTime')}</Text>
+                <Text
+                  style={[styles.payableValue, !isValid && styles.payableValueInvalid]}
+                  fontType="bold"
+                >
+                  {isValid && payableMinutes !== null ? formatDuration(payableMinutes) : t('worker.breakDuration.durationHoursMinutes', { hours: 0, minutes: 0 })}
+                </Text>
               </View>
             </View>
+          </View>
 
-            {/* Footer */}
-            <View style={[styles.footer, { paddingBottom: theme.spacing(3) + insets.bottom }]}>
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={onCancel}
-                disabled={isLoading}
-              >
-                <Text style={styles.cancelText} fontType="medium">{t('common.cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.confirmButton, (!isValid || isLoading) && styles.confirmButtonDisabled]}
-                onPress={handleConfirm}
-                disabled={!isValid || isLoading}
-                activeOpacity={0.7}
-              >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="white" />
-                ) : (
-                  <Text style={styles.confirmText} fontType="bold">{t('worker.breakDuration.confirmCheckout')}</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </Card>
+          {/* Footer: checking out is red, like the check-out button */}
+          <View style={[styles.footer, { paddingBottom: SHEET_PADDING + insets.bottom }]}>
+            <Button
+              type="outline"
+              title={t('common.cancel')}
+              onPress={onCancel}
+              disabled={isLoading}
+              radius={INNER_RADIUS}
+              size="lg"
+              style={styles.flex}
+            />
+            <Button
+              type="danger"
+              title={t('worker.breakDuration.confirmCheckout')}
+              onPress={handleConfirm}
+              disabled={!isValid}
+              loading={isLoading}
+              radius={INNER_RADIUS}
+              size="lg"
+              style={styles.confirmButton}
+            />
+          </View>
         </View>
       </View>
     </Modal>
@@ -230,27 +233,33 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'flex-end',
   },
-  container: {
+  sheet: {
     width: '100%',
-  },
-  card: {
-    padding: 0,
-    borderRadius: 0,
     borderTopLeftRadius: theme.radius.xl,
     borderTopRightRadius: theme.radius.xl,
     backgroundColor: theme.colors.cardBackground,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: theme.colors.borderColor,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: theme.colors.divider,
+    marginTop: theme.spacing(1),
+  },
+  flex: {
+    flex: 1,
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'flex-start',
-    padding: theme.spacing(3),
+    gap: theme.spacing(2),
+    paddingHorizontal: SHEET_PADDING,
+    paddingTop: theme.spacing(2),
+    paddingBottom: theme.spacing(2),
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.borderColor,
+    borderBottomColor: theme.colors.divider,
   },
   title: {
     fontSize: theme.fontSizes.lg,
@@ -263,39 +272,41 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     backgroundColor: theme.colors.pageBackground,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
   },
   body: {
-    padding: theme.spacing(3),
-    gap: theme.spacing(2),
+    padding: SHEET_PADDING,
+    gap: theme.spacing(2.5),
   },
-  inputLabel: {
+  // Small section labels, the same as in the other dialogs.
+  sectionLabel: {
     fontSize: theme.fontSizes.xs,
     color: theme.colors.bodyText,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
-    marginBottom: theme.spacing(0.5),
+    marginBottom: theme.spacing(1),
   },
+  // Inputs: light gray with the light outline.
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.pageBackground,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-    borderRadius: theme.radius.md,
+    borderColor: theme.colors.cardBorder,
+    borderRadius: INNER_RADIUS,
     paddingHorizontal: theme.spacing(2),
-    height: 52,
+    height: 56,
   },
   inputWrapperError: {
     borderColor: theme.colors.danger,
   },
   input: {
     flex: 1,
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '600',
     color: theme.colors.headingText,
     height: '100%',
@@ -305,62 +316,54 @@ const styles = StyleSheet.create({
     color: theme.colors.bodyText,
     marginLeft: 8,
   },
-  recordedBox: {
+  errorText: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.danger,
+    marginTop: theme.spacing(0.75),
+  },
+  notice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: theme.spacing(1),
     backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.md,
+    borderRadius: INNER_RADIUS,
     padding: theme.spacing(1.5),
   },
-  recordedText: {
+  noticeText: {
     flex: 1,
     fontSize: theme.fontSizes.sm,
     color: theme.colors.bodyText,
     lineHeight: 20,
   },
-  errorText: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.danger,
-    marginTop: -theme.spacing(1),
-  },
-  quickLabel: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.bodyText,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: theme.spacing(0.5),
-  },
   quickRow: {
     flexDirection: 'row',
     gap: theme.spacing(1),
   },
+  // Choice buttons: white with the outline; the selected one is primaryMuted.
   quickButton: {
     flex: 1,
-    height: 40,
-    borderRadius: theme.radius.md,
+    height: 44,
+    borderRadius: INNER_RADIUS,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: theme.colors.pageBackground,
+    backgroundColor: theme.colors.cardBackground,
     borderWidth: 1,
     borderColor: theme.colors.borderColor,
   },
   quickButtonSelected: {
     backgroundColor: theme.colors.primaryMuted,
-    borderColor: theme.colors.primary,
+    borderColor: theme.colors.primaryMuted,
   },
   quickButtonText: {
     fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
   },
   quickButtonTextSelected: {
-    color: theme.colors.primary,
+    color: theme.colors.headingText,
   },
   summary: {
     backgroundColor: theme.colors.pageBackground,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderRadius: INNER_RADIUS,
     padding: theme.spacing(2),
     gap: theme.spacing(1),
   },
@@ -371,7 +374,7 @@ const styles = StyleSheet.create({
   },
   summaryRowPayable: {
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
+    borderTopColor: theme.colors.divider,
     paddingTop: theme.spacing(1),
     marginTop: theme.spacing(0.5),
   },
@@ -389,49 +392,22 @@ const styles = StyleSheet.create({
   },
   payableValue: {
     fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+  },
+  payableValueInvalid: {
+    color: theme.colors.disabledText,
   },
   footer: {
     flexDirection: 'row',
     gap: theme.spacing(1.5),
-    padding: theme.spacing(3),
+    paddingHorizontal: SHEET_PADDING,
+    paddingTop: theme.spacing(2),
     borderTopWidth: 1,
-    borderTopColor: theme.colors.borderColor,
-  },
-  cancelButton: {
-    flex: 1,
-    height: 50,
-    borderRadius: theme.radius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.borderColor,
-  },
-  cancelText: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.bodyText,
+    borderTopColor: theme.colors.divider,
   },
   confirmButton: {
     flex: 2,
-    height: 50,
-    borderRadius: theme.radius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.danger,
-  },
-  confirmButtonDisabled: {
-    opacity: 0.5,
-  },
-  confirmText: {
-    color: 'white',
-    fontSize: theme.fontSizes.md,
   },
 });
 
 export default BreakDurationModal;
-
-
-
-
-
-
