@@ -11,23 +11,36 @@ import { Card } from '../../components/Card';
 import AnimatedScreen from '../../components/AnimatedScreen';
 import { GuestHeader } from '../../components/GuestHeader';
 import { theme } from '../../theme';
-import { supabase } from '../../utils/supabase';
+import { supabase, openedFromRecoveryLink } from '../../utils/supabase';
 
 const MIN_LENGTH = 10; // same as the Supabase password_min_length setting
+// Give up waiting for the link to be processed after this long and show "link invalid".
+const LINK_TIMEOUT_MS = 10_000;
+// A reset session counts only if the emailed link was opened within this time.
+const RECENT_LINK_SECONDS = 15 * 60;
 
 type LinkState = 'checking' | 'ready' | 'invalid';
 
 /**
  * True only for a session created from a password reset link. The access token says how the
- * user signed in ("amr"); a normal login says "password". This keeps someone who merely sits at
- * an unlocked, logged-in browser from setting a new password through this page.
+ * user signed in ("amr"): a reset link gives "otp" (or "recovery"), a normal login "password".
+ * Together with the type=recovery link check, this keeps someone who merely sits at an
+ * unlocked, logged-in browser from setting a new password through this page.
  */
 function isRecoverySession(accessToken?: string | null): boolean {
   if (!accessToken) return false;
   try {
-    const payload = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    let payload = accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    payload += '='.repeat((4 - (payload.length % 4)) % 4);
     const json = JSON.parse(typeof atob === 'function' ? atob(payload) : Buffer.from(payload, 'base64').toString('utf8'));
-    return Array.isArray(json.amr) && json.amr.some((m: any) => m?.method === 'recovery');
+    // The link must have been used just now: an older email-link session (e.g. from confirming
+    // the address weeks ago) must not be able to set a new password.
+    const nowSeconds = Date.now() / 1000;
+    return Array.isArray(json.amr) && json.amr.some((m: any) =>
+      (m?.method === 'recovery' || m?.method === 'otp')
+      && typeof m?.timestamp === 'number'
+      && nowSeconds - m.timestamp < RECENT_LINK_SECONDS
+    );
   } catch {
     return false;
   }
@@ -64,24 +77,40 @@ export default function ResetPassword() {
       }
     }
 
+    // Without a reset link (type=recovery) this page never lets anyone set a password.
+    if (!openedFromRecoveryLink) {
+      setLinkState('invalid');
+      return;
+    }
+
     let settled = false;
+    const settle = (state: LinkState) => {
+      if (settled) return;
+      settled = true;
+      setLinkState(state);
+    };
+
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY' && isRecoverySession(session?.access_token)) {
-        settled = true;
-        setLinkState('ready');
+      if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && isRecoverySession(session?.access_token)) {
+        settle('ready');
       }
     });
 
     // The link may already have been processed before this screen subscribed.
-    const fallback = setTimeout(async () => {
-      if (settled) return;
+    const check = async () => {
       const { data } = await supabase.auth.getSession();
-      setLinkState(isRecoverySession(data.session?.access_token) ? 'ready' : 'invalid');
-    }, 1500);
+      if (isRecoverySession(data.session?.access_token)) settle('ready');
+    };
+    const first = setTimeout(check, 1500);
+    const second = setTimeout(check, 4000);
+    // Never spin forever: a link that hasn't turned into a recovery session by now is invalid.
+    const giveUp = setTimeout(() => settle('invalid'), LINK_TIMEOUT_MS);
 
     return () => {
       sub.subscription.unsubscribe();
-      clearTimeout(fallback);
+      clearTimeout(first);
+      clearTimeout(second);
+      clearTimeout(giveUp);
     };
   }, []);
 

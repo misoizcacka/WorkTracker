@@ -532,7 +532,10 @@
   "subscriptionSetup": {
     "title": "Uw abonnement bevestigen",
     "description": "Controleer uw abonnementsgegevens voordat u doorgaat naar de betaling.",
-    "proceedToPayment": "Doorgaan naar betaling"
+    "proceedToPayment": "Doorgaan naar betaling",
+    "exclVat": "excl. btw",
+    "vatNote": "Btw wordt bij het afrekenen toegevoegd als die van toepassing is, afhankelijk van uw land en btw-nummer. Stripe toont het eindbedrag voordat u betaalt.",
+    "checkoutFailed": "We konden de betaalpagina niet openen. Probeer het zo opnieuw. Blijft het gebeuren, mail ons dan op info@koordinate.app."
   },
   "landing": {
     "heroPill": "Voor bouw- en buitendienstteams",
@@ -1183,13 +1186,23 @@
       "keepSubscription": "Abonnement behouden"
     },
     "companySetup": {
-      "title": "Bedrijf instellen",
-      "subtitle": "Vertel ons over uw bedrijf.",
+      "title": "Uw bedrijf instellen",
+      "description": "Vul de naam en het land van uw bedrijf in om uw account af te ronden.",
       "companyName": "Bedrijfsnaam",
+      "companyNamePlaceholder": "bijv. De Vries Bouw B.V.",
       "country": "Land",
-      "save": "Opslaan en doorgaan",
-      "saving": "Opslaan...",
-      "searchPlaceholder": "Zoeken..."
+      "countryPlaceholder": "Kies een land",
+      "searchPlaceholder": "Zoeken…",
+      "completeSetup": "Instellen afronden",
+      "loading": "Bedrijfsgegevens laden…",
+      "savedToast": "Bedrijfsgegevens opgeslagen",
+      "errorNameRequired": "Vul de naam van uw bedrijf in.",
+      "errorCountryRequired": "Kies uw land.",
+      "errorNoCompany": "Uw bedrijf is niet gevonden. Log opnieuw in.",
+      "errorLoad": "De bedrijfsgegevens konden niet worden geladen. Laad de pagina opnieuw.",
+      "errorSave": "De bedrijfsgegevens konden niet worden opgeslagen. Probeer het opnieuw.",
+      "signOut": "Uitloggen",
+      "copyright": "© {{year}} Koordinate. Alle rechten voorbehouden."
     },
     "deleteCompany": {
       "dangerTitle": "Gevarenzone",
@@ -1646,5 +1659,14 @@
     "signInFailed": "Uw account is aangemaakt, maar inloggen is mislukt. Vraag uw leidinggevende om een nieuwe uitnodiging.",
     "webOpening": "Koordinate wordt geopend…",
     "webOpeningHint": "Opent de app niet? Installeer hem en open deze uitnodiging opnieuw op uw telefoon."
+  },
+  "onboarding": {
+    "stepOf": "Stap {{current}} van {{total}}",
+    "steps": {
+      "account": "Account",
+      "verify": "E-mail bevestigen",
+      "plan": "Abonnement en betaling",
+      "company": "Bedrijfsgegevens"
+    }
   }
 }

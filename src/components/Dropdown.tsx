@@ -18,9 +18,12 @@ const SIZING_KEYS = [
 ];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function Dropdown(props: DropdownProps<any>) {
+export function Dropdown(props: DropdownProps<any> & {
+  /** Corner radius override, e.g. theme.nestedRadius(...) inside a card. Defaults to the control pill. */
+  radius?: number;
+}) {
   const scale = useControlScale();
-  const { style, placeholderStyle, selectedTextStyle, inputSearchStyle, ...rest } = props;
+  const { style, placeholderStyle, selectedTextStyle, inputSearchStyle, radius, ...rest } = props;
 
   const cleaned = { ...((StyleSheet.flatten(style as any) as Record<string, unknown>) || {}) };
   SIZING_KEYS.forEach((key) => delete cleaned[key]);
@@ -39,7 +42,7 @@ export function Dropdown(props: DropdownProps<any>) {
         cleaned,
         {
           height: scale.md.height,
-          borderRadius: scale.radius,
+          borderRadius: radius ?? scale.radius,
           paddingHorizontal: scale.md.paddingHorizontal,
           paddingVertical: 0,
         },

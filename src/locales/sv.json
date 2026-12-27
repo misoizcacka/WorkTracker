@@ -532,7 +532,10 @@
   "subscriptionSetup": {
     "title": "Bekräfta din plan",
     "description": "Granska dina prenumerationsuppgifter innan du fortsätter till betalning.",
-    "proceedToPayment": "Fortsätt till betalning"
+    "proceedToPayment": "Fortsätt till betalning",
+    "exclVat": "exkl. moms",
+    "vatNote": "Moms läggs till i kassan när den gäller, beroende på land och momsregistreringsnummer. Stripe visar slutbeloppet innan du betalar.",
+    "checkoutFailed": "Vi kunde inte öppna betalningssidan. Försök igen om en stund. Om det fortsätter, kontakta oss på info@koordinate.app."
   },
   "landing": {
     "heroPill": "För bygg- och fältteam",
@@ -1182,13 +1185,23 @@
       "keepSubscription": "Behåll prenumerationen"
     },
     "companySetup": {
-      "title": "Konfigurera ditt foretag",
-      "subtitle": "Beratta om ditt foretag.",
-      "companyName": "Foretagsnamn",
+      "title": "Konfigurera ditt företag",
+      "description": "Ange företagets namn och land för att slutföra kontot.",
+      "companyName": "Företagsnamn",
+      "companyNamePlaceholder": "t.ex. Andersson Bygg AB",
       "country": "Land",
-      "save": "Spara och fortsatt",
-      "saving": "Sparar...",
-      "searchPlaceholder": "Sök..."
+      "countryPlaceholder": "Välj ett land",
+      "searchPlaceholder": "Sök…",
+      "completeSetup": "Slutför",
+      "loading": "Läser in företagsuppgifter…",
+      "savedToast": "Företagsuppgifterna har sparats",
+      "errorNameRequired": "Ange företagets namn.",
+      "errorCountryRequired": "Välj ditt land.",
+      "errorNoCompany": "Ditt företag hittades inte. Logga in igen.",
+      "errorLoad": "Företagsuppgifterna kunde inte läsas in. Ladda om sidan.",
+      "errorSave": "Företagsuppgifterna kunde inte sparas. Försök igen.",
+      "signOut": "Logga ut",
+      "copyright": "© {{year}} Koordinate. Alla rättigheter förbehållna."
     },
     "deleteCompany": {
       "dangerTitle": "Farozon",
@@ -1645,5 +1658,14 @@
     "signInFailed": "Ditt konto skapades, men inloggningen misslyckades. Be din chef om en ny inbjudan.",
     "webOpening": "Öppnar Koordinate…",
     "webOpeningHint": "Om appen inte öppnas, installera den och öppna inbjudan igen på telefonen."
+  },
+  "onboarding": {
+    "stepOf": "Steg {{current}} av {{total}}",
+    "steps": {
+      "account": "Konto",
+      "verify": "Bekräfta e-post",
+      "plan": "Plan och betalning",
+      "company": "Företagsuppgifter"
+    }
   }
 }

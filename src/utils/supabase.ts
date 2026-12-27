@@ -5,6 +5,16 @@ import { Platform } from 'react-native';
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
+/**
+ * True if the page was opened from a password reset email (Supabase adds type=recovery to the
+ * link). Read before the client below processes and removes the tokens from the URL.
+ */
+export const openedFromRecoveryLink: boolean = (() => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, '') + '&' + window.location.search.replace(/^\?/, ''));
+  return params.get('type') === 'recovery';
+})();
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,

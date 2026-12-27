@@ -532,7 +532,10 @@
   "subscriptionSetup": {
     "title": "Confirmar su plan",
     "description": "Revise los detalles de su suscripción antes de proceder al pago.",
-    "proceedToPayment": "Proceder al pago"
+    "proceedToPayment": "Proceder al pago",
+    "exclVat": "IVA no incluido",
+    "vatNote": "El IVA se añade al pagar cuando corresponda, según su país y su número de IVA. Stripe muestra el importe final antes del pago.",
+    "checkoutFailed": "No pudimos abrir la página de pago. Inténtelo de nuevo en un momento. Si sigue ocurriendo, escríbanos a info@koordinate.app."
   },
   "landing": {
     "heroPill": "Para equipos de construcción y servicios en campo",
@@ -1183,13 +1186,23 @@
       "keepSubscription": "Mantener suscripción"
     },
     "companySetup": {
-      "title": "Configurar su empresa",
-      "subtitle": "Cuentenos sobre su empresa.",
+      "title": "Configure su empresa",
+      "description": "Indique el nombre y el país de su empresa para terminar de configurar su cuenta.",
       "companyName": "Nombre de la empresa",
-      "country": "Pais",
-      "save": "Guardar y continuar",
-      "saving": "Guardando...",
-      "searchPlaceholder": "Buscar..."
+      "companyNamePlaceholder": "p. ej. Construcciones García S.L.",
+      "country": "País",
+      "countryPlaceholder": "Seleccione un país",
+      "searchPlaceholder": "Buscar…",
+      "completeSetup": "Completar configuración",
+      "loading": "Cargando los datos de la empresa…",
+      "savedToast": "Datos de la empresa guardados",
+      "errorNameRequired": "Introduzca el nombre de su empresa.",
+      "errorCountryRequired": "Seleccione su país.",
+      "errorNoCompany": "No se encontró su empresa. Vuelva a iniciar sesión.",
+      "errorLoad": "No se pudieron cargar los datos de la empresa. Recargue la página.",
+      "errorSave": "No se pudieron guardar los datos de la empresa. Inténtelo de nuevo.",
+      "signOut": "Cerrar sesión",
+      "copyright": "© {{year}} Koordinate. Todos los derechos reservados."
     },
     "deleteCompany": {
       "dangerTitle": "Zona de peligro",
@@ -1647,5 +1660,14 @@
     "signInFailed": "Su cuenta se ha creado, pero no se pudo iniciar sesión. Pida una nueva invitación a su responsable.",
     "webOpening": "Abriendo Koordinate…",
     "webOpeningHint": "Si la app no se abre, instálela y vuelva a abrir esta invitación en su teléfono."
+  },
+  "onboarding": {
+    "stepOf": "Paso {{current}} de {{total}}",
+    "steps": {
+      "account": "Cuenta",
+      "verify": "Verificar correo",
+      "plan": "Plan y pago",
+      "company": "Datos de la empresa"
+    }
   }
 }

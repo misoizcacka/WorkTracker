@@ -544,7 +544,10 @@
   "subscriptionSetup": {
     "title": "Potvrdite svoj plan",
     "description": "Pregledajte detalje pretplate pre prelaska na plaćanje.",
-    "proceedToPayment": "Nastavi sa plaćanjem"
+    "proceedToPayment": "Nastavi sa plaćanjem",
+    "exclVat": "bez PDV-a",
+    "vatNote": "PDV se dodaje pri plaćanju kada se primenjuje, u zavisnosti od zemlje i PDV broja. Stripe prikazuje konačan iznos pre plaćanja.",
+    "checkoutFailed": "Stranica za plaćanje nije mogla da se otvori. Pokušajte ponovo za trenutak. Ako se problem ponavlja, pišite nam na info@koordinate.app."
   },
   "manager": {
     "sidebar": {
@@ -1252,16 +1255,23 @@
       "keepSubscription": "Zadrži pretplatu"
     },
     "companySetup": {
-      "title": "Podešavanje kompanije",
-      "description": "Finalizujte detalje kompanije da biste započeli sa svojim nalogom.",
-      "companyName": "Naziv kompanije *",
-      "companyNamePlaceholder": "npr. Koordinate Tech",
-      "country": "Država *",
-      "countryPlaceholder": "Izaberite državu",
-      "searchPlaceholder": "Pretraži...",
+      "title": "Podesite svoju firmu",
+      "description": "Unesite naziv i zemlju firme da biste završili podešavanje naloga.",
+      "companyName": "Naziv firme",
+      "companyNamePlaceholder": "npr. Gradnja Petrović d.o.o.",
+      "country": "Zemlja",
+      "countryPlaceholder": "Izaberite zemlju",
+      "searchPlaceholder": "Pretraga…",
       "completeSetup": "Završi podešavanje",
-      "loading": "Učitavanje informacija o kompaniji...",
-      "copyright": "© {{year}} Koordinate. Sva prava zadržana"
+      "loading": "Učitavanje podataka o firmi…",
+      "savedToast": "Podaci o firmi su sačuvani",
+      "errorNameRequired": "Unesite naziv firme.",
+      "errorCountryRequired": "Izaberite zemlju.",
+      "errorNoCompany": "Vaša firma nije pronađena. Prijavite se ponovo.",
+      "errorLoad": "Podaci o firmi nisu mogli da se učitaju. Osvežite stranicu.",
+      "errorSave": "Podaci o firmi nisu mogli da se sačuvaju. Pokušajte ponovo.",
+      "signOut": "Odjavi se",
+      "copyright": "© {{year}} Koordinate. Sva prava zadržana."
     },
     "dailyDetails": {
       "mockLocationTitle": "Otkrivena moguća lažna GPS lokacija",
@@ -1661,5 +1671,14 @@
     "signInFailed": "Nalog je napravljen, ali prijava nije uspela. Zamolite menadžera za novu pozivnicu.",
     "webOpening": "Otvaramo Koordinate…",
     "webOpeningHint": "Ako se aplikacija ne otvori, instalirajte je i ponovo otvorite ovu pozivnicu na telefonu."
+  },
+  "onboarding": {
+    "stepOf": "Korak {{current}} od {{total}}",
+    "steps": {
+      "account": "Nalog",
+      "verify": "Potvrda emaila",
+      "plan": "Paket i plaćanje",
+      "company": "Podaci o firmi"
+    }
   }
 }

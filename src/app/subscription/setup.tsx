@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, Platform, Dimensions, Image, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, StyleSheet, ScrollView, Platform, Dimensions, TouchableOpacity, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { TextInput } from '../../components/Input';
 import { Text } from '../../components/Themed';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
 import { theme } from '../../theme';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../context/AuthContext';
 import { setStorageItemAsync } from '../../hooks/useStorageState';
 import { supabase } from '../../utils/supabase';
 import AnimatedScreen from '../../components/AnimatedScreen';
-import { Logo } from '~/components/Logo';
 import { GuestHeader } from '~/components/GuestHeader';
+import { SkeletonGroup, SkeletonBlock } from '../../components/Skeleton';
+import { OnboardingLayout } from '../../components/OnboardingSteps';
 
 const { width } = Dimensions.get('window');
 const isLargeScreen = width > 900;
@@ -20,6 +21,11 @@ const isLargeScreen = width > 900;
 // Define pricing constants from pricing page
 const BASE_MONTHLY_FEE = 10; // EUR
 const PRICE_PER_WORKER = 6; // EUR
+const MAX_WORKERS = 500; // same limit as the manage-subscription page
+
+// Card: radius.xl with spacing(3) padding, so the fields, boxes and button get the nested radius (16).
+const CARD_PADDING = theme.spacing(3);
+const INNER_RADIUS = theme.nestedRadius(theme.radius.xl, CARD_PADDING);
 
 export default function SubscriptionSetupPage() {
   const { t } = useTranslation();
@@ -45,7 +51,7 @@ export default function SubscriptionSetupPage() {
   };
 
   const handleIncrementWorkers = () => {
-    setNumWorkers(prev => (parseInt(prev || '0') + 1).toString());
+    setNumWorkers(prev => Math.min(MAX_WORKERS, parseInt(prev || '0') + 1).toString());
   };
 
   const handleCancel = async () => {
@@ -103,7 +109,7 @@ export default function SubscriptionSetupPage() {
       });
 
       if (funcError) {
-        console.error('create-checkout-session failed:', funcError);
+        console.warn('create-checkout-session failed:', funcError);
         throw funcError;
       }
 
@@ -125,17 +131,41 @@ export default function SubscriptionSetupPage() {
         throw new Error('Checkout session did not return a payment URL.');
       }
     } catch (err: any) {
-      console.error('create-checkout-session threw unexpectedly:', err);
-      setError(err.message || t('errors.unexpectedError'));
+      // Details stay in the console; the customer always sees the same plain message.
+      console.warn('create-checkout-session threw unexpectedly:', err);
+      setError(t('subscriptionSetup.checkoutFailed'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  // While the new company is being created: the page's own header and a gray outline of the
+  // title and pricing card, so the page doesn't jump from a spinner to the real layout.
   if (isResolvingCompanyContext) {
     return (
-      <View style={styles.fullscreenLoading}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={styles.container}>
+        <GuestHeader variant="content" noMenu />
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <SkeletonGroup>
+            <OnboardingLayout step="plan">
+            <View style={styles.mainContent}>
+              <SkeletonBlock width={280} height={isLargeScreen ? 36 : 28} radius={theme.radius.sm} style={styles.skeletonTitle} />
+              <SkeletonBlock width={340} height={16} style={styles.skeletonLine} />
+              <SkeletonBlock width={260} height={16} style={styles.skeletonDescriptionEnd} />
+              <View style={[styles.pricingCard, styles.skeletonCard]}>
+                <SkeletonBlock width={160} height={20} />
+                <SkeletonBlock width={140} height={40} style={styles.skeletonGap} />
+                <SkeletonBlock width={180} height={14} style={styles.skeletonGap} />
+                <SkeletonBlock width="100%" height={1} style={styles.skeletonDivider} />
+                <SkeletonBlock width={200} height={14} />
+                <SkeletonBlock width={220} height={44} radius={theme.radius.pill} style={styles.skeletonGap} />
+                <SkeletonBlock width="100%" height={18} style={styles.skeletonGapLarge} />
+                <SkeletonBlock width="100%" height={52} radius={theme.radius.pill} style={styles.skeletonGapLarge} />
+              </View>
+            </View>
+            </OnboardingLayout>
+          </SkeletonGroup>
+        </ScrollView>
       </View>
     );
   }
@@ -148,78 +178,105 @@ export default function SubscriptionSetupPage() {
     )
   }
 
+  const workerCount = parseInt(numWorkers || '0');
+
   return (
     <AnimatedScreen>
       <View style={styles.container}>
         <GuestHeader variant="content" noMenu />
 
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          <OnboardingLayout step="plan">
           <View style={styles.mainContent}>
             <Text style={styles.title} fontType="bold">{t('subscriptionSetup.title', 'Confirm Your Plan')}</Text>
-            <Text style={styles.description} fontType="regular">
+            <Text style={styles.description}>
               {t('subscriptionSetup.description', 'Review your subscription details before proceeding to payment.')}
             </Text>
 
-            {error && (
-              <View style={styles.errorContainer}>
-                <Text style={styles.errorText} fontType="regular">{error}</Text>
-              </View>
-            )}
-
-            <Card style={styles.pricingCard}>
+            <View style={styles.pricingCard}>
               <Text style={styles.pricingCardTitle} fontType="bold">{t('pricing.singlePlanTitle')}</Text>
-              
+
               <View style={styles.feeContainer}>
                 <Text style={styles.pricingCardBaseFee} fontType="bold">{BASE_MONTHLY_FEE} {t('common.currency')}</Text>
-                <Text style={styles.perMonth} fontType="regular">/ {t('common.month')}</Text>
+                <Text style={styles.perMonth}>/ {t('common.month')}</Text>
               </View>
-              
-              <Text style={styles.pricingCardPerWorker} fontType="regular">
+              <Text style={styles.pricingCardPerWorker}>
                 + {PRICE_PER_WORKER} {t('common.currency')} / {t('pricing.workerPerMonth')}
               </Text>
-              
+
               <View style={styles.divider} />
 
-              <Text style={styles.calculatorLabel} fontType="medium">{t('pricing.howManyWorkers')}</Text>
+              <Text style={styles.calculatorLabel} fontType="bold">{t('pricing.howManyWorkers')}</Text>
               <View style={styles.workerInputGroup}>
-                <TouchableOpacity onPress={handleDecrementWorkers} style={styles.workerButton}>
-                  <Text style={styles.workerButtonText} fontType="bold">-</Text>
+                <TouchableOpacity
+                  onPress={handleDecrementWorkers}
+                  disabled={workerCount <= 1}
+                  style={[styles.workerButton, workerCount <= 1 && styles.workerButtonDisabled]}
+                  accessibilityRole="button"
+                  accessibilityLabel="-"
+                >
+                  <Ionicons name="remove" size={20} color={theme.colors.headingText} />
                 </TouchableOpacity>
-                <TextInput
-                  style={styles.calculatorInput}
-                  keyboardType="numeric"
-                  value={numWorkers}
-                  onChangeText={(text) => setNumWorkers(text.replace(/[^0-9]/g, ''))}
-                  placeholder="e.g., 10"
-                  placeholderTextColor={theme.colors.disabledText}
-                />
-                <TouchableOpacity onPress={handleIncrementWorkers} style={styles.workerButton}>
-                  <Text style={styles.workerButtonText} fontType="bold">+</Text>
+                <View style={styles.calculatorBox}>
+                  <TextInput
+                    style={styles.calculatorInput}
+                    keyboardType="number-pad"
+                    value={numWorkers}
+                    onChangeText={(text) => {
+                      const digits = text.replace(/[^0-9]/g, '');
+                      setNumWorkers(digits === '' ? '' : Math.min(MAX_WORKERS, parseInt(digits)).toString());
+                    }}
+                    onBlur={() => { if (!numWorkers || workerCount < 1) setNumWorkers('1'); }}
+                    maxLength={3}
+                    selectTextOnFocus
+                    accessibilityLabel={t('pricing.howManyWorkers')}
+                  />
+                </View>
+                <TouchableOpacity
+                  onPress={handleIncrementWorkers}
+                  disabled={workerCount >= MAX_WORKERS}
+                  style={[styles.workerButton, workerCount >= MAX_WORKERS && styles.workerButtonDisabled]}
+                  accessibilityRole="button"
+                  accessibilityLabel="+"
+                >
+                  <Ionicons name="add" size={20} color={theme.colors.headingText} />
                 </TouchableOpacity>
               </View>
 
+              <View style={styles.costDivider} />
               <View style={styles.costBreakdown}>
-                <Text style={styles.estimatedCostLabel} fontType="regular">{t('pricing.estimatedMonthlyCost')}</Text>
-                <Text style={styles.estimatedCostValue} fontType="bold">{estimatedCost} {t('common.currency')}</Text>
+                <Text style={styles.estimatedCostLabel}>{t('pricing.estimatedMonthlyCost')}</Text>
+                <View style={styles.costValueColumn}>
+                  <Text style={styles.estimatedCostValue} fontType="bold">{estimatedCost} {t('common.currency')}</Text>
+                  <Text style={styles.vatShort}>{t('subscriptionSetup.exclVat')}</Text>
+                </View>
               </View>
+              {/* Same rule as the pricing FAQ: net prices, VAT added at checkout where it applies. */}
+              <Text style={styles.vatNote}>{t('subscriptionSetup.vatNote')}</Text>
 
-              <Button size="lg"
+              {error ? (
+                <View style={styles.errorBox}>
+                  <Ionicons name="alert-circle-outline" size={16} color={theme.colors.errorText} />
+                  <Text style={styles.errorText}>{error}</Text>
+                </View>
+              ) : null}
+
+              <Button
+                size="lg"
+                title={t('subscriptionSetup.proceedToPayment', 'Proceed to Payment')}
                 onPress={handleContinue}
-                disabled={isSubmitting}
+                loading={isSubmitting}
+                disabled={isSubmitting || workerCount < 1}
+                radius={INNER_RADIUS}
                 style={styles.ctaButton}
-              >
-                 {isSubmitting ? (
-                   <ActivityIndicator color="#fff" />
-                 ) : (
-                   <Text style={styles.ctaButtonText} fontType="regular">{t('subscriptionSetup.proceedToPayment', 'Proceed to Payment')}</Text>
-                 )}
-              </Button>
+              />
 
-              <TouchableOpacity onPress={handleCancel} style={styles.cancelButton}>
-                <Text style={styles.cancelButtonText} fontType="regular">{t('common.cancel', 'Cancel')}</Text>
+              <TouchableOpacity onPress={handleCancel} disabled={isSubmitting} style={styles.cancelButton}>
+                <Text style={styles.cancelButtonText}>{t('common.cancel', 'Cancel')}</Text>
               </TouchableOpacity>
-            </Card>
+            </View>
           </View>
+          </OnboardingLayout>
         </ScrollView>
       </View>
     </AnimatedScreen>
@@ -243,148 +300,181 @@ const styles = StyleSheet.create({
     maxWidth: 600,
     alignSelf: 'center',
   },
+  // Loading outline: same sizes as the real title, text and pricing card.
+  skeletonTitle: { marginBottom: theme.spacing(2) },
+  skeletonLine: { marginBottom: theme.spacing(1) },
+  skeletonDescriptionEnd: { marginBottom: theme.spacing(4) },
+  skeletonCard: { gap: 0 },
+  skeletonGap: { marginTop: theme.spacing(1.5) },
+  skeletonGapLarge: { marginTop: theme.spacing(3) },
+  skeletonDivider: { marginVertical: theme.spacing(3) },
   title: {
-    fontSize: isLargeScreen ? 36 : 28,
+    fontSize: isLargeScreen ? 32 : 26,
     color: theme.colors.headingText,
     textAlign: 'center',
     marginBottom: theme.spacing(1),
   },
   description: {
-    fontSize: 16,
+    fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
     textAlign: 'center',
-    marginBottom: theme.spacing(5),
-    maxWidth: 400,
+    lineHeight: 21,
+    marginBottom: theme.spacing(4),
+    maxWidth: 420,
   },
+  // White card with the light outline, like the other onboarding pages.
   pricingCard: {
     width: '100%',
-    maxWidth: 450,
+    maxWidth: 440,
     backgroundColor: theme.colors.cardBackground,
     borderRadius: theme.radius.xl,
-    padding: theme.spacing(5),
+    padding: CARD_PADDING,
     borderWidth: 1,
-    borderColor: theme.colors.borderColor,
+    borderColor: theme.colors.cardBorder,
     alignItems: 'center',
-    ...Platform.select({
-      web: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 20,
-      },
-      native: {
-        elevation: 10,
-      },
-    }),
   },
+  // Small section label, the same as in the dialogs.
   pricingCardTitle: {
-    fontSize: 20,
-    color: theme.colors.primary,
-    marginBottom: theme.spacing(3),
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 0.8,
+    marginTop: theme.spacing(1),
+    marginBottom: theme.spacing(1.5),
   },
   feeContainer: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginBottom: theme.spacing(0.5),
   },
   pricingCardBaseFee: {
-    fontSize: 48,
+    fontSize: 44,
     color: theme.colors.headingText,
   },
   perMonth: {
-    fontSize: 18,
+    fontSize: theme.fontSizes.lg,
     color: theme.colors.bodyText,
     marginLeft: 4,
   },
   pricingCardPerWorker: {
-    fontSize: 16,
+    fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
-    marginBottom: theme.spacing(4),
+    marginTop: theme.spacing(0.5),
   },
   divider: {
     width: '100%',
     height: 1,
-    backgroundColor: theme.colors.borderColor,
-    marginBottom: theme.spacing(4),
+    backgroundColor: theme.colors.divider,
+    marginVertical: theme.spacing(3),
   },
   calculatorLabel: {
-    fontSize: 14,
-    color: theme.colors.headingText,
-    marginBottom: theme.spacing(2),
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: theme.spacing(1.5),
   },
   workerInputGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
-    marginBottom: theme.spacing(4),
     justifyContent: 'center',
+    gap: theme.spacing(1),
+    marginBottom: theme.spacing(2.5),
   },
+  // Same stepper as manage-subscription: rounded white buttons with the outline.
   workerButton: {
-    backgroundColor: theme.colors.background,
-    borderColor: theme.colors.borderColor,
+    width: 44,
+    height: 44,
+    borderRadius: INNER_RADIUS,
+    backgroundColor: theme.colors.cardBackground,
     borderWidth: 1,
-    borderRadius: theme.radius.lg,
-    width: 48,
-    height: 48,
+    borderColor: theme.colors.borderColor,
     justifyContent: 'center',
     alignItems: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } as any }),
   },
-  workerButtonText: {
-    color: theme.colors.headingText,
-    fontSize: 20,
+  workerButtonDisabled: {
+    opacity: 0.4,
   },
+  calculatorBox: {
+    minWidth: 64,
+    alignItems: 'center',
+  },
+  // Borderless, so the Input component keeps the size and font set here.
   calculatorInput: {
-    flex: 1,
-    maxWidth: 100,
-    height: 48,
-    borderColor: theme.colors.borderColor,
-    borderWidth: 1,
-    borderRadius: theme.radius.lg,
-    paddingHorizontal: theme.spacing(2),
-    fontSize: 18,
+    width: 72,
+    height: 44,
+    fontSize: 28,
+    fontFamily: theme.font.bold,
     color: theme.colors.headingText,
     textAlign: 'center',
-    marginHorizontal: theme.spacing(2),
-    backgroundColor: theme.colors.background,
+    ...Platform.select({ web: { outlineWidth: 0 } as any }),
+  },
+  costDivider: {
+    width: '100%',
+    height: 1,
+    backgroundColor: theme.colors.divider,
+    marginBottom: theme.spacing(2.5),
   },
   costBreakdown: {
     width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: theme.colors.pageBackground,
-    padding: theme.spacing(2.5),
-    borderRadius: theme.radius.lg,
-    marginBottom: theme.spacing(4),
+    gap: theme.spacing(2),
+    marginBottom: theme.spacing(3),
   },
   estimatedCostLabel: {
-    fontSize: 14,
-    color: theme.colors.bodyText,
+    fontSize: theme.fontSizes.md,
+    color: theme.colors.headingText,
+    flexShrink: 1,
   },
   estimatedCostValue: {
-    fontSize: 24,
-    color: theme.colors.primary,
+    fontSize: theme.fontSizes.xl,
+    color: theme.colors.headingText,
+  },
+  costValueColumn: {
+    alignItems: 'flex-end',
+  },
+  vatShort: {
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    marginTop: 2,
+  },
+  vatNote: {
+    width: '100%',
+    fontSize: theme.fontSizes.xs,
+    color: theme.colors.bodyText,
+    lineHeight: 17,
+    marginTop: -theme.spacing(1.5),
+    marginBottom: theme.spacing(3),
+  },
+  errorBox: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing(1),
+    backgroundColor: theme.colors.errorBackground,
+    borderRadius: INNER_RADIUS,
+    padding: theme.spacing(1.5),
+    marginBottom: theme.spacing(2),
+  },
+  errorText: {
+    flex: 1,
+    color: theme.colors.errorText,
+    fontSize: theme.fontSizes.sm,
+    lineHeight: 18,
   },
   ctaButton: {
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.lg,
     width: '100%',
-    height: 52,
-    justifyContent: 'center',
-  },
-  ctaButtonText: {
-    color: 'white',
-    fontSize: 15,
   },
   cancelButton: {
-    marginTop: theme.spacing(2.5),
+    marginTop: theme.spacing(1.5),
     padding: theme.spacing(1),
   },
   cancelButtonText: {
-    color: theme.colors.disabledText,
-    fontSize: 14,
+    color: theme.colors.bodyText,
+    fontSize: theme.fontSizes.sm,
+    textDecorationLine: 'underline',
   },
   fullscreenLoading: {
     flex: 1,
@@ -393,23 +483,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.pageBackground,
   },
   loadingText: {
-    fontSize: 16,
+    fontSize: theme.fontSizes.md,
     color: theme.colors.bodyText,
     marginTop: theme.spacing(2),
-  },
-  errorContainer: {
-    backgroundColor: theme.colors.errorBackground,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing(2),
-    marginBottom: theme.spacing(3),
-    borderWidth: 1,
-    borderColor: theme.colors.errorText,
-    width: '100%',
-    maxWidth: 450,
-  },
-  errorText: {
-    color: theme.colors.errorText,
-    textAlign: 'center',
-    fontSize: 14,
   },
 });

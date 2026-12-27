@@ -532,7 +532,10 @@
   "subscriptionSetup": {
     "title": "Tarif bestätigen",
     "description": "Überprüfen Sie Ihre Abonnementdetails, bevor Sie mit der Zahlung fortfahren.",
-    "proceedToPayment": "Zur Zahlung"
+    "proceedToPayment": "Zur Zahlung",
+    "exclVat": "zzgl. MwSt.",
+    "vatNote": "Die Umsatzsteuer wird im Bezahlvorgang hinzugefügt, soweit sie anfällt, je nach Land und USt-IdNr. Stripe zeigt den Endbetrag, bevor Sie bezahlen.",
+    "checkoutFailed": "Die Zahlungsseite konnte nicht geöffnet werden. Bitte versuchen Sie es gleich noch einmal. Wenn das Problem bleibt, schreiben Sie uns an info@koordinate.app."
   },
   "landing": {
     "heroPill": "Für Bau- und Außendienstteams",
@@ -1184,12 +1187,22 @@
     },
     "companySetup": {
       "title": "Unternehmen einrichten",
-      "subtitle": "Teilen Sie uns Informationen über Ihr Unternehmen mit.",
+      "description": "Geben Sie den Namen und das Land Ihres Unternehmens an, um die Einrichtung Ihres Kontos abzuschließen.",
       "companyName": "Unternehmensname",
+      "companyNamePlaceholder": "z. B. Müller Bau GmbH",
       "country": "Land",
-      "save": "Speichern & Fortfahren",
-      "saving": "Wird gespeichert...",
-      "searchPlaceholder": "Suchen..."
+      "countryPlaceholder": "Land auswählen",
+      "searchPlaceholder": "Suchen…",
+      "completeSetup": "Einrichtung abschließen",
+      "loading": "Unternehmensdaten werden geladen…",
+      "savedToast": "Unternehmensdaten gespeichert",
+      "errorNameRequired": "Geben Sie den Namen Ihres Unternehmens ein.",
+      "errorCountryRequired": "Wählen Sie Ihr Land aus.",
+      "errorNoCompany": "Ihr Unternehmen wurde nicht gefunden. Bitte melden Sie sich erneut an.",
+      "errorLoad": "Die Unternehmensdaten konnten nicht geladen werden. Bitte laden Sie die Seite neu.",
+      "errorSave": "Die Unternehmensdaten konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+      "signOut": "Abmelden",
+      "copyright": "© {{year}} Koordinate. Alle Rechte vorbehalten."
     },
     "dailyDetails": {
       "mockLocationTitle": "Möglicherweise gefälschtes GPS erkannt",
@@ -1646,5 +1659,14 @@
     "signInFailed": "Ihr Konto wurde erstellt, aber die Anmeldung ist fehlgeschlagen. Bitten Sie Ihren Vorgesetzten um eine neue Einladung.",
     "webOpening": "Koordinate wird geöffnet…",
     "webOpeningHint": "Wenn sich die App nicht öffnet, installieren Sie sie und öffnen Sie diese Einladung erneut auf Ihrem Handy."
+  },
+  "onboarding": {
+    "stepOf": "Schritt {{current}} von {{total}}",
+    "steps": {
+      "account": "Konto",
+      "verify": "E-Mail bestätigen",
+      "plan": "Tarif und Zahlung",
+      "company": "Unternehmensdaten"
+    }
   }
 }

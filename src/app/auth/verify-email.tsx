@@ -15,6 +15,7 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { theme } from '../../theme';
 import AnimatedScreen from '../../components/AnimatedScreen';
+import { OnboardingLayout } from '../../components/OnboardingSteps';
 import { GuestHeader } from '../../components/GuestHeader';
 import { supabase } from '../../utils/supabase';
 import { useTranslation } from 'react-i18next';
@@ -39,10 +40,18 @@ export default function VerifyEmail() {
   const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { refreshUser } = useSession()!;
 
+  // The interval below fires every 3 s; only one continuation may run (it calls an edge function).
+  const continuingRef = useRef(false);
+
   const continueAfterVerification = async () => {
+    if (continuingRef.current) return;
+    continuingRef.current = true;
     // Now that email is verified, create the owner + company record
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    if (!user) {
+      continuingRef.current = false;
+      return;
+    }
 
     // Log GDPR consent
     await Promise.all([
@@ -79,6 +88,7 @@ export default function VerifyEmail() {
   // Auto-check every 3 seconds if email was verified
   useEffect(() => {
     const checkVerification = async () => {
+      if (continuingRef.current) return;
       const { data: { user } } = await supabase.auth.getUser();
       if (user?.email_confirmed_at) {
         await continueAfterVerification();
@@ -165,6 +175,7 @@ export default function VerifyEmail() {
           ]}
           keyboardShouldPersistTaps="handled"
         >
+          <OnboardingLayout step="verify">
           <Card style={isMobile ? [styles.card, styles.mobileCard] : styles.card}>
 
             {/* Icon */}
@@ -280,6 +291,7 @@ export default function VerifyEmail() {
             </Text>
 
           </Card>
+          </OnboardingLayout>
         </ScrollView>
       </View>
     </AnimatedScreen>

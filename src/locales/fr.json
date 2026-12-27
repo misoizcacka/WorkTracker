@@ -532,7 +532,10 @@
   "subscriptionSetup": {
     "title": "Confirmer votre formule",
     "description": "Vérifiez les détails de votre abonnement avant de procéder au paiement.",
-    "proceedToPayment": "Procéder au paiement"
+    "proceedToPayment": "Procéder au paiement",
+    "exclVat": "HT",
+    "vatNote": "La TVA est ajoutée lors du paiement si elle s’applique, selon votre pays et votre numéro de TVA. Stripe affiche le montant final avant le paiement.",
+    "checkoutFailed": "Nous n'avons pas pu ouvrir la page de paiement. Veuillez réessayer dans un instant. Si le problème persiste, écrivez-nous à info@koordinate.app."
   },
   "landing": {
     "heroPill": "Pour les équipes terrain et le bâtiment",
@@ -1183,13 +1186,23 @@
       "keepSubscription": "Garder l’abonnement"
     },
     "companySetup": {
-      "title": "Configurer votre entreprise",
-      "subtitle": "Renseignez les informations sur votre entreprise.",
+      "title": "Configurez votre entreprise",
+      "description": "Indiquez le nom et le pays de votre entreprise pour terminer la configuration de votre compte.",
       "companyName": "Nom de l'entreprise",
+      "companyNamePlaceholder": "p. ex. Martin Bâtiment SARL",
       "country": "Pays",
-      "save": "Enregistrer et continuer",
-      "saving": "Enregistrement...",
-      "searchPlaceholder": "Rechercher..."
+      "countryPlaceholder": "Choisissez un pays",
+      "searchPlaceholder": "Rechercher…",
+      "completeSetup": "Terminer la configuration",
+      "loading": "Chargement des informations de l'entreprise…",
+      "savedToast": "Informations de l'entreprise enregistrées",
+      "errorNameRequired": "Saisissez le nom de votre entreprise.",
+      "errorCountryRequired": "Choisissez votre pays.",
+      "errorNoCompany": "Votre entreprise est introuvable. Veuillez vous reconnecter.",
+      "errorLoad": "Impossible de charger les informations de l'entreprise. Veuillez recharger la page.",
+      "errorSave": "Impossible d'enregistrer les informations de l'entreprise. Veuillez réessayer.",
+      "signOut": "Se déconnecter",
+      "copyright": "© {{year}} Koordinate. Tous droits réservés."
     },
     "deleteCompany": {
       "dangerTitle": "Zone de danger",
@@ -1647,5 +1660,14 @@
     "signInFailed": "Votre compte a été créé, mais la connexion a échoué. Demandez une nouvelle invitation à votre responsable.",
     "webOpening": "Ouverture de Koordinate…",
     "webOpeningHint": "Si l'application ne s'ouvre pas, installez-la et ouvrez de nouveau cette invitation sur votre téléphone."
+  },
+  "onboarding": {
+    "stepOf": "Étape {{current}} sur {{total}}",
+    "steps": {
+      "account": "Compte",
+      "verify": "Vérifier l'e-mail",
+      "plan": "Offre et paiement",
+      "company": "Infos de l'entreprise"
+    }
   }
 }

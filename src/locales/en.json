@@ -544,7 +544,10 @@
   "subscriptionSetup": {
     "title": "Confirm Your Plan",
     "description": "Review your subscription details before proceeding to payment.",
-    "proceedToPayment": "Proceed to Payment"
+    "proceedToPayment": "Proceed to Payment",
+    "exclVat": "excl. VAT",
+    "vatNote": "VAT is added at checkout where it applies, depending on your country and VAT number. Stripe shows the final amount before you pay.",
+    "checkoutFailed": "We could not open the payment page. Please try again in a moment. If it keeps happening, contact us at info@koordinate.app."
   },
   "manager": {
     "sidebar": {
@@ -1250,16 +1253,23 @@
       "keepSubscription": "Keep subscription"
     },
     "companySetup": {
-      "title": "Company Setup",
-      "description": "Finalize your company details to get started with your account.",
-      "companyName": "Company Name *",
-      "companyNamePlaceholder": "e.g. Koordinate Tech",
-      "country": "Country *",
-      "countryPlaceholder": "Select Country",
-      "searchPlaceholder": "Search...",
-      "completeSetup": "Complete Setup",
-      "loading": "Loading company information...",
-      "copyright": "© {{year}} Koordinate. All Rights Reserved"
+      "title": "Set up your company",
+      "description": "Add your company name and country to finish setting up your account.",
+      "companyName": "Company name",
+      "companyNamePlaceholder": "e.g. Andersson Bygg AB",
+      "country": "Country",
+      "countryPlaceholder": "Select a country",
+      "searchPlaceholder": "Search…",
+      "completeSetup": "Complete setup",
+      "loading": "Loading company information…",
+      "savedToast": "Company details saved",
+      "errorNameRequired": "Enter your company name.",
+      "errorCountryRequired": "Select your country.",
+      "errorNoCompany": "Your company could not be found. Please sign in again.",
+      "errorLoad": "Could not load your company details. Please reload the page.",
+      "errorSave": "Could not save your company details. Please try again.",
+      "signOut": "Sign out",
+      "copyright": "© {{year}} Koordinate. All rights reserved."
     },
     "dailyDetails": {
       "mockLocationTitle": "Possible fake GPS detected",
@@ -1658,5 +1668,14 @@
     "signInFailed": "Your account was created, but signing in failed. Ask your manager for a new invite.",
     "webOpening": "Opening Koordinate…",
     "webOpeningHint": "If the app does not open, install it and open this invite again on your phone."
+  },
+  "onboarding": {
+    "stepOf": "Step {{current}} of {{total}}",
+    "steps": {
+      "account": "Account",
+      "verify": "Verify email",
+      "plan": "Plan and payment",
+      "company": "Company details"
+    }
   }
 }

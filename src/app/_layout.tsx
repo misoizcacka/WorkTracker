@@ -301,6 +301,8 @@ export default function RootLayout() {
         if (userRole !== 'owner') return;
         if (userCompanyId) return;
         if (isCompanyIdLoading) return;
+        // The verify-email screen creates the company itself when the email is confirmed.
+        if (segments[0] === 'auth' && segments[1] === 'verify-email') return;
 
         setIsCreatingCompany(true);
         
@@ -363,7 +365,7 @@ export default function RootLayout() {
       };
 
       setupCompanyAfterVerification();
-    }, [user, userCompanyId, isCompanyIdLoading, userRole, isCreatingCompany]);
+    }, [user, userCompanyId, isCompanyIdLoading, userRole, isCreatingCompany, segments]);
 
     const lastRouteCheckRef = useRef<string>('');
     

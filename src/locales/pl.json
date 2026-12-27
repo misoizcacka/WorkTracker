@@ -532,7 +532,10 @@
   "subscriptionSetup": {
     "title": "Potwierdź swój plan",
     "description": "Przejrzyj szczegóły subskrypcji przed przejściem do płatności.",
-    "proceedToPayment": "Przejdź do płatności"
+    "proceedToPayment": "Przejdź do płatności",
+    "exclVat": "netto (bez VAT)",
+    "vatNote": "VAT jest doliczany przy płatności, jeśli ma zastosowanie, w zależności od kraju i numeru VAT. Stripe pokazuje kwotę końcową przed zapłatą.",
+    "checkoutFailed": "Nie udało się otworzyć strony płatności. Spróbuj ponownie za chwilę. Jeśli problem się powtarza, napisz do nas na info@koordinate.app."
   },
   "landing": {
     "heroPill": "Dla zespołów budowlanych i terenowych",
@@ -1182,13 +1185,23 @@
       "keepSubscription": "Zachowaj subskrypcję"
     },
     "companySetup": {
-      "title": "Skonfiguruj firme",
-      "subtitle": "Podaj informacje o swojej firmie.",
+      "title": "Skonfiguruj firmę",
+      "description": "Podaj nazwę i kraj firmy, aby dokończyć konfigurację konta.",
       "companyName": "Nazwa firmy",
+      "companyNamePlaceholder": "np. Kowalski Budownictwo Sp. z o.o.",
       "country": "Kraj",
-      "save": "Zapisz i kontynuuj",
-      "saving": "Zapisywanie...",
-      "searchPlaceholder": "Szukaj..."
+      "countryPlaceholder": "Wybierz kraj",
+      "searchPlaceholder": "Szukaj…",
+      "completeSetup": "Zakończ konfigurację",
+      "loading": "Wczytywanie danych firmy…",
+      "savedToast": "Dane firmy zapisane",
+      "errorNameRequired": "Podaj nazwę firmy.",
+      "errorCountryRequired": "Wybierz kraj.",
+      "errorNoCompany": "Nie znaleziono Twojej firmy. Zaloguj się ponownie.",
+      "errorLoad": "Nie udało się wczytać danych firmy. Odśwież stronę.",
+      "errorSave": "Nie udało się zapisać danych firmy. Spróbuj ponownie.",
+      "signOut": "Wyloguj się",
+      "copyright": "© {{year}} Koordinate. Wszelkie prawa zastrzeżone."
     },
     "deleteCompany": {
       "dangerTitle": "Strefa zagrożenia",
@@ -1651,5 +1664,14 @@
     "signInFailed": "Konto zostało utworzone, ale logowanie się nie powiodło. Poproś kierownika o nowe zaproszenie.",
     "webOpening": "Otwieranie Koordinate…",
     "webOpeningHint": "Jeśli aplikacja się nie otworzy, zainstaluj ją i ponownie otwórz to zaproszenie na telefonie."
+  },
+  "onboarding": {
+    "stepOf": "Krok {{current}} z {{total}}",
+    "steps": {
+      "account": "Konto",
+      "verify": "Potwierdź e-mail",
+      "plan": "Plan i płatność",
+      "company": "Dane firmy"
+    }
   }
 }

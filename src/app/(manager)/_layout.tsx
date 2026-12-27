@@ -84,13 +84,17 @@ export default function TabsLayout() {
     return null;
   }
 
+  // Company setup is an onboarding step: until it is saved every page redirects back to it,
+  // so the side menu would only offer dead links. Show the page on its own.
+  const inCompanySetup = segments.includes('company-setup' as never);
+
   return (
     <>
       <StatusBar style="dark" />
       <ManagerProviders>
         {isLargeScreen ? (
           <View style={{ flex: 1, flexDirection: 'row', backgroundColor: theme.colors.pageBackground }}>
-            <ManagerSidebar />
+            {!inCompanySetup && <ManagerSidebar />}
             <View style={{ flex: 1 }}>
               <Slot />
             </View>

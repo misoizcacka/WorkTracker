@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { OnboardingLayout } from '../../../components/OnboardingSteps';
 import { View, StyleSheet, ActivityIndicator, ScrollView, Platform, Dimensions, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
@@ -188,11 +189,13 @@ export default function PaymentSuccess() {
         <GuestHeader variant="content" noMenu />
 
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <View style={styles.mainContent}>
-            <Card style={isMobile ? [styles.statusCard, styles.mobileCard] : styles.statusCard}>
-                {renderContent()}
-            </Card>
-          </View>
+          <OnboardingLayout step="plan" completed>
+            <View style={styles.mainContent}>
+              <Card style={isMobile ? [styles.statusCard, styles.mobileCard] : styles.statusCard}>
+                  {renderContent()}
+              </Card>
+            </View>
+          </OnboardingLayout>
         </ScrollView>
       </View>
     </AnimatedScreen>
