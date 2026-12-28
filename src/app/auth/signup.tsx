@@ -187,7 +187,6 @@ export default function Signup() {
                     {[
                       { icon: 'checkmark-circle-outline', key: 'signup.trustSetupTime' },
                       { icon: 'phone-portrait-outline', key: 'signup.trustInviteWorkers' },
-                      { icon: 'shield-checkmark-outline', key: 'signup.trustGdpr' },
                       { icon: 'close-circle-outline', key: 'signup.trustNoLockIn' },
                     ].map((item, i) => (
                       <View key={i} style={styles.trustItem}>
