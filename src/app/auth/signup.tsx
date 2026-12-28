@@ -39,6 +39,7 @@ export default function Signup() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<{ fullName?: string; email?: string; password?: string; general?: string }>({});
 
@@ -58,6 +59,7 @@ export default function Signup() {
   }, [user, userRole, router]);
 
   const handleSignup = async () => {
+    if (!accepted || isSubmitting) return;
     const newErrors: { fullName?: string; email?: string; password?: string; } = {};
     if (!fullName) newErrors.fullName = t('signup.errors.fullNameRequired');
     if (!email) {
@@ -266,18 +268,6 @@ export default function Signup() {
                   {errors.password && <Text style={styles.fieldError} fontType="regular">{errors.password}</Text>}
                 </View>
 
-                <Button size="lg"
-                  onPress={handleSignup}
-                  disabled={isSubmitting}
-                  style={styles.signupButton}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.signupButtonText} fontType="regular">{t('signup.continueButton')}</Text>
-                  )}
-                </Button>
-
                 <Text style={styles.legalConsent} fontType="regular">
                   {/* Terms and DPA are agreed to; the Privacy Policy is information (Art. 13 GDPR), not something to accept. */}
                   {t('signup.legalAgreePrefix')}{' '}
@@ -295,6 +285,30 @@ export default function Signup() {
                   </Link>
                   {t('signup.legalPrivacySuffix')}
                 </Text>
+
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: accepted }}
+                  accessibilityLabel={t('signup.legalConfirmation')}
+                  disabled={isSubmitting}
+                  onPress={() => setAccepted(value => !value)}
+                  style={styles.confirmation}
+                >
+                  <Feather name={accepted ? 'check-square' : 'square'} size={20} color={theme.colors.primary} />
+                  <Text style={styles.confirmationText} fontType="regular">{t('signup.legalConfirmation')}</Text>
+                </Pressable>
+
+                <Button size="lg"
+                  onPress={handleSignup}
+                  disabled={!accepted || isSubmitting}
+                  style={styles.signupButton}
+                >
+                  {isSubmitting ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <Text style={styles.signupButtonText} fontType="regular">{t('signup.continueButton')}</Text>
+                  )}
+                </Button>
 
                 <View style={styles.signInLinkContainer}>
                   <Text style={styles.signInText} fontType="regular">{t('signup.alreadyHaveAccount')}</Text>
@@ -498,6 +512,19 @@ const styles = StyleSheet.create({
   signInLink: {
     fontSize: 14,
     color: theme.colors.primary,
+  },
+  confirmation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    marginVertical: theme.spacing(1),
+  },
+  confirmationText: {
+    flex: 1,
+    marginLeft: theme.spacing(1),
+    fontSize: 13,
+    lineHeight: 18,
+    color: theme.colors.iconColor,
   },
   legalConsent: {
     fontSize: 12,

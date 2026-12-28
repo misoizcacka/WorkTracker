@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import DpaDe from '../../components/legal/DpaDe';
 
-const LAST_UPDATED = '28 December 2026';
+const LAST_UPDATED = '28 December 2026 (v2)';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -66,7 +66,7 @@ export default function DataProcessingAgreement() {
             The Processor provides a cloud-based workforce management platform ("the Service") to the Controller. In doing so, the Processor processes personal data of the Controller's employees and managers on behalf of the Controller.
           </P>
           <P>
-            This DPA is effective for the duration of the Service agreement and terminates automatically upon deletion of the Controller's account or expiry of the Terms of Service.
+            This DPA applies for the duration of the Service agreement. Its protections and obligations continue after termination or account deletion for as long as the Processor retains any personal data on behalf of the Controller, including backup copies.
           </P>
         </Section>
 
@@ -74,7 +74,7 @@ export default function DataProcessingAgreement() {
           <P>The Processor processes personal data for the following purposes on behalf of the Controller:</P>
           <Li>Authentication and account management of the Controller's employees and managers</Li>
           <Li>Recording and storing work session start and end times</Li>
-          <Li>Collecting and storing GPS location events from workers during active work sessions</Li>
+          <Li>Recording GPS events during active work sessions and, for workers who enable automatic check-in, processing a location reading to confirm arrival before starting a session</Li>
           <Li>Assignment of workers to projects and job sites</Li>
           <Li>Generation of payroll and project costing reports</Li>
           <Li>Storing profile data (name, email, avatar) for worker accounts</Li>
@@ -113,7 +113,7 @@ export default function DataProcessingAgreement() {
           <Li>Location accuracy measurements (meters)</Li>
           <Li>Location source classification (GPS high/medium, WiFi high/medium/low, cell tower)</Li>
           <Li>Confidence level (HIGH, MEDIUM, LOW, VERY_LOW)</Li>
-          <Li>Trust score (0-100, algorithm-generated quality indicator)</Li>
+          <Li>Trust score (0–100), an automated estimate of location data quality. The Controller must not use it alone to decide pay or disciplinary action.</Li>
           <Li>Satellite count (for GPS fixes)</Li>
           <Li>Payroll verification flag (indicates GPS quality suitable for payroll)</Li>
           <Li>A note when the phone reports a fake-GPS app</Li>
@@ -182,7 +182,7 @@ export default function DataProcessingAgreement() {
 
         <Section title="8. Sub-Processors">
           <P>
-            The Controller hereby grants general authorisation for the Processor to engage sub-processors. The Processor will inform the Controller of any changes (addition or replacement of sub-processors) with reasonable notice, giving the Controller the opportunity to object.
+            The Controller generally authorises the use of sub-processors. The Processor will notify the Controller in writing at least 30 days before adding or replacing a sub-processor. The Controller may object on data protection grounds during this period. The parties will seek a resolution before the proposed sub-processor processes the affected data.
           </P>
           <P>The following sub-processors are currently engaged:</P>
 
@@ -246,7 +246,7 @@ export default function DataProcessingAgreement() {
 
         <Section title="10. Personal Data Breaches">
           <P>
-            In the event of a personal data breach as defined in GDPR Art. 4(12), the Processor will notify the Controller without undue delay and, where feasible, no later than 24 hours after becoming aware of the breach. Where 24 hours is not feasible due to the need to verify the incident, the Processor shall provide an initial notification within 24 hours and a detailed notification within 48 hours. The notification will include:
+            The Processor will notify the Controller without undue delay after becoming aware of a personal data breach (Article 4(12) GDPR). The initial notice will contain the information available at that time. The Processor will provide missing details without undue delay as they become available. The notice and updates will cover the following items.
           </P>
           <Li>A description of the nature of the breach, including categories and approximate number of data subjects and records concerned</Li>
           <Li>The name and contact details of the data protection contact point</Li>
@@ -270,7 +270,7 @@ export default function DataProcessingAgreement() {
             After the agreement ends:
           </P>
           <Li>The Processor deletes all personal data of the Controller (workers, managers, work records, photos, messages, and related account data) 90 days after the subscription ends, unless: (a) the Controller requests earlier deletion in writing, or (b) the Controller requests an extension (up to 6 months) to allow for export of data the Controller is legally required to retain. Any extension beyond 90 days is subject to a separate fee.</Li>
-          <Li>During the 90-day period (or any agreed extension), the Controller may export its data using the reports and export features in the app.</Li>
+          <Li>The Controller may request return of the data under Section 5.7 before deletion. Reports and in-app exports are available during the retrieval period. Contact the Processor for any remaining personal data. Earlier deletion deadlines still apply.</Li>
           <Li>Deleted data may remain in encrypted backups of the infrastructure provider (Supabase) for up to 90 days after deletion (the backup retention period). These backups are encrypted and inaccessible except for disaster recovery.</Li>
           <P>
             The Processor does not act as an archive for statutory retention periods. The Controller is responsible for exporting and keeping the records it is required to keep (for example working-time and payroll records) before the data is deleted.
@@ -280,7 +280,7 @@ export default function DataProcessingAgreement() {
 
         <Section title="12. Audit Rights">
           <P>
-            The Controller has the right to verify compliance with this DPA. The Processor will make available all information reasonably necessary to demonstrate compliance. Where an on-site audit is requested, the Controller must provide at least 30 days' notice and bear any associated costs. The Processor may satisfy audit requests through provision of relevant certifications or third-party audit reports where available.
+            The Processor will provide all information necessary to demonstrate compliance and assist with audits and inspections by the Controller or its appointed auditor. Please give 30 days’ notice of on-site inspections where practicable. Shorter notice is permitted for urgent incidents or supervisory requests. Reports and certifications may support an audit without limiting inspection rights.
           </P>
         </Section>
 
@@ -305,7 +305,7 @@ export default function DataProcessingAgreement() {
             <Text style={styles.noticeTitle} fontType="bold">INFORMATION NOTICE — WORKFORCE MANAGEMENT APP (KOORDINATE)</Text>
             <Text style={styles.noticeText} fontType="regular">
               {'\n'}Dear [Worker Name],{'\n\n'}
-              As part of our workforce management, our company uses the Koordinate app (koordinate.app) to manage work assignments, track working hours, and view the location of workers during work sessions.{'\n\n'}
+              Your employer [company, address, email] is responsible for your data. Data protection officer, if appointed: [contact].{'\n\n'}
               <Text fontType="bold">What data is collected:{'\n'}</Text>
               • Your name, email address, phone number (if provided), and profile information{'\n'}
               • Employee number (auto-assigned){'\n'}
@@ -318,15 +318,15 @@ export default function DataProcessingAgreement() {
               • Project messages and photos you send{'\n'}
               • Your automatic check-in and check-out settings (on/off, with timestamp), if you use these optional features{'\n\n'}
               <Text fontType="bold">Purpose:{'\n'}</Text>
-              This data is used for workforce management, payroll calculation, project costing, time-off tracking, and coordination of field work. Your location is only collected when you are checked in to a work session. Owners and managers see your position during work sessions and when you arrived at and left each site. [If route replay is switched on for your company: They can also replay your route for a day. Each replay is logged and the log is kept for 12 months.]{'\n\n'}
+              We use Koordinate for [list actual purposes]. During work sessions, owners and managers can see location points from the last 12 hours and site arrivals and departures even with route replay off. When enabled, replay also shows older route points. Each replay is logged for 12 months. Optional automatic check-in uses a location reading to confirm arrival before your session starts.{'\n\n'}
               <Text fontType="bold">Legal basis:{'\n'}</Text>
-              [EMPLOYER TO COMPLETE: Insert your legal basis. Examples:{'\n'}
+              [Employer: specify a legal basis for each purpose, justify GPS separately and remove inapplicable examples before distribution.{'\n'}
               • "Performance of your employment contract (GDPR Art. 6(1)(b))"{'\n'}
               • "Legitimate interest in workforce management and payroll (Art. 6(1)(f)), balanced against your rights"{'\n'}
               • "Legal obligation to record working time (§ 3(2) no. 1 ArbSchG, § 16(2) ArbZG, § 17 MiLoG) (Art. 6(1)(c))"{'\n'}
               • "Works agreement dated [date] under § 87(1) no. 6 BetrVG (if a works council exists)"{'\n'}
               • Sick-leave entries (health data): "Art. 9(2)(b) GDPR together with [national rule, in Germany § 26(3) BDSG]"{'\n'}
-              • Sweden: "Negotiation with [trade union] under §§11–14 MBL completed on [date]"]{'\n\n'}
+              Document any required union consultation separately. It does not itself supply a legal basis.]{'\n\n'}
               If you have questions about the legal basis, contact [your company's data protection contact].{'\n\n'}
               <Text fontType="bold">Data processor:{'\n'}</Text>
               Koordinate (Milos Bugaric, Einzelunternehmer), Scharnweberstrasse 23, 12459 Berlin — info@koordinate.app{'\n\n'}
@@ -348,7 +348,7 @@ export default function DataProcessingAgreement() {
               <Text fontType="bold">Right to object:{'\n'}</Text>
               If the legal basis for processing your location data is legitimate interest (Art. 6(1)(f) GDPR), you have the right to object to this processing at any time. Contact [your company's HR contact].{'\n\n'}
               <Text fontType="bold">Requirement to provide data:{'\n'}</Text>
-              Providing your name, email address and location data during work sessions is required for your employment relationship, because [Company] uses Koordinate to record working time and organise work assignments. If you do not provide this data, [Company] will agree another way of recording your working time with you. Automatic check-in is optional: you can switch it off at any time and check in manually instead, without any disadvantage.{'\n\n'}
+              [Employer: specify required data, reasons, consequences of withholding it and available alternatives.] Automatic check-in is optional. You can turn it off and check in manually without disadvantage.{'\n\n'}
               <Text fontType="bold">Source of data:{'\n'}</Text>
               The data we process comes directly from you (via the Koordinate app and your entries) and from your mobile device (GPS location during work sessions).{'\n\n'}
               [Company name]{'\n'}

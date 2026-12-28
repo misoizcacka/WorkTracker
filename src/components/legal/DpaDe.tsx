@@ -9,7 +9,7 @@ export default function DpaDe() {
     <LegalPage
       title="Auftragsverarbeitungsvertrag"
       subtitle="Gemäß Art. 28 DSGVO – zwischen Koordinate (Auftragsverarbeiter) und dem Kunden (Verantwortlicher)"
-      updated="Stand: 28. Dezember 2026"
+      updated="Stand: 28. Dezember 2026 (v2)"
     >
       <P>
         Dieser Auftragsverarbeitungsvertrag („AVV“) wird zwischen dem Unternehmen oder der Einzelperson, die sich für den Dienst Koordinate registriert („Verantwortlicher“ oder „Kunde“), und Milos Bugaric, Einzelunternehmer, handelnd unter Koordinate, Scharnweberstrasse 23, 12459 Berlin, Deutschland („Auftragsverarbeiter“) geschlossen. Dieser AVV ist Bestandteil der Nutzungsbedingungen von Koordinate und gilt mit der Erstellung eines Kontos durch den Kunden als angenommen.
@@ -20,7 +20,7 @@ export default function DpaDe() {
           Der Auftragsverarbeiter stellt dem Verantwortlichen eine cloudbasierte Plattform für das Arbeitskräftemanagement („der Dienst“) zur Verfügung. Dabei verarbeitet der Auftragsverarbeiter im Auftrag des Verantwortlichen personenbezogene Daten von dessen Beschäftigten und Managern.
         </P>
         <P>
-          Dieser AVV gilt für die Dauer des Dienstleistungsvertrags und endet automatisch mit der Löschung des Kontos des Verantwortlichen oder dem Ablauf der Nutzungsbedingungen.
+          Dieser AVV gilt für die Dauer des Dienstleistungsvertrags. Seine Schutzpflichten und sonstigen Verpflichtungen gelten nach Vertragsende oder Kontolöschung fort, solange der Auftragsverarbeiter personenbezogene Daten im Auftrag des Verantwortlichen vorhält, einschließlich Sicherungskopien.
         </P>
       </Section>
 
@@ -28,7 +28,7 @@ export default function DpaDe() {
         <P>Der Auftragsverarbeiter verarbeitet personenbezogene Daten im Auftrag des Verantwortlichen zu den folgenden Zwecken:</P>
         <Li>Authentifizierung und Kontoverwaltung der Beschäftigten und Manager des Verantwortlichen</Li>
         <Li>Erfassung und Speicherung von Beginn und Ende von Arbeitssitzungen</Li>
-        <Li>Erfassung und Speicherung von GPS-Standortereignissen der Beschäftigten während aktiver Arbeitssitzungen</Li>
+        <Li>Erfassung von GPS-Ereignissen während aktiver Arbeitssitzungen und bei aktiviertem automatischem Einchecken Verarbeitung einer Standortmessung zur Bestätigung der Ankunft vor Sitzungsbeginn</Li>
         <Li>Zuordnung von Beschäftigten zu Projekten und Einsatzorten</Li>
         <Li>Erstellung von Berichten zur Lohnabrechnung und Projektkalkulation</Li>
         <Li>Speicherung von Profildaten (Name, E-Mail, Profilbild) für die Konten der Beschäftigten</Li>
@@ -67,7 +67,7 @@ export default function DpaDe() {
         <Li>Standortgenauigkeitsmessungen (Meter)</Li>
         <Li>Standortquellenklassifizierung (GPS hoch/mittel, WLAN hoch/mittel/niedrig, Mobilfunkmast)</Li>
         <Li>Konfidenzniveau (HOCH, MITTEL, NIEDRIG, SEHR_NIEDRIG)</Li>
-        <Li>Vertrauenspunktzahl (0-100, algorithmusbasierter Qualitätsindikator)</Li>
+        <Li>Vertrauenswert (0–100) zur automatischen Einschätzung der Standortdatenqualität. Der Verantwortliche darf Entscheidungen über Vergütung oder Disziplinarmaßnahmen nicht allein darauf stützen.</Li>
         <Li>Satellitenanzahl (für GPS-Fixes)</Li>
         <Li>Lohnabrechnungs-Verifikationsflag (zeigt GPS-Qualität für Lohnabrechnung an)</Li>
         <Li>Hinweis, wenn das Handy eine Fake-GPS-App meldet</Li>
@@ -136,7 +136,7 @@ export default function DpaDe() {
 
       <Section title="8. Unterauftragsverarbeiter">
         <P>
-          Der Verantwortliche erteilt dem Auftragsverarbeiter hiermit die allgemeine Genehmigung, Unterauftragsverarbeiter einzusetzen. Der Auftragsverarbeiter informiert den Verantwortlichen über jede Änderung (Hinzufügung oder Ersetzung von Unterauftragsverarbeitern) mit angemessener Frist und gibt ihm die Möglichkeit, Einspruch zu erheben.
+          Der Verantwortliche erteilt eine allgemeine Genehmigung für den Einsatz von Unterauftragsverarbeitern. Der Auftragsverarbeiter informiert ihn mindestens 30 Tage vor einer Hinzuziehung oder Ersetzung in Textform. Innerhalb dieser Frist kann der Verantwortliche aus Datenschutzgründen widersprechen. Die Parteien bemühen sich vor der Verarbeitung der betroffenen Daten durch den vorgesehenen Unterauftragsverarbeiter um eine Lösung.
         </P>
         <P>Derzeit werden die folgenden Unterauftragsverarbeiter eingesetzt:</P>
 
@@ -191,7 +191,7 @@ export default function DpaDe() {
 
       <Section title="10. Verletzungen des Schutzes personenbezogener Daten">
         <P>
-          Im Fall einer Verletzung des Schutzes personenbezogener Daten im Sinne von Art. 4 Nr. 12 DSGVO informiert der Auftragsverarbeiter den Verantwortlichen unverzüglich und, soweit möglich, spätestens 24 Stunden, nachdem ihm die Verletzung bekannt geworden ist. Ist dies aufgrund der Notwendigkeit zur Verifizierung des Vorfalls nicht innerhalb von 24 Stunden möglich, erfolgt eine erste Benachrichtigung innerhalb von 24 Stunden und eine detaillierte Benachrichtigung innerhalb von 48 Stunden. Die Mitteilung enthält:
+          Der Auftragsverarbeiter meldet dem Verantwortlichen jede Verletzung des Schutzes personenbezogener Daten (Art. 4 Nr. 12 DSGVO) unverzüglich nach Bekanntwerden. Die Erstmeldung enthält die zu diesem Zeitpunkt verfügbaren Informationen. Fehlende Angaben werden nach Verfügbarkeit unverzüglich nachgereicht. Die Meldung und ihre Ergänzungen umfassen folgende Punkte.
         </P>
         <Li>eine Beschreibung der Art der Verletzung, einschließlich der Kategorien und der ungefähren Zahl der betroffenen Personen und Datensätze</Li>
         <Li>Name und Kontaktdaten der Anlaufstelle für den Datenschutz</Li>
@@ -215,7 +215,7 @@ export default function DpaDe() {
           Nach Ende des Vertrags:
         </P>
         <Li>Der Auftragsverarbeiter löscht alle personenbezogenen Daten des Verantwortlichen (Beschäftigte, Manager, Arbeitsaufzeichnungen, Fotos, Nachrichten und zugehörige Kontodaten) 90 Tage nach Ablauf des Abonnements, es sei denn: (a) der Verantwortliche verlangt schriftlich eine frühere Löschung, oder (b) der Verantwortliche beantragt eine Verlängerung (bis zu 6 Monate), um den Export von Daten zu ermöglichen, die der Verantwortliche gesetzlich aufbewahren muss. Jede Verlängerung über 90 Tage hinaus unterliegt einer gesonderten Gebühr.</Li>
-        <Li>Während der 90-Tage-Frist (oder jeder vereinbarten Verlängerung) kann der Verantwortliche seine Daten mit den Berichten und Export-Funktionen der App exportieren.</Li>
+        <Li>Der Verantwortliche kann vor der Löschung die Rückgabe gemäß Abschnitt 5.7 verlangen. Während der Abruffrist stehen Berichte und Exporte in der App zur Verfügung. Weitere personenbezogene Daten können beim Auftragsverarbeiter angefordert werden. Kürzere Löschfristen gelten weiterhin.</Li>
         <Li>Gelöschte Daten können bis zu 90 Tage nach der Löschung in verschlüsselten Backups des Infrastrukturanbieters (Supabase) verbleiben (Backup-Aufbewahrungsfrist). Diese Backups sind verschlüsselt und nur für die Notfallwiederherstellung zugänglich.</Li>
         <P>
           Der Auftragsverarbeiter fungiert nicht als Archiv für gesetzliche Aufbewahrungsfristen. Der Verantwortliche ist dafür verantwortlich, die Aufzeichnungen, die er aufbewahren muss (zum Beispiel zu Arbeitszeit und Lohnabrechnung), zu exportieren und aufzubewahren, bevor die Daten gelöscht werden.
@@ -225,7 +225,7 @@ export default function DpaDe() {
 
       <Section title="12. Kontrollrechte">
         <P>
-          Der Verantwortliche ist berechtigt, die Einhaltung dieses AVV zu überprüfen. Der Auftragsverarbeiter stellt alle Informationen zur Verfügung, die zum Nachweis der Einhaltung vernünftigerweise erforderlich sind. Wird eine Vor-Ort-Prüfung verlangt, muss der Verantwortliche diese mindestens 30 Tage im Voraus ankündigen und die damit verbundenen Kosten tragen. Der Auftragsverarbeiter kann Prüfanfragen durch die Vorlage einschlägiger Zertifizierungen oder Prüfberichte Dritter erfüllen, soweit vorhanden.
+          Der Auftragsverarbeiter stellt alle erforderlichen Nachweise bereit und unterstützt Prüfungen und Inspektionen durch den Verantwortlichen oder dessen Prüfer. Vor-Ort-Prüfungen sollen nach Möglichkeit 30 Tage vorher angekündigt werden. Bei dringenden Vorfällen oder behördlichen Anforderungen sind kürzere Fristen möglich. Prüfberichte und Zertifikate können Prüfungen unterstützen, ohne Inspektionsrechte einzuschränken.
         </P>
       </Section>
 
@@ -248,7 +248,7 @@ export default function DpaDe() {
 
         <NoticeBox title="INFORMATION ZUR VERARBEITUNG PERSONENBEZOGENER DATEN – APP FÜR DAS ARBEITSKRÄFTEMANAGEMENT (KOORDINATE)">
           {'\n'}Sehr geehrte/r [Name der/des Beschäftigten],{'\n\n'}
-          im Rahmen unseres Arbeitskräftemanagements nutzt unser Unternehmen die App Koordinate (koordinate.app), um Arbeitseinsätze zu verwalten, Arbeitszeiten zu erfassen und den Standort der Beschäftigten während der Arbeitssitzungen einzusehen.{'\n\n'}
+          Für Ihre Daten verantwortlich ist Ihr Arbeitgeber [Firma, Anschrift, E-Mail]. Datenschutzbeauftragte Person, falls bestellt: [Kontakt].{'\n\n'}
           <B>Welche Daten erhoben werden:{'\n'}</B>
           • Ihr Name, Ihre E-Mail-Adresse, Telefonnummer (falls angegeben) und Ihre Profilangaben{'\n'}
           • Mitarbeiternummer (automatisch zugewiesen){'\n'}
@@ -261,15 +261,15 @@ export default function DpaDe() {
           • Projektnachrichten und Fotos, die Sie senden{'\n'}
           • Ihre Einstellungen zum automatischen Ein- und Auschecken (ein/aus, mit Zeitstempel), falls Sie diese optionalen Funktionen nutzen{'\n\n'}
           <B>Zweck:{'\n'}</B>
-          Diese Daten werden für das Arbeitskräftemanagement, die Lohnabrechnung, die Projektkalkulation, die Abwesenheitsverwaltung und die Koordination von Außendienstarbeiten verwendet. Ihr Standort wird nur erfasst, solange Sie in eine Arbeitssitzung eingecheckt sind. Inhaber und Manager sehen Ihre Position während der Arbeitssitzungen sowie Ankunft und Abfahrt an jedem Einsatzort. [Falls die Routenwiedergabe für Ihr Unternehmen eingeschaltet ist: Sie können außerdem Ihre Route eines Tages abspielen. Jedes Abspielen wird protokolliert; das Protokoll wird 12 Monate aufbewahrt.]{'\n\n'}
+          Wir nutzen Koordinate für [tatsächliche Zwecke]. Inhaber und Manager können auch bei deaktivierter Routenwiedergabe die während der Arbeit erfassten Standortpunkte der letzten 12 Stunden sowie Ankünfte und Abfahrten sehen. Bei aktivierter Wiedergabe sind auch ältere Routenpunkte sichtbar. Jede Wiedergabe wird 12 Monate protokolliert. Das optionale automatische Einchecken bestätigt die Ankunft vor Sitzungsbeginn durch eine Standortmessung.{'\n\n'}
           <B>Rechtsgrundlage:{'\n'}</B>
-          [ARBEITGEBER AUSFÜLLEN: Fügen Sie Ihre Rechtsgrundlage ein. Beispiele:{'\n'}
+          [Arbeitgeber: Rechtsgrundlage je Zweck angeben, GPS gesondert begründen und nicht zutreffende Beispiele vor der Ausgabe entfernen.{'\n'}
           • „Erfüllung Ihres Arbeitsvertrags (Art. 6 Abs. 1 lit. b DSGVO)"{'\n'}
           • „Berechtigtes Interesse an Arbeitskräftemanagement und Lohnabrechnung (Art. 6 Abs. 1 lit. f), abgewogen gegen Ihre Rechte"{'\n'}
           • „Gesetzliche Pflicht zur Arbeitszeiterfassung (§ 3 Abs. 2 Nr. 1 ArbSchG, § 16 Abs. 2 ArbZG, § 17 MiLoG) (Art. 6 Abs. 1 lit. c)"{'\n'}
           • „Betriebsvereinbarung vom [Datum] nach § 87 Abs. 1 Nr. 6 BetrVG (falls ein Betriebsrat besteht)"{'\n'}
           • Krankmeldungen (Gesundheitsdaten): „Art. 9 Abs. 2 lit. b DSGVO in Verbindung mit [nationaler Vorschrift, in Deutschland § 26 Abs. 3 BDSG]"{'\n'}
-          • Schweden: „Verhandlung mit [Gewerkschaft] nach §§ 11–14 MBL abgeschlossen am [Datum]"]{'\n\n'}
+          Erforderliche Gewerkschaftsverhandlungen gesondert dokumentieren. Sie sind selbst keine Rechtsgrundlage.]{'\n\n'}
           Bei Fragen zur Rechtsgrundlage wenden Sie sich an [Datenschutzbeauftragten/Personalverantwortlichen Ihres Unternehmens].{'\n\n'}
           <B>Auftragsverarbeiter:{'\n'}</B>
           Koordinate (Milos Bugaric, Einzelunternehmer), Scharnweberstrasse 23, 12459 Berlin – info@koordinate.app{'\n\n'}
@@ -291,7 +291,7 @@ export default function DpaDe() {
           <B>Widerspruchsrecht:{'\n'}</B>
           Wenn die Rechtsgrundlage für die Verarbeitung Ihrer Standortdaten das berechtigte Interesse (Art. 6 Abs. 1 lit. f DSGVO) ist, haben Sie das Recht, dieser Verarbeitung jederzeit zu widersprechen. Wenden Sie sich an [Ansprechperson Personal in Ihrem Unternehmen].{'\n\n'}
           <B>Erforderlichkeit der Datenangabe:{'\n'}</B>
-          Die Angabe Ihres Namens, Ihrer E-Mail-Adresse und Ihrer Standortdaten während Arbeitssitzungen ist für Ihr Beschäftigungsverhältnis erforderlich, weil [Unternehmen] Koordinate zur Arbeitszeiterfassung und zur Organisation von Einsätzen nutzt. Wenn Sie diese Daten nicht bereitstellen, vereinbart [Unternehmen] mit Ihnen eine andere Form der Arbeitszeiterfassung. Das automatische Einchecken ist freiwillig: Sie können es jederzeit ausschalten und stattdessen manuell einchecken, ohne dass Ihnen daraus Nachteile entstehen.{'\n\n'}
+          [Arbeitgeber: erforderliche Daten, Gründe, Folgen der Nichtbereitstellung und verfügbare Alternativen angeben.] Automatisches Einchecken ist freiwillig. Sie können es jederzeit ausschalten und sich ohne Nachteile manuell einchecken.{'\n\n'}
           <B>Quelle der Daten:{'\n'}</B>
           Die von uns verarbeiteten Daten stammen direkt von Ihnen (über die Koordinate-App und Ihre Eingaben) und von Ihrem mobilen Gerät (GPS-Standort während Arbeitssitzungen).{'\n\n'}
           [Name des Unternehmens]{'\n'}
