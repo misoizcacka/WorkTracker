@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import TermsDe from '../../components/legal/TermsDe';
 
-const LAST_UPDATED = '28 December 2026';
+const LAST_UPDATED = '28 December 2026 (v2)';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -105,7 +105,7 @@ export default function TermsOfService() {
             Koordinate collects background GPS location data from workers who have the mobile app installed and are checked in to a work session. By deploying the Koordinate app to your workers, you confirm that:
           </P>
           <Li>Workers have been informed that their location is tracked during work sessions, in accordance with GDPR Art. 13.</Li>
-          <Li>You have a lawful basis for such monitoring (usually Art. 6(1)(b), (c) or (f) GDPR, together with any works agreement that applies).</Li>
+          <Li>You have assessed the necessity and proportionality of each location feature, considered less intrusive alternatives and documented a lawful basis for each purpose. A duty to record working hours alone does not justify GPS monitoring.</Li>
           <Li>You have completed any consultation or negotiation with employee representatives that national law requires before introducing location monitoring. In Germany this may be a works agreement under §87 BetrVG; in Sweden, negotiation with the trade union under §§11–14 of the Co-Determination Act (MBL, 1976:580). This applies in particular to the live map and location replay features.</Li>
           <Li>Location data is used solely for workforce management purposes.</Li>
           <Li>You will provide workers with a copy of or reference to Koordinate's Privacy Policy upon request.</Li>
@@ -122,7 +122,9 @@ export default function TermsOfService() {
 
         <Section title="7. Subscription and Payment">
           <Li>Access to the Service requires a paid subscription, billed monthly via Stripe.</Li>
-          <Li>Prices are per active worker seat per month, as shown on the pricing page at koordinate.app/pricing.</Li>
+          <Li>The monthly price includes a base fee and a charge for each worker seat in your subscription, as shown at koordinate.app/pricing.</Li>
+          <Li>Additional seats are available immediately and billed proportionally for the rest of the billing period. Seat reductions take effect at the next renewal.</Li>
+          <Li>The offer specifies the amount, duration and scope of any discount, including whether it covers additional seats. When the discount ends, regular subscription prices apply automatically unless you cancel before renewal.</Li>
           <Li>Subscriptions renew automatically unless cancelled before the renewal date.</Li>
           <Li>We reserve the right to change pricing with 30 days' notice.</Li>
           <Li>No refunds are issued for partial months.</Li>

@@ -5,9 +5,9 @@ export type ConsentType = 'terms' | 'privacy' | 'dpa' | 'location_tracking' | 'w
 // Date of the version a user accepts. Update together with LAST_UPDATED on the legal page,
 // so the consent log always says which text was shown.
 export const LEGAL_DOCUMENT_VERSIONS: Partial<Record<ConsentType, string>> = {
-  terms: '2026-12-28',
-  privacy: '2026-12-28',
-  dpa: '2026-12-28',
+  terms: '2026-12-28-v2',
+  privacy: '2026-12-28-v2',
+  dpa: '2026-12-28-v2',
 };
 
 // Date of the automatic check-in / check-out consent texts (worker.account.autoCheck*ConsentMessage).

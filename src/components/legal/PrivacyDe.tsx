@@ -6,7 +6,7 @@ const CONTACT_EMAIL = 'info@koordinate.app';
 /** Deutsche Fassung der Datenschutzerklärung. Inhalt wie in app/(guest)/privacy.tsx. */
 export default function PrivacyDe() {
   return (
-    <LegalPage title="Datenschutzerklärung" updated="Stand: 28. Dezember 2026">
+    <LegalPage title="Datenschutzerklärung" updated="Stand: 28. Dezember 2026 (v2)">
       <P>
         Diese Datenschutzerklärung erklärt, wie Koordinate („wir“, „uns“) personenbezogene Daten erhebt, verwendet und schützt, wenn Sie unsere Plattform für das Arbeitskräftemanagement („der Dienst“) unter koordinate.app nutzen. Wir verarbeiten personenbezogene Daten nach der Datenschutz-Grundverordnung (DSGVO) und dem Bundesdatenschutzgesetz (BDSG).
       </P>
@@ -82,7 +82,7 @@ export default function PrivacyDe() {
       <Section title="3. Warum wir diese Daten erheben und auf welcher Rechtsgrundlage">
         <P>
           <B>Vertragserfüllung (Art. 6 Abs. 1 lit. b DSGVO):{'\n'}</B>
-          Kontodaten werden verarbeitet, um den Dienst bereitzustellen, für den Sie sich registriert haben.
+          Wenn Sie selbst Vertragspartner sind, verarbeiten wir die für die Bereitstellung des Dienstes erforderlichen Kontodaten.
         </P>
         <P>
           <B>Rechtliche Verpflichtung (Art. 6 Abs. 1 lit. c DSGVO):{'\n'}</B>
@@ -90,7 +90,7 @@ export default function PrivacyDe() {
         </P>
         <P>
           <B>Berechtigte Interessen (Art. 6 Abs. 1 lit. f DSGVO):{'\n'}</B>
-          Wir speichern Nachweise über angenommene Bedingungen, Bestätigungen und Entscheidungen, um sie belegen zu können, und technische Protokolle, um den Dienst sicher zu betreiben und Missbrauch zu erkennen. Sie können dieser Verarbeitung widersprechen (siehe Abschnitt 7).
+          Wenn Sie einen Geschäftskunden vertreten, nutzen wir Ihre geschäftlichen Kontaktdaten zur Kontoverwaltung und zur Kommunikation mit befugten Ansprechpersonen. Wir speichern Nachweise über Vereinbarungen und Bestätigungen sowie technische Protokolle zur Sicherheit des Dienstes und zur Missbrauchserkennung. Sie können dieser Verarbeitung widersprechen (Abschnitt 7).
         </P>
         <P>
           <B>Daten von Beschäftigten (wir handeln als Auftragsverarbeiter):{'\n'}</B>
@@ -117,7 +117,7 @@ export default function PrivacyDe() {
           Jeder Beschäftigte entscheidet selbst, ob er das automatische Einchecken einschaltet. Er kann es jederzeit in den App-Einstellungen ausschalten und stattdessen manuell einchecken, ohne dass ihm daraus Nachteile entstehen. Die Entscheidung wird mit Zeitstempel protokolliert. Die Rechtsgrundlage der Verarbeitung legt der Arbeitgeber fest (siehe Abschnitt 3); die Aktivierung durch den Beschäftigten ist eine zusätzliche Schutzmaßnahme.
         </P>
         <P>
-          Für die Standorterfassung gelten dieselben Regeln: Der Standort wird nur während der Arbeitssitzung erfasst (vom automatischen oder manuellen Einchecken bis zum Auschecken), und GPS-Standortereignisse werden nach 90 Tagen gelöscht.
+          Die fortlaufende Standorterfassung im Hintergrund ist auf die Arbeitssitzung beschränkt (vom automatischen oder manuellen Einchecken bis zum Auschecken), und GPS-Standortereignisse werden nach 90 Tagen gelöscht.
         </P>
 
         <Sub>Automatisches Auschecken (optional)</Sub>
@@ -145,7 +145,7 @@ export default function PrivacyDe() {
         <Li>Nachweise über angenommene Bedingungen, Bestätigungen und Entscheidungen: werden aufbewahrt, solange das Nutzerkonto besteht, und mit ihm gelöscht</Li>
         <Li>Technische Server-Protokolle: werden von den Hosting-Anbietern für die in deren Bedingungen festgelegte Dauer gespeichert</Li>
         <Li>Rechnungen und Abrechnungsunterlagen: für die nach Steuer- und Handelsrecht vorgeschriebenen Fristen (§ 147 AO, § 257 HGB)</Li>
-        <Li>Unternehmensdaten (Mitarbeiter, Projekte, Arbeitsaufzeichnungen, Fotos, Nachrichten und alle weiteren Daten eines Unternehmens): werden 90 Tage nach Ende des Abonnements gelöscht. Inhaber können unter {CONTACT_EMAIL} eine frühere Löschung verlangen. Kunden sollten die Aufzeichnungen, die sie aufbewahren müssen, vorher exportieren</Li>
+        <Li>Wir löschen Unternehmensdaten einschließlich Arbeitsaufzeichnungen, Fotos und Nachrichten 90 Tage nach Ende des Abonnements, sofern keine kürzere Frist gilt. Inhaber können unter {CONTACT_EMAIL} die Rückgabe oder frühere Löschung verlangen oder für den Export eine kostenpflichtige Verlängerung von bis zu sechs Monaten gemäß Abschnitt 11 des AVV vereinbaren.</Li>
         <Li>Backups: Gelöschte Daten können in verschlüsselten Backups unseres Hosting-Anbieters (Supabase) bis zu 90 Tage nach der Löschung verbleiben. Diese Backups sind nur für die Notfallwiederherstellung zugänglich</Li>
       </Section>
 

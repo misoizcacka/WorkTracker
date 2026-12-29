@@ -6,7 +6,7 @@ const CONTACT_EMAIL = 'info@koordinate.app';
 /** Deutsche Fassung der Nutzungsbedingungen. Inhalt wie in app/(guest)/terms.tsx. */
 export default function TermsDe() {
   return (
-    <LegalPage title="Nutzungsbedingungen" updated="Stand: 28. Dezember 2026">
+    <LegalPage title="Nutzungsbedingungen" updated="Stand: 28. Dezember 2026 (v2)">
       <P>
         Bitte lesen Sie diese Nutzungsbedingungen („Bedingungen“) sorgfältig, bevor Sie Koordinate („der Dienst“) unter koordinate.app nutzen. Mit der Erstellung eines Kontos oder der Nutzung des Dienstes erklären Sie sich an diese Bedingungen gebunden. Wenn Sie nicht einverstanden sind, nutzen Sie den Dienst nicht.
       </P>
@@ -56,7 +56,7 @@ export default function TermsDe() {
           Koordinate erfasst GPS-Standortdaten im Hintergrund von Beschäftigten, die die mobile App installiert haben und in eine Arbeitssitzung eingecheckt sind. Indem Sie die Koordinate-App bei Ihren Beschäftigten einsetzen, bestätigen Sie, dass:
         </P>
         <Li>die Beschäftigten gemäß Art. 13 DSGVO darüber informiert wurden, dass ihr Standort während der Arbeitssitzungen erfasst wird.</Li>
-        <Li>Sie über eine Rechtsgrundlage für diese Überwachung verfügen (in der Regel Art. 6 Abs. 1 lit. b, c oder f DSGVO, zusammen mit einer etwa geltenden Betriebsvereinbarung).</Li>
+        <Li>Sie für jede Standortfunktion die Erforderlichkeit und Verhältnismäßigkeit geprüft, mildere Mittel erwogen und für jeden Zweck eine Rechtsgrundlage dokumentiert haben. Die Pflicht zur Arbeitszeiterfassung allein rechtfertigt keine GPS-Überwachung.</Li>
         <Li>Sie jede Beteiligung oder Verhandlung mit Arbeitnehmervertretungen abgeschlossen haben, die das nationale Recht vor Einführung einer Standortüberwachung vorschreibt. In Deutschland kann dies eine Betriebsvereinbarung nach § 87 BetrVG sein, in Schweden eine Verhandlung mit der Gewerkschaft nach §§ 11–14 des Mitbestimmungsgesetzes (MBL, 1976:580). Dies gilt insbesondere für die Live-Karte und die Wiedergabe von Standortverläufen.</Li>
         <Li>die Standortdaten ausschließlich für das Arbeitskräftemanagement verwendet werden.</Li>
         <Li>Sie den Beschäftigten auf Verlangen eine Kopie der Datenschutzerklärung von Koordinate oder einen Verweis darauf zur Verfügung stellen.</Li>
@@ -72,7 +72,9 @@ export default function TermsDe() {
 
       <Section title="7. Abonnement und Zahlung">
         <Li>Der Zugang zum Dienst setzt ein kostenpflichtiges Abonnement voraus, das monatlich über Stripe abgerechnet wird.</Li>
-        <Li>Die Preise gelten pro aktivem Mitarbeiterplatz und Monat, wie auf der Preisseite unter koordinate.app/pricing angegeben.</Li>
+        <Li>Der monatliche Preis umfasst eine Grundgebühr und einen Betrag je gebuchtem Mitarbeiterplatz gemäß koordinate.app/pricing.</Li>
+        <Li>Zusätzliche Plätze stehen sofort zur Verfügung und werden für den Rest des Abrechnungszeitraums anteilig berechnet. Eine Verringerung der Platzzahl wird bei der nächsten Verlängerung wirksam.</Li>
+        <Li>Höhe, Dauer und Umfang eines Rabatts ergeben sich aus dem Angebot. Dort steht auch, ob zusätzliche Plätze erfasst sind. Nach Ablauf des Rabatts gelten automatisch die regulären Abonnementpreise, sofern Sie nicht vor der Verlängerung kündigen.</Li>
         <Li>Abonnements verlängern sich automatisch, sofern sie nicht vor dem Verlängerungsdatum gekündigt werden.</Li>
         <Li>Wir behalten uns vor, die Preise mit einer Frist von 30 Tagen zu ändern.</Li>
         <Li>Für angebrochene Monate werden keine Erstattungen gewährt.</Li>

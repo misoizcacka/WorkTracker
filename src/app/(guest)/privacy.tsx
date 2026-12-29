@@ -8,7 +8,7 @@ import { GuestFooter } from '~/components/GuestFooter';
 import { useTranslation } from 'react-i18next';
 import PrivacyDe from '../../components/legal/PrivacyDe';
 
-const LAST_UPDATED = '28 December 2026';
+const LAST_UPDATED = '28 December 2026 (v2)';
 const CONTACT_EMAIL = 'info@koordinate.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -124,7 +124,7 @@ export default function PrivacyPolicy() {
         <Section title="3. Why We Collect It and Our Legal Basis">
           <P>
             <Text fontType="bold">Performance of a contract (GDPR Art. 6(1)(b)):{'\n'}</Text>
-            Account data is processed to provide the Service you signed up for.
+            If you personally contract with us, we process the account details necessary to provide the Service.
           </P>
           <P>
             <Text fontType="bold">Legal obligation (GDPR Art. 6(1)(c)):{'\n'}</Text>
@@ -132,7 +132,7 @@ export default function PrivacyPolicy() {
           </P>
           <P>
             <Text fontType="bold">Legitimate interests (GDPR Art. 6(1)(f)):{'\n'}</Text>
-            We keep records of accepted terms, acknowledgements and choices so that we can prove them, and we keep technical logs to run the Service securely and to detect misuse. You can object to this processing (see Section 7).
+            When you represent a business customer, we use your business contact details to administer its account and communicate with its authorised contacts. We retain records of agreements and acknowledgements as evidence and technical logs for service security and abuse prevention. You may object to this processing (Section 7).
           </P>
           <P>
             <Text fontType="bold">Worker data (we act as a processor):{'\n'}</Text>
@@ -159,7 +159,7 @@ export default function PrivacyPolicy() {
             Each worker decides whether to turn automatic check-in on. It can be switched off at any time in the app settings, and the worker can always check in manually instead without any disadvantage. The worker's choice is recorded with a timestamp. The legal basis for the processing is set by the employer (see Section 3); the worker's opt-in is an additional safeguard.
           </P>
           <P>
-            The same background location tracking rules apply: location is collected only during the work session (from automatic or manual check-in until check-out), and GPS location events are deleted after 90 days.
+            Ongoing background tracking is limited to the work session (from automatic or manual check-in until check-out), and GPS location events are deleted after 90 days.
           </P>
 
           <Text style={styles.subheading} fontType="bold">Automatic Check-Out (Optional Feature)</Text>
@@ -187,7 +187,7 @@ export default function PrivacyPolicy() {
           <Li>Records of accepted terms, acknowledgements and choices: kept as long as the user account exists and deleted with it</Li>
           <Li>Technical server logs: kept by the hosting providers for the period set in their own terms</Li>
           <Li>Invoices and billing records: kept for the periods required by tax and commercial law (§ 147 AO, § 257 HGB)</Li>
-          <Li>Company data (employees, projects, work records, photos, messages and all other data of a company): deleted 90 days after the subscription ends. Owners can ask for earlier deletion at {CONTACT_EMAIL}. Customers should export the records they must keep before then</Li>
+          <Li>We delete company data, including work records, photos and messages, 90 days after the subscription ends unless a shorter retention period applies. Owners can contact {CONTACT_EMAIL} to request return or earlier deletion, or arrange a paid export extension of up to six months under Section 11 of the DPA.</Li>
           <Li>Backups: deleted data can remain in encrypted backups of our hosting provider (Supabase) for up to 90 days after deletion. These backups are encrypted and inaccessible except for disaster recovery</Li>
         </Section>
 
