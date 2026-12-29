@@ -182,7 +182,7 @@ export default function DataProcessingAgreement() {
 
         <Section title="8. Sub-Processors">
           <P>
-            The Controller generally authorises the use of sub-processors. The Processor will notify the Controller in writing at least 30 days before adding or replacing a sub-processor. The Controller may object on data protection grounds during this period. The parties will seek a resolution before the proposed sub-processor processes the affected data.
+            The Controller generally authorises the use of sub-processors. The Processor will give the Controller reasonable advance notice in writing of any proposed addition or replacement, identifying the sub-processor and the processing it will perform. The Controller must have sufficient time to assess the change and object on data protection grounds before the sub-processor is engaged. The parties will seek to resolve any objection before the proposed sub-processor processes the affected data.
           </P>
           <P>The following sub-processors are currently engaged:</P>
 
@@ -281,6 +281,9 @@ export default function DataProcessingAgreement() {
         <Section title="12. Audit Rights">
           <P>
             The Processor will provide all information necessary to demonstrate compliance and assist with audits and inspections by the Controller or its appointed auditor. Please give 30 days’ notice of on-site inspections where practicable. Shorter notice is permitted for urgent incidents or supervisory requests. Reports and certifications may support an audit without limiting inspection rights.
+          </P>
+          <P>
+            Each party bears its own audit costs. The Controller pays any auditor it appoints. The Processor may charge reasonable, documented costs for additional services beyond its statutory and contractual audit duties only if the Controller requests those services and agrees to the charges in writing in advance. Audit rights do not depend on agreeing to or paying such charges.
           </P>
         </Section>
 

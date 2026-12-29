@@ -136,7 +136,7 @@ export default function DpaDe() {
 
       <Section title="8. Unterauftragsverarbeiter">
         <P>
-          Der Verantwortliche erteilt eine allgemeine Genehmigung für den Einsatz von Unterauftragsverarbeitern. Der Auftragsverarbeiter informiert ihn mindestens 30 Tage vor einer Hinzuziehung oder Ersetzung in Textform. Innerhalb dieser Frist kann der Verantwortliche aus Datenschutzgründen widersprechen. Die Parteien bemühen sich vor der Verarbeitung der betroffenen Daten durch den vorgesehenen Unterauftragsverarbeiter um eine Lösung.
+          Der Verantwortliche erteilt eine allgemeine Genehmigung für den Einsatz von Unterauftragsverarbeitern. Der Auftragsverarbeiter informiert den Verantwortlichen mit angemessenem Vorlauf in Textform über jede geplante Hinzuziehung oder Ersetzung und nennt dabei den vorgesehenen Unterauftragsverarbeiter und dessen Verarbeitungstätigkeiten. Dem Verantwortlichen muss vor der Beauftragung ausreichend Zeit bleiben, um die Änderung zu prüfen und aus Datenschutzgründen Einspruch zu erheben. Die Parteien bemühen sich, einen Einspruch zu klären, bevor der vorgesehene Unterauftragsverarbeiter die betroffenen Daten verarbeitet.
         </P>
         <P>Derzeit werden die folgenden Unterauftragsverarbeiter eingesetzt:</P>
 
@@ -226,6 +226,9 @@ export default function DpaDe() {
       <Section title="12. Kontrollrechte">
         <P>
           Der Auftragsverarbeiter stellt alle erforderlichen Nachweise bereit und unterstützt Prüfungen und Inspektionen durch den Verantwortlichen oder dessen Prüfer. Vor-Ort-Prüfungen sollen nach Möglichkeit 30 Tage vorher angekündigt werden. Bei dringenden Vorfällen oder behördlichen Anforderungen sind kürzere Fristen möglich. Prüfberichte und Zertifikate können Prüfungen unterstützen, ohne Inspektionsrechte einzuschränken.
+        </P>
+        <P>
+          Jede Partei trägt ihre eigenen Prüfungskosten. Der Verantwortliche trägt die Kosten der von ihm beauftragten Prüfer. Für zusätzliche Leistungen, die über die gesetzlichen und vertraglichen Mitwirkungspflichten bei Prüfungen hinausgehen, darf der Auftragsverarbeiter angemessene und nachgewiesene Kosten nur berechnen, wenn der Verantwortliche diese Leistungen anfordert und den Kosten vorab in Textform zustimmt. Die Ausübung der Prüfrechte hängt weder von dieser Zustimmung noch von der Zahlung ab.
         </P>
       </Section>
 
